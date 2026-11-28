@@ -448,7 +448,7 @@ export default function PropertiesView({
           </aside>
 
           {/* RIGHT SIDE: Properties Feed (Listed One by One) */}
-          <main className="bn-listings-main">
+          <div className="bn-listings-main">
             {/* Top Search & Filter Bar */}
             <div className="bn-top-filter-bar">
               {/* Search Input Box */}
@@ -555,7 +555,7 @@ export default function PropertiesView({
                 </div>
               )}
             </div>
-          </main>
+          </div>
         </div>
       </div>
 

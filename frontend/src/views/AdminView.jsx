@@ -105,8 +105,16 @@ export default function AdminView({
       const blobUrl = URL.createObjectURL(blob);
       setPdfModalData((prev) => (prev ? { ...prev, blobUrl, isLoading: false } : null));
     } catch (err) {
-      console.warn('[Notice PDF Stream Notice]: Fallback to proxy URL', err);
-      setPdfModalData((prev) => (prev ? { ...prev, blobUrl: proxyUrl, isLoading: false } : null));
+      setPdfModalData((prev) =>
+        prev
+          ? {
+              ...prev,
+              blobUrl: null,
+              isLoading: false,
+              error: err instanceof Error ? err.message : 'Unable to stream PDF notice.',
+            }
+          : null
+      );
     }
   };
 
@@ -128,15 +136,15 @@ export default function AdminView({
       ...prev,
     ]);
 
-    await onTriggerScrape();
-
-    setTimeout(() => {
-      setIsScrapingRunning(false);
+    try {
+      await onTriggerScrape();
       setScrapeLogs((prev) => [
-        `[${new Date().toLocaleTimeString()}] Ingestion complete: 2 new bank notices routed through Gemini 2.5 Flash Vision OCR.`,
+        `[${new Date().toLocaleTimeString()}] Background crawler job accepted by API (202). Refresh queue shortly for newly extracted notices.`,
         ...prev,
       ]);
-    }, 2500);
+    } finally {
+      setIsScrapingRunning(false);
+    }
   };
 
   const handleSaveEdit = (e) => {
@@ -1136,9 +1144,15 @@ export default function AdminView({
                   <RotateCw size={22} className="animate-spin" />
                   <span>Streaming authenticated PDF notice from proxy...</span>
                 </div>
+              ) : pdfModalData.error ? (
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#991B1B', gap: 8, padding: 24, textAlign: 'center' }}>
+                  <AlertCircle size={28} />
+                  <strong>Unable to load PDF notice</strong>
+                  <span style={{ fontSize: '0.88rem', color: '#64748B' }}>{pdfModalData.error}</span>
+                </div>
               ) : (
                 <iframe
-                  src={pdfModalData.blobUrl || pdfModalData.proxyUrl}
+                  src={pdfModalData.blobUrl}
                   title="Official Notice PDF"
                   style={{ width: '100%', flex: 1, border: '1px solid #CBD5E1', borderRadius: 8, background: '#F8FAFC' }}
                 />

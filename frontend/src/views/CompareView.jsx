@@ -58,7 +58,11 @@ export default function CompareView({ properties, onNavigate, onViewProperty, on
                 ['Reserve Price', (p) => (p.reserve ? formatPriceShort(p.reserve) : 'Not available')],
                 ['EMD Amount', (p) => (p.emd ? formatPriceShort(p.emd) : 'Not available')],
                 ['Property Type', (p) => typeLabel(p.type)],
-                ['Location', (p) => p.locality || 'Not available'],
+                ['Location', (p) => {
+                  if (!p.locality) return 'Not available';
+                  const seen = new Set();
+                  return p.locality.split(',').map((s) => s.trim()).filter((s) => s && !seen.has(s.toLowerCase()) && seen.add(s.toLowerCase())).join(', ');
+                }],
                 ['Area', (p) => (p.area ? formatSqft(p.area) : 'Not available')],
                 ['Auction Date', (p) => (p.auctionEnd ? new Date(p.auctionEnd).toLocaleDateString('en-IN') : 'Not yet confirmed')],
                 ['Possession', (p) => p.possessionType || 'Not yet confirmed'],
@@ -68,7 +72,11 @@ export default function CompareView({ properties, onNavigate, onViewProperty, on
                   const completed = Object.values(dims).filter((d) => d?.status === 'COMPLETED').length;
                   return `${completed}/8 checks completed`;
                 }],
-                ['Disclosed Risks', (p) => (p.riskDisclosures?.length ? p.riskDisclosures.join(', ') : 'See property detail')],
+                ['Disclosed Risks', (p) => (
+                  p.riskDisclosures?.length
+                    ? p.riskDisclosures.map((r) => String(r).replace(/\.+$/, '').trim()).filter(Boolean).join(', ')
+                    : 'See property detail'
+                )],
               ].map(([label, getter]) => (
                 <tr key={label} style={{ borderTop: '1px solid #E2E8F0' }}>
                   <td style={{ padding: 12, fontWeight: 600, color: '#334155', background: '#F8FAFC' }}>{label}</td>

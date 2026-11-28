@@ -30,6 +30,7 @@ import {
   typeLabel,
   timeRemaining,
   pad2,
+  formatLocation,
 } from '../data/propertiesData';
 
 function getYoutubeEmbedUrl(url) {
@@ -250,7 +251,7 @@ export default function PropertyDetailsView({
 
             <p className="detail-loc">
               <MapPin size={18} />
-              <span>{property.address || property.locality}</span>
+              <span>{formatLocation(property.address || property.locality)}</span>
             </p>
 
             {/* Specs Grid */}

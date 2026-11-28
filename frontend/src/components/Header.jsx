@@ -84,11 +84,9 @@ export default function Header({
           }}
           aria-label="SKANDX home"
         >
-          {isAdminPortal && (
-            <span className="brand-mark" style={{ background: '#16A34A' }}>
-              <ShieldCheck size={22} color="#fff" />
-            </span>
-          )}
+          <span className="brand-mark" style={isAdminPortal ? { background: '#16A34A' } : undefined}>
+            {isAdminPortal ? <ShieldCheck size={20} color="#fff" /> : <Building2 size={20} />}
+          </span>
           <span className="brand-text">
             <span>
               SKAN<span className="gold">D<span className="brand-x">X</span></span>

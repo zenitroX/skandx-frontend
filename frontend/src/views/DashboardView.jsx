@@ -109,10 +109,12 @@ export default function DashboardView({
             );
           })}
 
-          <button className="dash-link logout" onClick={onLogout}>
-            <LogOut size={18} />
-            <span>Logout</span>
-          </button>
+          {user?.isLoggedIn && (
+            <button className="dash-link logout" onClick={onLogout}>
+              <LogOut size={18} />
+              <span>Logout</span>
+            </button>
+          )}
         </nav>
 
         {/* Support hotline card */}
@@ -125,6 +127,24 @@ export default function DashboardView({
 
       {/* Main Content Area */}
       <div className="dash-content">
+        <div className="dash-mobile-nav" role="tablist" aria-label="Bidder portal sections">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                role="tab"
+                aria-selected={activeTab === item.id}
+                className={`dash-mobile-tab ${activeTab === item.id ? 'active' : ''}`}
+                onClick={() => setActiveTab(item.id)}
+              >
+                <Icon size={15} />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
         <header className="dash-header">
           <div>
             <h2>
@@ -135,10 +155,14 @@ export default function DashboardView({
 
           <div className="dash-user">
             <div className="dash-user-info">
-              <strong>Welcome back, {user.name}</strong>
-              <span>Verified Bidder &middot; Member since {user.memberSince}</span>
+              <strong>{user?.isLoggedIn ? `Welcome back, ${user.name}` : 'Guest Bidder'}</strong>
+              <span>
+                {user?.isLoggedIn
+                  ? `Verified Bidder \u00B7 Member since ${user.memberSince || '2024'}`
+                  : 'Local watchlist active \u00B7 Sign in to sync'}
+              </span>
             </div>
-            <div className="avatar">{user.initials}</div>
+            <div className="avatar">{user?.isLoggedIn ? user.initials : 'GB'}</div>
           </div>
         </header>
 
@@ -200,22 +224,22 @@ export default function DashboardView({
                 </button>
               </div>
 
-              <div className="table-scroll">
-                <table className="bids-table">
-                  <thead>
-                    <tr>
-                      <th>Property</th>
-                      <th>Location</th>
-                      <th>Reserve Price</th>
-                      <th>EMD (10%)</th>
-                      <th>Auction Closes</th>
-                      <th>Status</th>
-                      <th>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {savedProperties.length > 0 ? (
-                      savedProperties.slice(0, 5).map((property) => {
+              {savedProperties.length > 0 ? (
+                <div className="table-scroll">
+                  <table className="bids-table">
+                    <thead>
+                      <tr>
+                        <th>Property</th>
+                        <th>Location</th>
+                        <th>Reserve Price</th>
+                        <th>EMD (10%)</th>
+                        <th>Auction Closes</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {savedProperties.slice(0, 5).map((property) => {
                         const tr = timeRemaining(property.auctionEnd);
                         const timeRemainingText = tr.total === 0 ? 'Closed' : `${tr.d}d ${pad2(tr.h)}h ${pad2(tr.m)}m`;
                         return (
@@ -249,17 +273,15 @@ export default function DashboardView({
                             </td>
                           </tr>
                         );
-                      })
-                    ) : (
-                      <tr>
-                        <td colSpan={7} style={{ textAlign: 'center', padding: '30px' }}>
-                          No saved properties yet. Click the heart icon on any auction listing to bookmark it here!
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div style={{ textAlign: 'center', padding: '28px 16px', color: 'var(--muted)' }}>
+                  No saved properties yet. Click the heart icon on any auction listing to bookmark it here!
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -268,7 +290,7 @@ export default function DashboardView({
         {activeTab === 'saved' && (
           <div className="dash-panel">
             <div className="panel-head">
-              <h3>Saved Properties</h3>
+              <h3>Watchlist &amp; Tracked Auctions</h3>
               <span className="badge badge-gold">{savedProperties.length} Saved</span>
             </div>
 

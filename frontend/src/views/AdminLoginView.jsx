@@ -52,6 +52,7 @@ export default function AdminLoginView({ onLoginSuccess, onReturnToCustomer }) {
   };
 
   const handleUseDemoCreds = () => {
+    if (!import.meta.env.DEV) return;
     setEmail('admin@skandx.com');
     setPassword('skandx@admin2026');
     setError('');
@@ -218,25 +219,27 @@ export default function AdminLoginView({ onLoginSuccess, onReturnToCustomer }) {
             </div>
           </div>
 
-          {/* Quick Demo Credentials Autofill */}
-          <button
-            type="button"
-            onClick={handleUseDemoCreds}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: 'var(--gold)',
-              fontSize: '0.78rem',
-              textAlign: 'left',
-              cursor: 'pointer',
-              padding: 0,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 4,
-            }}
-          >
-            <KeyRound size={13} /> Autofill demo credentials
-          </button>
+          {/* Quick Demo Credentials Autofill (dev only) */}
+          {import.meta.env.DEV && (
+            <button
+              type="button"
+              onClick={handleUseDemoCreds}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: 'var(--gold)',
+                fontSize: '0.78rem',
+                textAlign: 'left',
+                cursor: 'pointer',
+                padding: 0,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 4,
+              }}
+            >
+              <KeyRound size={13} /> Autofill demo credentials
+            </button>
+          )}
 
           <button
             type="submit"

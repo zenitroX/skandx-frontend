@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   Scale,
-  BadgeDollarSign,
+  BarChart3,
   Compass,
   IndianRupee,
   FileCheck,
@@ -17,7 +17,7 @@ export default function ServicesView({ onOpenAuth, onNavigate }) {
       desc: '30-year title verification, encumbrance certificates (EC), SARFAESI compliance checks, and court case due diligence conducted by veteran advocates.',
     },
     {
-      icon: BadgeDollarSign,
+      icon: BarChart3,
       title: 'Independent Valuation Reports',
       desc: 'Third-party certified architectural and market valuation reports providing true replacement cost and realistic rental yield benchmarks.',
     },

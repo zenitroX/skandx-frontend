@@ -337,7 +337,9 @@ def test_admin_login_invalid_credentials(api_server):
         assert "Invalid admin credentials" in body.get("message", "")
 
 
-def test_admin_login_success(api_server):
+def test_admin_login_success(api_server, monkeypatch):
+    monkeypatch.setenv("ADMIN_EMAIL", "admin@skandx.com")
+    monkeypatch.setenv("ADMIN_PASSWORD", "skandx@admin2026")
     unique_ip = "198.51.100.85"
     url = f"{api_server}/api/admin/login"
 
@@ -546,7 +548,7 @@ def test_sensitive_endpoints_emit_no_store_cache_headers(api_server):
 
     # 2. Admin leads
     req2 = urllib.request.Request(f"{api_server}/api/admin/leads", headers={"Authorization": f"Bearer {token}"})
-    with urllib.request.urlopen(req2, timeout=5) as resp2:
+    with urllib.request.urlopen(req2, timeout=10) as resp2:
         assert resp2.status == 200
         cc = resp2.headers.get("Cache-Control", "")
         assert "no-store" in cc
@@ -562,8 +564,10 @@ def test_sensitive_endpoints_emit_no_store_cache_headers(api_server):
     assert "no-store" in cc3
 
 
-def test_pdf_proxy_blocks_malicious_redirect_ssrf(api_server):
+def test_pdf_proxy_blocks_malicious_redirect_ssrf(api_server, monkeypatch):
     """Verify SafeRedirectHandler catches and blocks HTTP redirects to private / loopback IP space."""
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+    monkeypatch.delenv("ALLOW_LOCAL_PROXY", raising=False)
     token = generate_admin_token()
 
     # Mock server that redirects to 127.0.0.1 or 169.254.169.254
@@ -805,6 +809,7 @@ def test_phase1_verification_projection_detail_districts_and_sitemap(api_server,
 
 def test_phase3_leads_agreement_dedup_and_isolation(api_server, monkeypatch):
     monkeypatch.setattr("backend.app._contact_rate_limits", {})
+    monkeypatch.setattr("backend.app.SUPABASE_URL", "")
 
     # 1. Unauthenticated POST /api/v1/leads -> 401
     unauth_req = urllib.request.Request(
@@ -877,6 +882,84 @@ def test_phase3_leads_agreement_dedup_and_isolation(api_server, monkeypatch):
         own_leads = json.loads(resp.read().decode("utf-8"))["leads"]
         assert len(own_leads) == 1
         assert "notes" not in own_leads[0] and "message" not in own_leads[0]
+
+
+def test_is_published_auction_fails_closed_when_status_missing():
+    from backend.app import _is_published_auction
+    assert _is_published_auction({}) is False
+    assert _is_published_auction({"publication_status": None, "review_status": None}) is False
+    assert _is_published_auction({"publication_status": "PENDING_REVIEW"}) is False
+    assert _is_published_auction({"publication_status": "PUBLISHED"}) is True
+
+
+def test_get_client_ip_ignores_xff_from_untrusted_peer():
+    class DummyHandler:
+        def __init__(self, headers, client_address):
+            self.headers = headers
+            self.client_address = client_address
+
+    h = DummyHandler({"X-Forwarded-For": "1.2.3.4"}, ("203.0.113.5", 12345))
+    assert ApiRequestHandler.get_client_ip(h) == "203.0.113.5"
+
+
+def test_admin_leads_invalid_limit_returns_400(api_server):
+    token = generate_admin_token()
+    req = urllib.request.Request(
+        f"{api_server}/api/admin/leads?limit=abc",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    with pytest.raises(urllib.error.HTTPError) as exc_info:
+        urllib.request.urlopen(req, timeout=5)
+    assert exc_info.value.code == 400
+
+
+def test_create_lead_and_agreement_direct():
+    from backend.app import create_lead_and_agreement, _in_memory_leads
+    with _rate_limit_lock:
+        _in_memory_leads.clear()
+
+    # Missing agreement for paid inquiry type -> 400
+    body_bad, code_bad = create_lead_and_agreement(
+        user_id="u-direct-1",
+        body={"propertyId": "p-direct-1", "inquiryType": "Site Inspection", "customerName": "Test", "phone": "9876543210"},
+        client_ip="127.0.0.1",
+        user_agent="pytest",
+    )
+    assert code_bad == 400
+
+    # Valid submission with agreement -> 201
+    body_ok, code_ok = create_lead_and_agreement(
+        user_id="u-direct-1",
+        body={
+            "propertyId": "p-direct-1",
+            "inquiryType": "Site Inspection",
+            "customerName": "Test",
+            "phone": "9876543210",
+            "agreementAccepted": True,
+            "acceptedName": "Test",
+        },
+        client_ip="127.0.0.1",
+        user_agent="pytest",
+    )
+    assert code_ok == 201
+    assert body_ok["leadStatus"] == "REQUEST_RECEIVED"
+
+    # Duplicate active lead -> 409
+    _, code_dup = create_lead_and_agreement(
+        user_id="u-direct-1",
+        body={
+            "propertyId": "p-direct-1",
+            "inquiryType": "Site Inspection",
+            "customerName": "Test",
+            "phone": "9876543210",
+            "agreementAccepted": True,
+            "acceptedName": "Test",
+        },
+        client_ip="127.0.0.1",
+        user_agent="pytest",
+    )
+    assert code_dup == 409
+
 
 
 

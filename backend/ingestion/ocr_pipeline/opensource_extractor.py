@@ -101,7 +101,10 @@ class OpenSourceAuctionExtractor:
         bank_name = next((b for b in KNOWN_BANKS if b.lower() in text.lower()), "Public Sector Bank")
         district = next((d for d in TN_DISTRICTS if d.lower() in text.lower()), "Chennai")
 
-        reserve = _parse_inr_amount(text, ("reserve price", "upset price")) or 1000000
+        reserve = _parse_inr_amount(text, ("reserve price", "upset price"))
+        if reserve is None:
+            logger.warning("Reserve price not found in notice; skipping fabrication.")
+            return NoticeExtractionBatch(properties=[])
         emd = _parse_inr_amount(text, ("earnest money", "emd")) or int(round(reserve * 0.1))
 
         survey_matches = re.findall(r"(?:S\.?No\.?|Survey\s*No\.?)\s*[:\-]?\s*([0-9]+(?:/[0-9A-Za-z]+)*)", text, flags=re.IGNORECASE)

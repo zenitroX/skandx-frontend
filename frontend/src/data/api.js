@@ -165,44 +165,6 @@ export async function fetchLiveAuctions(params = {}) {
   };
 }
 
-const OFFLINE_LEADS_KEY = 'skandx_pending_leads';
-
-function getOfflineLeads() {
-  try {
-    return JSON.parse(localStorage.getItem(OFFLINE_LEADS_KEY) || '[]');
-  } catch {
-    return [];
-  }
-}
-
-function saveOfflineLead(lead) {
-  try {
-    const existing = getOfflineLeads();
-    existing.push({ ...lead, queuedAt: Date.now() });
-    localStorage.setItem(OFFLINE_LEADS_KEY, JSON.stringify(existing));
-  } catch (e) {
-    console.warn('Could not cache offline lead', e);
-  }
-}
-
-export async function flushOfflineLeads() {
-  const pending = getOfflineLeads();
-  if (!pending.length) return;
-  try {
-    for (const lead of pending) {
-      const res = await fetch(`${API_BASE}/api/contact`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(lead),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    }
-    localStorage.removeItem(OFFLINE_LEADS_KEY);
-  } catch {
-    // Keep in storage for next connection
-  }
-}
-
 /**
  * Admin: Authenticate for admin.skandx.com portal (fails closed on invalid credentials or network error).
  */
@@ -218,8 +180,6 @@ export async function loginAdminApi(email, password) {
   }
   return data;
 }
-
-export const adminLoginApi = loginAdminApi;
 
 async function getCustomerAuthHeader() {
   if (!supabase) return {};

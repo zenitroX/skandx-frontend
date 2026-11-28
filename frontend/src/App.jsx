@@ -13,12 +13,12 @@ import HomeView from './views/HomeView';
 import PropertiesView from './views/PropertiesView';
 import PropertyDetailsView from './views/PropertyDetailsView';
 import AuctionsView from './views/AuctionsView';
-import ServicesView from './views/ServicesView';
-import AboutView from './views/AboutView';
-import DashboardView from './views/DashboardView';
-import CompareView from './views/CompareView';
 import { supabase } from './lib/supabaseClient';
 
+const ServicesView = React.lazy(() => import('./views/ServicesView'));
+const AboutView = React.lazy(() => import('./views/AboutView'));
+const DashboardView = React.lazy(() => import('./views/DashboardView'));
+const CompareView = React.lazy(() => import('./views/CompareView'));
 const AdminView = React.lazy(() => import('./views/AdminView'));
 const AdminLoginView = React.lazy(() => import('./views/AdminLoginView'));
 
@@ -35,7 +35,6 @@ import {
   updateLeadStatusApi,
   fetchAdminLeadsApi,
   triggerScrapeApi,
-  flushOfflineLeads,
 } from './data/api';
 import { isSubdomainAdmin } from './utils/domain';
 
@@ -53,7 +52,9 @@ const PAGE_TO_PATH = {
 
 function getActivePageFromPath(pathname) {
   if (pathname === '/') return 'home';
-  if (pathname.startsWith('/auctions') || pathname.startsWith('/properties/')) return 'properties';
+  if (pathname.startsWith('/auctions')) return 'auctions';
+  if (pathname.startsWith('/properties/')) return 'properties';
+  if (pathname.startsWith('/compare')) return 'compare';
   if (pathname.startsWith('/services')) return 'services';
   if (pathname.startsWith('/about')) return 'about';
   if (pathname.startsWith('/saved') || pathname.startsWith('/dashboard')) return 'dashboard';
@@ -86,7 +87,7 @@ export default function App() {
   const location = useLocation();
   const activePage = getActivePageFromPath(location.pathname);
 
-  const [dashTab, setDashTab] = useState('overview');
+  const [dashTab, setDashTab] = useState(() => (location.pathname.startsWith('/saved') ? 'saved' : 'overview'));
   const [adminActiveTab, setAdminActiveTab] = useState('verification');
 
   const [isSubdomainMode, setIsSubdomainMode] = useState(() => isSubdomainAdmin());
@@ -121,9 +122,29 @@ export default function App() {
     types: ['residential', 'commercial', 'land', 'industrial'],
     minBudget: 0,
     maxBudget: 100000000,
-    banks: ['Canara Bank', 'SBI', 'ICICI Bank', 'Others'],
+    banks: ['Canara Bank', 'SBI', 'ICICI Bank', 'Indian Bank', 'Others'],
     sort: 'ending',
   });
+
+  useEffect(() => {
+    const p = location.pathname;
+    if (p === '/') {
+      document.title = 'SKANDX — Verified Bank Auction Properties in India';
+    } else if (p.startsWith('/auctions')) {
+      document.title = 'Live Bank Auctions & SARFAESI Properties | SKANDX';
+    } else if (p.startsWith('/services')) {
+      document.title = 'Legal Scrutiny, Valuation & Auction Services | SKANDX';
+    } else if (p.startsWith('/about')) {
+      document.title = 'About SKANDX — Transparent Bank Property Auctions';
+    } else if (p.startsWith('/saved') || p.startsWith('/dashboard')) {
+      document.title = 'Bidder Portal & Saved Properties | SKANDX';
+      if (p.startsWith('/saved')) setDashTab('saved');
+    } else if (p.startsWith('/compare')) {
+      document.title = 'Compare Auction Properties | SKANDX';
+    } else if (p.startsWith('/admin')) {
+      document.title = 'Admin Verification Desk | SKANDX';
+    }
+  }, [location.pathname]);
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState(null);
@@ -209,16 +230,6 @@ export default function App() {
         }
       });
   }, [adminSession]);
-
-  useEffect(() => {
-    const handleSync = () => flushOfflineLeads();
-    window.addEventListener('online', handleSync);
-    window.addEventListener('focus', handleSync);
-    return () => {
-      window.removeEventListener('online', handleSync);
-      window.removeEventListener('focus', handleSync);
-    };
-  }, []);
 
   // Legacy hash URL redirect (#property/:id -> /properties/:id, #admin -> admin mode)
   useEffect(() => {
@@ -533,7 +544,14 @@ export default function App() {
             />
           </React.Suspense>
         ) : (
-          <Routes>
+          <React.Suspense
+            fallback={
+              <div className="view-loading" style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94A3B8' }}>
+                Loading...
+              </div>
+            }
+          >
+            <Routes>
             <Route
               path="/"
               element={
@@ -646,6 +664,7 @@ export default function App() {
               }
             />
           </Routes>
+          </React.Suspense>
         )}
       </main>
 

@@ -184,20 +184,29 @@ class AuctionDatabaseClient:
         if not self.client or self.dry_run:
             return set()
 
+        urls: Set[str] = set()
+        page_size = 1000
+        offset = 0
         try:
-            response = (
-                self.client.table("auction_properties")
-                .select("source_pdf_url")
-                .not_.is_("source_pdf_url", "null")
-                .execute()
-            )
-            return {
-                row["source_pdf_url"]
-                for row in (response.data or [])
-                if row.get("source_pdf_url")
-            }
+            while True:
+                response = (
+                    self.client.table("auction_properties")
+                    .select("source_pdf_url")
+                    .not_.is_("source_pdf_url", "null")
+                    .range(offset, offset + page_size - 1)
+                    .execute()
+                )
+                rows = response.data or []
+                for row in rows:
+                    if row.get("source_pdf_url"):
+                        urls.add(row["source_pdf_url"])
+                if len(rows) < page_size:
+                    break
+                offset += page_size
+            return urls
         except Exception as e:
             logger.error("Failed fetching existing PDF URLs: %s", e)
+            return urls
             return set()
 
     def upsert_property(

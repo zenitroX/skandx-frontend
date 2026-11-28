@@ -601,3 +601,19 @@ export function timeRemaining(endTs) {
 export function pad2(n) {
   return String(n).padStart(2, '0');
 }
+
+export function formatLocation(loc) {
+  if (!loc || typeof loc !== 'string') return '';
+  const seen = new Set();
+  return loc
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => {
+      if (!s) return false;
+      const key = s.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .join(', ');
+}

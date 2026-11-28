@@ -15,6 +15,7 @@ Features:
 """
 
 import http.server
+import http.client
 import json
 import os
 import sys
@@ -28,6 +29,7 @@ import hmac
 import hashlib
 import socket
 import ipaddress
+from collections import deque
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -183,8 +185,8 @@ AGREEMENT_VERSION = "v1.0-proposed"
 AGREEMENT_CALCULATION_BASIS = "5% of final successful auction hammer price (proposed; subject to formal written mandate)"
 AGREEMENT_COMMISSION_RATE = 5.00
 
-_in_memory_leads = []
-_in_memory_agreements = []
+_in_memory_leads = deque(maxlen=500)
+_in_memory_agreements = deque(maxlen=500)
 
 def _get_admin_secret() -> str:
     """Return configured ADMIN_JWT_SECRET or fail closed."""
@@ -217,7 +219,7 @@ def serialize_public_auction(row: dict) -> dict:
     return out
 
 def _is_published_auction(row: dict) -> bool:
-    status = row.get("publication_status") or row.get("review_status") or row.get("status") or "PUBLISHED"
+    status = row.get("publication_status") or row.get("review_status") or row.get("status") or ""
     return status == "PUBLISHED"
 
 def _filter_and_paginate_auctions(data: list, query_params: dict):
@@ -422,73 +424,35 @@ _rate_limit_lock = threading.Lock()
 _contact_rate_limits = {}  # ip -> list of timestamps
 _login_rate_limits = {}  # ip -> list of timestamps
 
-def check_login_rate_limit(client_ip: str, limit: int = 5, window_seconds: int = 60, prune_seconds: int = 120) -> bool:
-    """
-    Thread-safe sliding window rate limiter for POST /api/admin/login.
-    Allows up to `limit` requests within `window_seconds`.
-    Prunes timestamps older than `prune_seconds` to reclaim memory.
-    Returns True if request allowed, False if exceeded.
-    """
+def _check_rate_limit(buckets: dict, client_ip: str, limit: int, window_seconds: int, prune_seconds: int) -> bool:
+    """Thread-safe sliding window rate limiter with stale-bucket pruning."""
     now = time.time()
     cutoff = now - window_seconds
     prune_cutoff = now - prune_seconds
 
     with _rate_limit_lock:
-        timestamps = _login_rate_limits.get(client_ip, [])
-        # Prune timestamps older than prune_seconds (120s)
-        timestamps = [ts for ts in timestamps if ts > prune_cutoff]
-
-        # Count active window timestamps (60s)
-        recent_count = sum(1 for ts in timestamps if ts > cutoff)
-
-        if recent_count >= limit:
-            _login_rate_limits[client_ip] = timestamps
+        timestamps = [ts for ts in buckets.get(client_ip, []) if ts > prune_cutoff]
+        if sum(1 for ts in timestamps if ts > cutoff) >= limit:
+            buckets[client_ip] = timestamps
             return False
 
         timestamps.append(now)
-        _login_rate_limits[client_ip] = timestamps
+        buckets[client_ip] = timestamps
 
-        # Periodic dictionary cleanup of dormant IPs
-        if len(_login_rate_limits) > 200:
-            stale_keys = [k for k, v in _login_rate_limits.items() if not v or v[-1] <= prune_cutoff]
+        if len(buckets) > 200:
+            stale_keys = [k for k, v in buckets.items() if not v or v[-1] <= prune_cutoff]
             for k in stale_keys:
-                del _login_rate_limits[k]
+                del buckets[k]
 
         return True
+
+def check_login_rate_limit(client_ip: str, limit: int = 5, window_seconds: int = 60, prune_seconds: int = 120) -> bool:
+    """Thread-safe sliding window rate limiter for POST /api/admin/login."""
+    return _check_rate_limit(_login_rate_limits, client_ip, limit, window_seconds, prune_seconds)
 
 def check_contact_rate_limit(client_ip: str, limit: int = 15, window_seconds: int = 60, prune_seconds: int = 120) -> bool:
-    """
-    Thread-safe sliding window rate limiter for POST /api/contact.
-    Allows up to `limit` requests within `window_seconds`.
-    Prunes timestamps older than `prune_seconds` to reclaim memory.
-    Returns True if request allowed, False if exceeded.
-    """
-    now = time.time()
-    cutoff = now - window_seconds
-    prune_cutoff = now - prune_seconds
-
-    with _rate_limit_lock:
-        timestamps = _contact_rate_limits.get(client_ip, [])
-        # Prune timestamps older than prune_seconds (120s)
-        timestamps = [ts for ts in timestamps if ts > prune_cutoff]
-
-        # Count active window timestamps (60s)
-        recent_count = sum(1 for ts in timestamps if ts > cutoff)
-
-        if recent_count >= limit:
-            _contact_rate_limits[client_ip] = timestamps
-            return False
-
-        timestamps.append(now)
-        _contact_rate_limits[client_ip] = timestamps
-
-        # Periodic dictionary cleanup of dormant IPs
-        if len(_contact_rate_limits) > 200:
-            stale_keys = [k for k, v in _contact_rate_limits.items() if not v or v[-1] <= prune_cutoff]
-            for k in stale_keys:
-                del _contact_rate_limits[k]
-
-        return True
+    """Thread-safe sliding window rate limiter for POST /api/v1/leads."""
+    return _check_rate_limit(_contact_rate_limits, client_ip, limit, window_seconds, prune_seconds)
 
 def generate_admin_token() -> str:
     """Generate cryptographically signed, timestamped admin session token (valid 8h)."""
@@ -497,42 +461,83 @@ def generate_admin_token() -> str:
     sig = hmac.new(secret.encode("utf-8"), ts.encode("utf-8"), hashlib.sha256).hexdigest()[:32]
     return f"skandx-adm-{ts}-{sig}"
 
-def is_safe_url(url_str: str) -> bool:
-    """SSRF protection: verify URL scheme and ensure IP is not private, loopback, or cloud-metadata."""
+def _resolve_safe_ip(url_str: str):
+    """Resolve URL once and validate IP is not private, loopback, or cloud-metadata. Returns IP or None."""
     try:
         parsed = urllib.parse.urlparse(url_str)
         if parsed.scheme.lower() not in ("http", "https"):
-            return False
+            return None
         hostname = parsed.hostname
         if not hostname:
-            return False
-        
-        # Explicit cloud metadata hostnames
+            return None
+
         if hostname.lower() in ("169.254.169.254", "metadata.google.internal", "instance-data"):
-            return False
+            return None
 
         addr_info = socket.getaddrinfo(hostname, None)
         is_testing = bool(os.getenv("PYTEST_CURRENT_TEST") or os.getenv("ALLOW_LOCAL_PROXY", "").lower() in ("true", "1"))
+        first_ip = None
 
         for item in addr_info:
             ip_str = item[4][0]
             ip = ipaddress.ip_address(ip_str)
             if ip.is_link_local or ip.is_reserved or ip.is_multicast:
-                return False
+                return None
             if ip.is_private and not is_testing:
-                return False
+                return None
             if ip.is_loopback and not is_testing:
-                return False
-        return True
+                return None
+            if first_ip is None:
+                first_ip = ip_str
+        return first_ip
     except Exception:
-        return False
+        return None
+
+def is_safe_url(url_str: str) -> bool:
+    """SSRF protection: verify URL scheme and ensure IP is not private, loopback, or cloud-metadata."""
+    return _resolve_safe_ip(url_str) is not None
 
 class SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
-    """Enforce SSRF safe URL inspection on HTTP redirects."""
+    """Enforce SSRF safe URL inspection on HTTP redirects and pin resolved IP."""
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        if not is_safe_url(newurl):
+        pinned_ip = _resolve_safe_ip(newurl)
+        if not pinned_ip:
             raise urllib.error.HTTPError(newurl, 400, "Redirect to forbidden network address blocked.", headers, fp)
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
+        new_req = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new_req is not None:
+            new_req._pinned_ip = pinned_ip
+        return new_req
+
+def _make_pinned_opener(initial_ip: str):
+    """Build a urllib opener that connects to the validated IP (preventing DNS rebinding)."""
+    class PinnedHTTPConnection(http.client.HTTPConnection):
+        def connect(self):
+            ip = getattr(self, "_pinned_ip", initial_ip)
+            self.sock = socket.create_connection((ip, self.port), self.timeout, self.source_address)
+
+    class PinnedHTTPSConnection(http.client.HTTPSConnection):
+        def connect(self):
+            ip = getattr(self, "_pinned_ip", initial_ip)
+            raw_sock = socket.create_connection((ip, self.port), self.timeout, self.source_address)
+            self.sock = self._context.wrap_socket(raw_sock, server_hostname=self.host)
+
+    class PinnedHTTPHandler(urllib.request.HTTPHandler):
+        def http_open(self, req):
+            def conn_factory(host, **kwargs):
+                c = PinnedHTTPConnection(host, **kwargs)
+                c._pinned_ip = getattr(req, "_pinned_ip", initial_ip)
+                return c
+            return self.do_open(conn_factory, req)
+
+    class PinnedHTTPSHandler(urllib.request.HTTPSHandler):
+        def https_open(self, req):
+            def conn_factory(host, **kwargs):
+                c = PinnedHTTPSConnection(host, context=self._context, **kwargs)
+                c._pinned_ip = getattr(req, "_pinned_ip", initial_ip)
+                return c
+            return self.do_open(conn_factory, req)
+
+    return urllib.request.build_opener(PinnedHTTPHandler(), PinnedHTTPSHandler(), SafeRedirectHandler())
 
 def verify_admin_token(token: str) -> bool:
     """Validate HMAC signature and expiration window for admin token."""
@@ -561,7 +566,8 @@ def load_leads(limit=None, offset=0):
         # 1. Authoritative fetch from Supabase if configured and breaker allows
         if SUPABASE_URL and SUPABASE_KEY and circuit_breaker.allow_request():
             try:
-                url = f"{SUPABASE_URL}/rest/v1/customer_leads?select=*&order=created_at.desc&limit=200"
+                fetch_limit = min(1000, max(200, (limit or 200) + offset))
+                url = f"{SUPABASE_URL}/rest/v1/customer_leads?select=*&order=created_at.desc&limit={fetch_limit}"
                 req = urllib.request.Request(
                     url,
                     headers={
@@ -570,7 +576,7 @@ def load_leads(limit=None, offset=0):
                         "Accept": "application/json"
                     }
                 )
-                with urllib.request.urlopen(req, timeout=4) as response:
+                with urllib.request.urlopen(req, timeout=3) as response:
                     sb_leads = json.loads(response.read().decode("utf-8"))
                     circuit_breaker.record_success()
                     if isinstance(sb_leads, list):
@@ -604,15 +610,11 @@ def load_leads(limit=None, offset=0):
         return leads, total
 
 def save_lead(lead_data):
-    """Thread-safe save for customer inquiries to Supabase (or in-memory when unconfigured)."""
+    """Thread-safe save for customer inquiries to Supabase (with in-memory fallback when offline/unconfigured)."""
     with _leads_lock:
         lead_data["id"] = f"lead-{int(time.time() * 1000)}"
         lead_data["createdAt"] = int(time.time())
         lead_data["status"] = lead_data.get("status", "NEW")
-        _in_memory_leads.append(dict(lead_data))
-
-        if circuit_breaker.state == CircuitBreaker.OPEN:
-            return lead_data
 
         if SUPABASE_URL and SUPABASE_KEY and circuit_breaker.allow_request():
             try:
@@ -643,9 +645,11 @@ def save_lead(lead_data):
                     if isinstance(inserted, list) and inserted:
                         lead_data["id"] = inserted[0].get("id", lead_data["id"])
                 circuit_breaker.record_success()
+                return lead_data
             except Exception:
                 circuit_breaker.record_failure()
 
+        _in_memory_leads.append(dict(lead_data))
         return lead_data
 
 def verify_customer_jwt(auth_header: str):
@@ -724,7 +728,7 @@ def create_lead_and_agreement(user_id: str, body: dict, client_ip: str, user_age
                     },
                     method="POST",
                 )
-                with urllib.request.urlopen(req, timeout=5) as resp:
+                with urllib.request.urlopen(req, timeout=3) as resp:
                     rpc_res = json.loads(resp.read().decode("utf-8"))
                 circuit_breaker.record_success()
                 return {
@@ -805,7 +809,7 @@ def persist_lead_update(lead_id, new_status, notes=None, assigned_advisor_id=Non
             if assigned_advisor_id is not None:
                 body["assigned_advisor_id"] = assigned_advisor_id
             req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers=headers, method="PATCH")
-            with urllib.request.urlopen(req, timeout=5):
+            with urllib.request.urlopen(req, timeout=3):
                 pass
             circuit_breaker.record_success()
         except Exception as e:
@@ -867,10 +871,9 @@ def persist_property_update(prop_id, new_status, updated_fields=None):
     if circuit_breaker.state == CircuitBreaker.OPEN:
         return
 
-    # 2. Update Supabase table if credentials configured
+            # 2. Update Supabase table if credentials configured
     if SUPABASE_URL and SUPABASE_KEY and prop_id and circuit_breaker.allow_request():
         try:
-            url = f"{SUPABASE_URL}/rest/v1/auction_properties?id=eq.{prop_id}"
             headers = {
                 "apikey": SUPABASE_KEY,
                 "Authorization": f"Bearer {SUPABASE_KEY}",
@@ -920,7 +923,7 @@ def persist_property_update(prop_id, new_status, updated_fields=None):
 
             url = f"{SUPABASE_URL}/rest/v1/auction_properties?id=eq.{encoded_id}"
             req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers=headers, method="PATCH")
-            with urllib.request.urlopen(req, timeout=5):
+            with urllib.request.urlopen(req, timeout=3):
                 pass
             circuit_breaker.record_success()
         except Exception as e:
@@ -954,28 +957,36 @@ def get_raw_auctions():
 
     # 3. Only attempt live cloud network call when Supabase key is configured and breaker allows it
     if SUPABASE_URL and SUPABASE_KEY and circuit_breaker.allow_request():
-        url = f"{SUPABASE_URL}/rest/v1/auction_properties?select=*&order=auction_date.desc&limit=100"
         headers = {
             "apikey": SUPABASE_KEY,
             "Authorization": f"Bearer {SUPABASE_KEY}",
             "User-Agent": "SKANDX-Backend/2.0"
         }
-
-        req = urllib.request.Request(url, headers=headers)
         try:
-            with urllib.request.urlopen(req, timeout=8) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-                circuit_breaker.record_success()
-                _cache["data"] = data
-                _cache["timestamp"] = now
+            data = []
+            page_size = 500
+            for offset in range(0, 2000, page_size):
+                url = f"{SUPABASE_URL}/rest/v1/auction_properties?select=*&order=auction_date.desc&limit={page_size}&offset={offset}"
+                req = urllib.request.Request(url, headers=headers)
+                with urllib.request.urlopen(req, timeout=8) as resp:
+                    batch = json.loads(resp.read().decode("utf-8"))
+                if not isinstance(batch, list) or not batch:
+                    break
+                data.extend(batch)
+                if len(batch) < page_size:
+                    break
 
-                try:
-                    DATA_DIR.mkdir(parents=True, exist_ok=True)
-                    (DATA_DIR / "auctions_data.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
-                except Exception:
-                    pass
+            circuit_breaker.record_success()
+            _cache["data"] = data
+            _cache["timestamp"] = now
 
-                return data, "SUPABASE_LIVE"
+            try:
+                DATA_DIR.mkdir(parents=True, exist_ok=True)
+                (DATA_DIR / "auctions_data.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
+            except Exception:
+                pass
+
+            return data, "SUPABASE_LIVE"
         except Exception as e:
             circuit_breaker.record_failure()
             print(f"[{time.strftime('%H:%M:%S')}] [Supabase Error]: {e}")
@@ -1016,17 +1027,23 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
 
     def get_client_ip(self) -> str:
         """
-        Extract client IP: inspect self.headers.get('X-Forwarded-For') taking
-        the first comma-separated IP. If missing, fall back to self.client_address[0].
+        Extract client IP: only trust X-Forwarded-For when the direct peer
+        is in TRUSTED_PROXY_IPS (defaults to loopback 127.0.0.1,::1).
         """
-        forwarded_for = self.headers.get("X-Forwarded-For", "")
-        if forwarded_for:
-            first_ip = forwarded_for.split(",")[0].strip()
-            if first_ip:
-                return first_ip
-        if hasattr(self, "client_address") and self.client_address:
-            return self.client_address[0]
-        return "127.0.0.1"
+        peer_ip = (
+            self.client_address[0]
+            if hasattr(self, "client_address") and self.client_address
+            else "127.0.0.1"
+        )
+        trusted_raw = os.getenv("TRUSTED_PROXY_IPS", "127.0.0.1,::1")
+        trusted_proxies = {ip.strip() for ip in trusted_raw.split(",") if ip.strip()}
+        if peer_ip in trusted_proxies:
+            forwarded_for = self.headers.get("X-Forwarded-For", "")
+            if forwarded_for:
+                first_ip = forwarded_for.split(",")[0].strip()
+                if first_ip:
+                    return first_ip
+        return peer_ip
 
     def log_message(self, format, *args):
         print(f"[{time.strftime('%H:%M:%S')}] {format % args}")
@@ -1034,6 +1051,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
     def send_cors_headers(self):
         allowed_origins_env = os.getenv("ALLOWED_ORIGINS", "").strip()
         origin = self.headers.get("Origin", "").strip()
+        current_env = os.getenv("ENVIRONMENT", ENVIRONMENT).lower()
 
         if allowed_origins_env:
             allowed_origins = [o.strip().rstrip("/") for o in allowed_origins_env.split(",") if o.strip()]
@@ -1052,7 +1070,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
                 self.send_header("Vary", "Origin")
             elif not origin and allowed_origins:
                 self.send_header("Access-Control-Allow-Origin", allowed_origins[0])
-        else:
+        elif current_env not in ("staging", "production"):
             if origin:
                 parsed_origin = urllib.parse.urlparse(origin)
                 if parsed_origin.hostname in ("localhost", "127.0.0.1", "0.0.0.0"):
@@ -1253,8 +1271,12 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
                 self.send_unauthorized()
                 return
 
-            limit = int(query_params.get("limit", [100])[0])
-            offset = int(query_params.get("offset", [0])[0])
+            try:
+                limit = int(query_params.get("limit", [100])[0])
+                offset = int(query_params.get("offset", [0])[0])
+            except ValueError:
+                self._send_json(400, {"error": "Bad Request", "message": "Invalid 'limit' or 'offset' integer."})
+                return
             limit = min(500, max(1, limit))
             offset = max(0, offset)
 
@@ -1308,7 +1330,8 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
                 self.wfile.write(err)
                 return
 
-            if not is_safe_url(target_url):
+            pinned_ip = _resolve_safe_ip(target_url)
+            if not pinned_ip:
                 err = json.dumps({
                     "error": "Access to local or private network addresses is forbidden."
                 }).encode("utf-8")
@@ -1327,8 +1350,9 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
                     "Accept": "application/pdf,application/octet-stream,*/*",
                 }
             )
+            req._pinned_ip = pinned_ip
 
-            opener = urllib.request.build_opener(SafeRedirectHandler())
+            opener = _make_pinned_opener(pinned_ip)
             try:
                 with opener.open(req, timeout=10) as resp:
                     chunks = []
@@ -1434,7 +1458,14 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(err_body)
 
     def do_POST(self):
-        content_length = int(self.headers.get("Content-Length", 0))
+        try:
+            content_length = int(self.headers.get("Content-Length", 0))
+        except ValueError:
+            self._send_json(400, {"error": "Bad Request", "message": "Invalid Content-Length header."})
+            return
+        if content_length < 0:
+            self._send_json(400, {"error": "Bad Request", "message": "Invalid Content-Length header."})
+            return
         
         # Max payload ceiling: 10 MB to prevent unbounded memory allocation
         if content_length > 10 * 1024 * 1024:
@@ -1693,7 +1724,14 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
 
     def do_PATCH(self):
         """Handle PATCH requests for admin property and lead updates."""
-        content_length = int(self.headers.get("Content-Length", 0))
+        try:
+            content_length = int(self.headers.get("Content-Length", 0))
+        except ValueError:
+            self._send_json(400, {"error": "Bad Request", "message": "Invalid Content-Length header."})
+            return
+        if content_length < 0:
+            self._send_json(400, {"error": "Bad Request", "message": "Invalid Content-Length header."})
+            return
         if content_length > 1048576:
             self._send_json(413, {"error": "Payload Too Large"})
             return

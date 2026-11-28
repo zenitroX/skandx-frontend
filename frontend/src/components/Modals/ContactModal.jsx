@@ -19,9 +19,10 @@ export default function ContactModal({
   currentUser,
   initialInquiryType = 'General Auction Guidance',
 }) {
-  const [name, setName] = useState(currentUser?.name || '');
-  const [phone, setPhone] = useState(currentUser?.phone || '');
-  const [email, setEmail] = useState(currentUser?.email || '');
+  const isLoggedIn = Boolean(currentUser?.isLoggedIn);
+  const [name, setName] = useState(isLoggedIn ? currentUser?.name || '' : '');
+  const [phone, setPhone] = useState(isLoggedIn ? currentUser?.phone || '' : '');
+  const [email, setEmail] = useState(isLoggedIn ? currentUser?.email || '' : '');
   const [preferredContact, setPreferredContact] = useState('PHONE');
   const [inquiryType, setInquiryType] = useState(initialInquiryType || 'General Auction Guidance');
   const [message, setMessage] = useState('');
@@ -34,13 +35,14 @@ export default function ContactModal({
 
   useEffect(() => {
     if (isOpen) {
+      const loggedIn = Boolean(currentUser?.isLoggedIn);
       setInquiryType(initialInquiryType || 'General Auction Guidance');
       setSubmittedData(null);
       setError('');
-      setName(currentUser?.name || '');
-      setPhone(currentUser?.phone || '');
-      setEmail(currentUser?.email || '');
-      setAcceptedName(currentUser?.name || '');
+      setName(loggedIn ? currentUser?.name || '' : '');
+      setPhone(loggedIn ? currentUser?.phone || '' : '');
+      setEmail(loggedIn ? currentUser?.email || '' : '');
+      setAcceptedName(loggedIn ? currentUser?.name || '' : '');
       setMessage('');
       setConsentChecked(false);
       setAgreementAccepted(false);
@@ -142,7 +144,7 @@ export default function ContactModal({
                 </select>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div className="contact-modal-grid">
                 <div className="form-field">
                   <label>Full Name</label>
                   <input type="text" value={name} onChange={(e) => setName(e.target.value)} required />
@@ -153,7 +155,7 @@ export default function ContactModal({
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div className="contact-modal-grid">
                 <div className="form-field">
                   <label>Email</label>
                   <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />

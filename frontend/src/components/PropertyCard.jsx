@@ -1,6 +1,6 @@
 import React from 'react';
 import { MapPin, Heart, PhoneCall, Eye, ExternalLink, Building2, Grid2X2, CalendarClock, CalendarCheck, ShieldCheck, Share2 } from 'lucide-react';
-import { formatPriceShort, timeRemaining, typeLabel } from '../data/propertiesData';
+import { formatPriceShort, timeRemaining, typeLabel, formatLocation } from '../data/propertiesData';
 
 function fmtAuctionDate(ts) {
   if (!ts) return 'NA';
@@ -164,8 +164,8 @@ export default function PropertyCard({ property, onView, onContact, isWishlisted
         <span className="bnc-meta-cell">
           <Building2 size={13} /> {property.bank}
         </span>
-        <span className="bnc-meta-cell">
-          <MapPin size={13} /> {property.locality}
+        <span className="bnc-meta-cell" title={formatLocation(property.locality)}>
+          <MapPin size={13} /> {formatLocation(property.locality)}
         </span>
       </div>
     </article>

@@ -17,7 +17,7 @@ import {
   KeyRound,
   ChevronRight,
 } from 'lucide-react';
-import { timeRemaining, pad2, formatPriceShort, typeLabel } from '../data/propertiesData';
+import { timeRemaining, pad2, formatPriceShort, typeLabel, formatLocation } from '../data/propertiesData';
 
 const DISTRICTS = [
   {
@@ -420,7 +420,7 @@ export default function HomeView({
                     {heroCountdown.d}d {pad2(heroCountdown.h)}h {pad2(heroCountdown.m)}m {pad2(heroCountdown.s)}s
                   </strong>
                   <span className="hfc-prop">
-                    {heroProperty.title} &middot; {heroProperty.locality}
+                    {heroProperty.title} &middot; {formatLocation(heroProperty.locality)}
                   </span>
                 </div>
               )}
@@ -460,7 +460,7 @@ export default function HomeView({
               </label>
               <input
                 type="text"
-                placeholder="District, locality or pincode in Tamil Nadu..."
+                placeholder="District, locality or pincode..."
                 value={locationInput}
                 onChange={(e) => setLocationInput(e.target.value)}
               />
