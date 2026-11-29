@@ -147,10 +147,7 @@ export default function Header({
           aria-label="SKANDX home"
         >
           <span className="font-serif text-2xl font-semibold tracking-tight text-foreground">
-            SKANDX
-          </span>
-          <span className="hidden xl:inline text-xs text-muted-foreground">
-            SARFAESI &amp; DRT Auctions
+            skandX
           </span>
         </button>
 
