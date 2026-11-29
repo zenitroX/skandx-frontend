@@ -1,173 +1,251 @@
-import React from 'react';
-import { MapPin, Heart, PhoneCall, Eye, ExternalLink, Building2, Grid2X2, CalendarClock, CalendarCheck, ShieldCheck, Share2 } from 'lucide-react';
-import { formatPriceShort, timeRemaining, typeLabel, formatLocation } from '../data/propertiesData';
+import React, { useState } from 'react';
+import { Check, Heart, MapPin, Building2, Calendar, PhoneCall } from 'lucide-react';
+import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { formatPriceShort, formatLocation, typeLabel } from '../data/propertiesData';
 
-function fmtAuctionDate(ts) {
-  if (!ts) return 'NA';
-  const d = new Date(ts);
-  const dd = String(d.getDate()).padStart(2, '0');
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const yyyy = d.getFullYear();
-  const hh = String(d.getHours()).padStart(2, '0');
-  const min = String(d.getMinutes()).padStart(2, '0');
-  return `${dd}-${mm}-${yyyy} ${hh}:${min}`;
+function formatInrExact(n) {
+  if (n == null || Number.isNaN(Number(n))) return 'On request';
+  return `₹${Number(n).toLocaleString('en-IN')}`;
 }
 
-export default function PropertyCard({ property, onView, onContact, isWishlisted, onToggleWishlist }) {
-  const handleContactAction = onContact || (() => {});
-  const tr = timeRemaining(property.auctionEnd);
-  const isEnded = tr.total === 0;
-  const isBankAuction = (property.badge || '').toUpperCase().includes('BANK');
+function formatAuctionDate(ts) {
+  if (!ts) return 'To be announced';
+  return new Date(ts).toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
 
-  const areaLabel = property.area ? `${Number(property.area).toLocaleString('en-IN')} sq feet` : 'NA';
-  const possessionType = property.possessionType || 'Physical';
-  const legalAction = property.legalAction || 'Under SARFAESI';
-  const projectName = property.projectName || 'NA';
+export default function PropertyCard({
+  property,
+  onView,
+  onContact,
+  isWishlisted = false,
+  onToggleWishlist,
+  variant = 'default',
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const locationText = formatLocation(property.locality) || 'Tamil Nadu';
+  const isVerified = Boolean(property.verified);
+  const imgSrc = property.images?.[0] || property.image || '';
 
-  const emdEnd = property.auctionEnd ? property.auctionEnd - 10 * 60 * 1000 : null;
-  const inspectionStart = property.auctionEnd ? property.auctionEnd - 15 * 24 * 60 * 60 * 1000 : null;
-  const inspectionEnd = property.auctionEnd ? property.auctionEnd - 1 * 24 * 60 * 60 * 1000 : null;
-
-  const badgeClass = isEnded ? 'ended' : (isBankAuction ? 'upcoming' : 'live');
-  const badgeLabel = isEnded ? 'Closed' : (isBankAuction ? 'Upcoming Auction' : 'Live E-Auction');
-
-  return (
-    <article className="bnc-card" aria-label={property.title}>
-
-      {/* ROW 1: Full-width title + icons */}
-      <div className="bnc-title-row">
-        <div className="bnc-title-left">
-          <h3 className="bnc-title" onClick={() => onView(property.id)} title={property.title}>
-            {property.title}
-          </h3>
-          <span className="bnc-asset-code">
-            Property ID: {property.assetCode || `SBIN${property.id.toUpperCase()}0024`}
-          </span>
-        </div>
-        <div className="bnc-title-actions">
-          <button
-            className="bnc-bare-btn"
-            onClick={(e) => { e.stopPropagation(); onToggleWishlist(property.id); }}
-            aria-label={isWishlisted ? 'Remove from saved' : 'Save property'}
-          >
-            <Heart size={20} fill={isWishlisted ? '#E8B849' : 'none'} color={isWishlisted ? '#E8B849' : '#64748B'} />
-          </button>
-          <button className="bnc-bare-btn" aria-label="Share property">
-            <Share2 size={19} color="#64748B" />
-          </button>
-        </div>
-      </div>
-
-      {/* ROW 2: Image (left) + Info grid (right) */}
-      <div className="bnc-middle-row">
-        {/* Image thumbnail */}
-        <div className="bnc-media" onClick={() => onView(property.id)}>
-          <img
-            src={property.images[0]}
-            alt={property.title}
-            loading="lazy"
-            onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = './placeholder.svg'; }}
-          />
-          <span className={`bnc-ribbon ${badgeClass}`}>
-            <span className="bnc-ribbon-tail"></span>
-            {badgeLabel}
-          </span>
-          {property.videoUrl && (
-            <span style={{ position: 'absolute', bottom: 8, left: 8, background: 'rgba(7, 29, 53, 0.88)', color: '#E8B849', fontSize: '0.68rem', fontWeight: 700, padding: '3px 8px', borderRadius: 6, display: 'flex', alignItems: 'center', gap: 4, backdropFilter: 'blur(4px)', zIndex: 2 }}>
-              ▶ Video Tour
-            </span>
+  if (variant === 'home') {
+    return (
+      <Card
+        role="button"
+        tabIndex={0}
+        onClick={() => onView?.(property.id)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onView?.(property.id);
+          }
+        }}
+        className="group flex flex-col gap-0 py-0 overflow-hidden rounded-lg border border-border bg-card shadow-none transition-colors hover:border-stone-400 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <div className="aspect-[16/10] w-full overflow-hidden bg-secondary flex items-center justify-center">
+          {imgSrc && !imgFailed ? (
+            <img
+              src={imgSrc}
+              alt={property.title}
+              loading="lazy"
+              onError={() => setImgFailed(true)}
+              className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+            />
+          ) : (
+            <Building2 className="size-8 text-muted-foreground/50" />
           )}
         </div>
 
-        {/* Info grid */}
-        <div className="bnc-info-grid">
-          <div className="bnc-info-item">
-            <span className="bnc-info-label"><Grid2X2 size={13} /> Carpet Area</span>
-            <strong>{areaLabel}</strong>
-          </div>
-          <div className="bnc-info-item">
-            <span className="bnc-info-label"><Grid2X2 size={13} /> Built Up Area</span>
-            <strong>{property.builtUpArea ? `${property.builtUpArea} sq feet` : 'NA'}</strong>
-          </div>
-          <div className="bnc-info-item">
-            <span className="bnc-info-label"><Building2 size={13} /> Project Name</span>
-            <strong title={projectName}>{projectName}</strong>
-          </div>
-          <div className="bnc-info-item">
-            <span className="bnc-info-label"><Grid2X2 size={13} /> Furnished Status</span>
-            <strong>{property.furnishing || 'NA'}</strong>
-          </div>
-          <div className="bnc-info-item">
-            <span className="bnc-info-label"><ShieldCheck size={13} /> Possession Type</span>
-            <strong className="bnc-highlight-val">{possessionType}</strong>
-          </div>
-          <div className="bnc-info-item">
-            <span className="bnc-info-label"><ShieldCheck size={13} /> Type of Action</span>
-            <strong className="bnc-highlight-val">{legalAction}</strong>
-          </div>
-          <div className="bnc-info-item">
-            <span className="bnc-info-label"><CalendarClock size={13} /> Auction Start Date &amp; Time</span>
-            <strong>{property.auctionEnd ? fmtAuctionDate(property.auctionEnd - 4 * 60 * 60 * 1000) : 'NA'}</strong>
-          </div>
-          <div className="bnc-info-item">
-            <span className="bnc-info-label"><CalendarCheck size={13} /> Auction End Date &amp; Time</span>
-            <strong>{fmtAuctionDate(property.auctionEnd)}</strong>
-          </div>
-          <div className="bnc-info-item">
-            <span className="bnc-info-label"><CalendarCheck size={13} /> EMD End Date &amp; Time</span>
-            <strong>{emdEnd ? fmtAuctionDate(emdEnd) : 'NA'}</strong>
-          </div>
-          <div className="bnc-info-item">
-            <span className="bnc-info-label"><CalendarClock size={13} /> Inspection Start Date &amp; Time</span>
-            <strong>{inspectionStart ? fmtAuctionDate(inspectionStart) : 'NA'}</strong>
-          </div>
-          <div className="bnc-info-item">
-            <span className="bnc-info-label"><CalendarCheck size={13} /> Inspection End Date &amp; Time</span>
-            <strong>{inspectionEnd ? fmtAuctionDate(inspectionEnd) : 'NA'}</strong>
-          </div>
-        </div>
-      </div>
+        <CardHeader className="space-y-1.5 px-4 pt-3 pb-2">
+          <h3 className="font-serif text-lg font-semibold leading-snug text-foreground group-hover:underline underline-offset-4 line-clamp-2">
+            {property.title}
+          </h3>
 
-      {/* ROW 3: Reserve price + action buttons — full width, below image */}
-      <div className="bnc-footer-row">
-        <div className="bnc-reserve-block">
-          <span className="bnc-reserve-label">Reserve price</span>
-          <strong className="bnc-reserve-price">{formatPriceShort(property.reserve)}</strong>
-        </div>
-        <div className="bnc-action-btns">
-          <button
-            className="bnc-btn bnc-btn-contact"
-            onClick={(e) => { e.stopPropagation(); handleContactAction(property); }}
-          >
-            Contact Us
-          </button>
-          <button
-            className="bnc-btn bnc-btn-details"
-            onClick={(e) => { e.stopPropagation(); onView(property.id); }}
-          >
-            View Details
-          </button>
-          <button
-            className="bnc-btn bnc-btn-auction"
-            onClick={(e) => { e.stopPropagation(); onView(property.id); }}
-          >
-            View Auction
-          </button>
-        </div>
-      </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1 min-w-0">
+              <MapPin className="size-3.5 shrink-0" />
+              <span className="truncate">{locationText}</span>
+            </span>
+            <span className="inline-flex items-center gap-1 min-w-0">
+              <Building2 className="size-3.5 shrink-0" />
+              <span className="truncate">{property.bank}</span>
+            </span>
+          </div>
+        </CardHeader>
 
-      {/* ROW 4: Meta strip — Type | Bank | Location */}
-      <div className="bnc-meta-strip">
-        <span className="bnc-meta-cell">
-          <Grid2X2 size={13} /> {typeLabel(property.type)}{property.beds ? `, ${property.beds} BHK` : ''}
-        </span>
-        <span className="bnc-meta-cell">
-          <Building2 size={13} /> {property.bank}
-        </span>
-        <span className="bnc-meta-cell" title={formatLocation(property.locality)}>
-          <MapPin size={13} /> {formatLocation(property.locality)}
-        </span>
+        <CardContent className="px-4 pt-0 pb-3 mt-auto">
+          <div className="grid grid-cols-2 gap-3 rounded-md border border-border bg-secondary/40 px-2.5 py-2">
+            <div>
+              <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                Reserve Price
+              </p>
+              <p className="tabular-nums text-base font-semibold text-foreground mt-0.5">
+                {formatInrExact(property.reserve)}
+              </p>
+              {property.reserve != null && (
+                <p className="tabular-nums text-[11px] text-muted-foreground">
+                  {formatPriceShort(property.reserve)}
+                </p>
+              )}
+            </div>
+            <div className="border-l border-border pl-3">
+              <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                Auction Date
+              </p>
+              <p className="tabular-nums inline-flex items-center gap-1 text-sm font-medium text-foreground mt-0.5">
+                <Calendar className="size-3.5 text-muted-foreground shrink-0" />
+                <span>{formatAuctionDate(property.auctionEnd)}</span>
+              </p>
+              <p className="text-[11px] text-muted-foreground mt-0.5">
+                {property.possessionType || 'Physical'} possession
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="group flex flex-col justify-between gap-0 py-0 overflow-hidden rounded-lg border border-border bg-card shadow-none transition-colors hover:border-stone-300">
+      <div
+        onClick={() => onView?.(property.id)}
+        className="aspect-[16/10] w-full overflow-hidden bg-secondary flex items-center justify-center cursor-pointer"
+      >
+        {imgSrc && !imgFailed ? (
+          <img
+            src={imgSrc}
+            alt={property.title}
+            loading="lazy"
+            onError={() => setImgFailed(true)}
+            className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+          />
+        ) : (
+          <Building2 className="size-8 text-muted-foreground/50" />
+        )}
       </div>
-    </article>
+      <CardHeader className="space-y-2.5 pt-4 pb-3">
+        <div className="flex items-center justify-between gap-2">
+          {isVerified ? (
+            <Badge
+              variant="outline"
+              className="border-emerald-200 bg-emerald-50 text-emerald-800 font-medium text-[11px] px-2 py-0.5 rounded"
+            >
+              <Check className="size-3 stroke-[2.5]" />
+              Verified
+            </Badge>
+          ) : (
+            <Badge
+              variant="outline"
+              className="border-amber-200 bg-amber-50 text-amber-800 font-medium text-[11px] px-2 py-0.5 rounded"
+            >
+              Pending Review
+            </Badge>
+          )}
+
+          <div className="flex items-center gap-1.5">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              {typeLabel(property.type)}
+            </span>
+            {onToggleWishlist && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleWishlist(property.id);
+                }}
+                aria-label={isWishlisted ? 'Remove from saved' : 'Save property'}
+                className="rounded-md p-1 text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Heart
+                  className={`size-4 ${isWishlisted ? 'fill-red-600 text-red-600' : ''}`}
+                />
+              </button>
+            )}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onView?.(property.id)}
+          className="text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+        >
+          <h3 className="font-serif text-lg font-semibold leading-snug text-foreground group-hover:underline underline-offset-4 line-clamp-2">
+            {property.title}
+          </h3>
+        </button>
+
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1 min-w-0">
+            <MapPin className="size-3.5 shrink-0" />
+            <span className="truncate">{locationText}</span>
+          </span>
+          <span className="inline-flex items-center gap-1 min-w-0">
+            <Building2 className="size-3.5 shrink-0" />
+            <span className="truncate">{property.bank}</span>
+          </span>
+        </div>
+      </CardHeader>
+
+      <CardContent className="pt-0 pb-3">
+        <div className="grid grid-cols-2 gap-3 rounded-md border border-border bg-secondary/40 px-3 py-2.5">
+          <div>
+            <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              Reserve Price
+            </p>
+            <p className="tabular-nums text-base font-semibold text-foreground mt-0.5">
+              {formatInrExact(property.reserve)}
+            </p>
+            {property.reserve != null && (
+              <p className="tabular-nums text-[11px] text-muted-foreground">
+                {formatPriceShort(property.reserve)}
+              </p>
+            )}
+          </div>
+          <div className="border-l border-border pl-3">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              Auction Date
+            </p>
+            <p className="tabular-nums inline-flex items-center gap-1 text-sm font-medium text-foreground mt-0.5">
+              <Calendar className="size-3.5 text-muted-foreground shrink-0" />
+              <span>{formatAuctionDate(property.auctionEnd)}</span>
+            </p>
+            <p className="text-[11px] text-muted-foreground mt-0.5">
+              {property.possessionType || 'Physical'} possession
+            </p>
+          </div>
+        </div>
+      </CardContent>
+
+      <CardFooter className="pt-0 pb-4 flex items-center gap-2">
+        <Button
+          type="button"
+          size="sm"
+          className="flex-1"
+          onClick={(e) => {
+            e.stopPropagation();
+            onContact?.(property);
+          }}
+        >
+          <PhoneCall className="size-3.5" />
+          Contact
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={(e) => {
+            e.stopPropagation();
+            onView?.(property.id);
+          }}
+        >
+          View Details
+        </Button>
+      </CardFooter>
+    </Card>
   );
 }

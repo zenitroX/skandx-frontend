@@ -1,31 +1,25 @@
-import React from 'react';
-import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
+import React, { useEffect, useRef } from 'react';
+import { toast } from 'sonner';
+import { Toaster } from '@/components/ui/sonner';
 
-export default function ToastContainer({ toasts, onDismiss }) {
-  if (!toasts || toasts.length === 0) return null;
+export default function ToastContainer({ toasts = [], onDismiss }) {
+  const shownIds = useRef(new Set());
 
-  return (
-    <div className="toast-wrap" aria-live="polite" role="status">
-      {toasts.map((t) => (
-        <div key={t.id} className={`toast toast-${t.type || 'info'}`}>
-          <div className="toast-icon">
-            {t.type === 'success' && <CheckCircle2 size={20} color="#16A34A" />}
-            {t.type === 'error' && <AlertCircle size={20} color="#DC2626" />}
-            {(!t.type || t.type === 'info') && <Info size={20} color="#E8B849" />}
-          </div>
-          <div className="toast-content" style={{ flex: 1 }}>
-            <strong>{t.title}</strong>
-            {t.message && <p>{t.message}</p>}
-          </div>
-          <button
-            onClick={() => onDismiss(t.id)}
-            style={{ color: '#94A3B8', padding: 4 }}
-            aria-label="Dismiss alert"
-          >
-            <X size={16} />
-          </button>
-        </div>
-      ))}
-    </div>
-  );
+  useEffect(() => {
+    toasts.forEach((t) => {
+      if (shownIds.current.has(t.id)) return;
+      shownIds.current.add(t.id);
+      const opts = {
+        description: t.message || undefined,
+        duration: 2800,
+        onDismiss: () => onDismiss?.(t.id),
+        onAutoClose: () => onDismiss?.(t.id),
+      };
+      if (t.type === 'success') toast.success(t.title, opts);
+      else if (t.type === 'error') toast.error(t.title, opts);
+      else toast.info(t.title, opts);
+    });
+  }, [toasts, onDismiss]);
+
+  return <Toaster position="bottom-right" richColors={false} />;
 }

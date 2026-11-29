@@ -1,48 +1,42 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Search, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { Search } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
 export default function SearchOverlay({ isOpen, onClose, onSearch }) {
   const [query, setQuery] = useState('');
-  const inputRef = useRef(null);
-
-  useEffect(() => {
-    if (isOpen) {
-      setTimeout(() => inputRef.current?.focus(), 50);
-    } else {
-      setQuery('');
-    }
-  }, [isOpen]);
-
-  if (!isOpen) return null;
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (query.trim()) {
-      onSearch(query.trim());
-      onClose();
-    }
+    onSearch?.(query.trim());
+    onClose();
   };
 
   return (
-    <div className="search-overlay" onClick={onClose} role="dialog" aria-modal="true">
-      <div className="search-box" onClick={(e) => e.stopPropagation()}>
-        <Search size={22} color="#071D35" />
-        <form onSubmit={handleSubmit} style={{ flex: 1, display: 'flex' }}>
-          <input
-            ref={inputRef}
-            type="text"
-            placeholder="Search by city (e.g. Chennai, Bengaluru), bank, or property type…"
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="font-serif text-xl">Search Verified Auctions</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="flex gap-2">
+          <Input
+            autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            placeholder="District, locality, bank name, or asset type..."
           />
+          <Button type="submit">
+            <Search className="size-4" />
+            Search
+          </Button>
         </form>
-        <button className="btn btn-gold btn-sm" onClick={handleSubmit}>
-          Search
-        </button>
-        <button className="search-close" onClick={onClose} aria-label="Close search">
-          <X size={20} />
-        </button>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

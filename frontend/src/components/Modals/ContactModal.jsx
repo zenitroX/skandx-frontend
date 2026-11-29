@@ -1,5 +1,22 @@
 import React, { useState, useEffect } from 'react';
-import { X, CheckCircle2, ShieldAlert } from 'lucide-react';
+import { PhoneCall, MessageSquare, CheckCircle2, ShieldAlert } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { formatPriceShort } from '../../data/propertiesData';
 
 const ASSISTANCE_OPTIONS = [
@@ -50,22 +67,35 @@ export default function ContactModal({
     }
   }, [isOpen, initialInquiryType, currentUser]);
 
-  if (!isOpen || !property) return null;
+  if (!property) return null;
 
   const selectedOption = ASSISTANCE_OPTIONS.find((o) => o.value === inquiryType) || ASSISTANCE_OPTIONS[0];
   const requiresAgreement = selectedOption.paid;
+  const whatsappMsg = encodeURIComponent(
+    `Hello SKANDX Desk, I am inquiring about verified auction listing: ${property.title} (Reserve: ${
+      property.reserve ? formatPriceShort(property.reserve) : 'On request'
+    }).`
+  );
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (submitting) return;
     setError('');
 
+    if (!name.trim()) {
+      setError('Please enter your full name.');
+      return;
+    }
+    if (!phone.trim() || phone.replace(/\D/g, '').length < 7) {
+      setError('Please enter a valid contact phone number.');
+      return;
+    }
     if (!consentChecked) {
       setError('Please confirm consent to be contacted regarding this property.');
       return;
     }
     if (requiresAgreement && (!agreementAccepted || !acceptedName.trim())) {
-      setError('Please review and accept the proposed 5% service agreement and enter your full name.');
+      setError('Please accept the proposed 5% service agreement and enter your full name.');
       return;
     }
 
@@ -98,116 +128,213 @@ export default function ContactModal({
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose} role="dialog" aria-modal="true">
-      <div className="modal" style={{ width: 'min(560px, 100%)', maxHeight: '90vh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
-        <button className="modal-close" onClick={onClose} aria-label="Close modal">
-          <X size={20} />
-        </button>
-
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
         {submittedData ? (
-          <div className="modal-success-view" style={{ textAlign: 'center', padding: '1rem 0' }}>
-            <div style={{ width: 64, height: 64, borderRadius: '50%', background: '#DCFCE7', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
-              <CheckCircle2 size={36} color="#16A34A" />
+          <div className="py-6 text-center space-y-3">
+            <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
+              <CheckCircle2 className="size-6" />
             </div>
-            <h3>Assistance Request Received</h3>
-            <p style={{ color: '#64748B', fontSize: '0.9rem', margin: '8px 0 16px' }}>
-              Reference: <strong>{submittedData.refCode}</strong> · Status: <strong>Request received</strong>
-            </p>
-            <button className="btn btn-primary" onClick={onClose}>
+            <DialogHeader className="text-center sm:text-center">
+              <DialogTitle className="font-serif text-xl">Assistance Request Received</DialogTitle>
+              <DialogDescription>
+                Reference: <strong className="tabular-nums text-foreground">{submittedData.refCode}</strong> · Status:{' '}
+                <strong className="text-foreground">Request received</strong>
+              </DialogDescription>
+            </DialogHeader>
+            <Button onClick={onClose} className="mt-2">
               Done
-            </button>
+            </Button>
           </div>
         ) : (
           <>
-            <div className="modal-head">
-              <h3>Connect with Auction Advisor</h3>
-              <p style={{ fontSize: '0.86rem', color: '#64748B' }}>
-                {property.title} · Reserve: {property.reserve ? formatPriceShort(property.reserve) : 'Not available'}
-              </p>
+            <DialogHeader>
+              <DialogTitle className="font-serif text-xl">Contact Advisory Desk</DialogTitle>
+              <DialogDescription className="tabular-nums">
+                {property.title} · Reserve:{' '}
+                {property.reserve ? formatPriceShort(property.reserve) : 'Not available'}
+              </DialogDescription>
+            </DialogHeader>
+
+            {/* Section 1 & 2: Hotline + WhatsApp */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+              <Button asChild size="lg" className="w-full justify-center tabular-nums">
+                <a href="tel:18002027526">
+                  <PhoneCall className="size-4" />
+                  1800 - 202 - SKANDX
+                </a>
+              </Button>
+              <Button
+                asChild
+                variant="outline"
+                size="lg"
+                className="w-full justify-center border-emerald-200 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100/70 hover:text-emerald-900"
+              >
+                <a
+                  href={`https://api.whatsapp.com/send?phone=919176011223&text=${whatsappMsg}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <MessageSquare className="size-4" />
+                  WhatsApp Chat
+                </a>
+              </Button>
+            </div>
+
+            <div className="relative flex py-1 items-center">
+              <div className="flex-grow border-t border-border" />
+              <span className="mx-3 shrink text-[11px] uppercase tracking-wider text-muted-foreground">
+                Or request a callback
+              </span>
+              <div className="flex-grow border-t border-border" />
             </div>
 
             {error && (
-              <div style={{ marginBottom: 12, padding: '10px 12px', borderRadius: 8, background: '#FEF2F2', color: '#991B1B', fontSize: '0.85rem' }}>
+              <div
+                role="alert"
+                className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800"
+              >
                 {error}
               </div>
             )}
 
-            <form className="modal-form" onSubmit={handleSubmit}>
-              <div className="form-field">
-                <label>Assistance Category</label>
-                <select value={inquiryType} onChange={(e) => setInquiryType(e.target.value)}>
-                  {ASSISTANCE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+            {/* Section 3: Callback Form */}
+            <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
+              <div className="space-y-1.5">
+                <Label htmlFor="contact-service">Assistance Category</Label>
+                <Select value={inquiryType} onValueChange={setInquiryType}>
+                  <SelectTrigger id="contact-service" className="w-full">
+                    <SelectValue placeholder="Select assistance service" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ASSISTANCE_OPTIONS.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
-              <div className="contact-modal-grid">
-                <div className="form-field">
-                  <label>Full Name</label>
-                  <input type="text" value={name} onChange={(e) => setName(e.target.value)} required />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="contact-name">Full Name</Label>
+                  <Input
+                    id="contact-name"
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Your full name"
+                    required
+                  />
                 </div>
-                <div className="form-field">
-                  <label>Phone Number</label>
-                  <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} minLength={7} required />
+                <div className="space-y-1.5">
+                  <Label htmlFor="contact-phone">Phone Number</Label>
+                  <Input
+                    id="contact-phone"
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="+91 98400 00000"
+                    required
+                  />
                 </div>
               </div>
 
-              <div className="contact-modal-grid">
-                <div className="form-field">
-                  <label>Email</label>
-                  <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="contact-email">Email (Optional)</Label>
+                  <Input
+                    id="contact-email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                  />
                 </div>
-                <div className="form-field">
-                  <label>Preferred Contact</label>
-                  <select value={preferredContact} onChange={(e) => setPreferredContact(e.target.value)}>
-                    <option value="PHONE">Phone Call</option>
-                    <option value="WHATSAPP">WhatsApp</option>
-                    <option value="EMAIL">Email</option>
-                  </select>
+                <div className="space-y-1.5">
+                  <Label htmlFor="contact-pref">Preferred Channel</Label>
+                  <Select value={preferredContact} onValueChange={setPreferredContact}>
+                    <SelectTrigger id="contact-pref" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="PHONE">Phone Call</SelectItem>
+                      <SelectItem value="WHATSAPP">WhatsApp</SelectItem>
+                      <SelectItem value="EMAIL">Email</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
 
-              <div className="form-field">
-                <label>Notes (Optional)</label>
-                <textarea rows={2} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Questions about inspection, EC, or auction participation..." />
+              <div className="space-y-1.5">
+                <Label htmlFor="contact-notes">Questions or Notes (Optional)</Label>
+                <textarea
+                  id="contact-notes"
+                  rows={2}
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  placeholder="Preferred inspection timing or legal questions..."
+                  className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                />
               </div>
 
               {requiresAgreement && (
-                <div style={{ padding: 12, borderRadius: 10, background: '#FFFBEB', border: '1px solid #FDE68A', marginBottom: 12, fontSize: '0.82rem', color: '#78350F' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, marginBottom: 6 }}>
-                    <ShieldAlert size={16} /> Proposed 5% Success-Commission Service Agreement
+                <div className="rounded-md border border-amber-200 bg-amber-50/70 p-3 space-y-2.5 text-xs text-amber-950">
+                  <div className="flex items-start gap-2">
+                    <ShieldAlert className="size-4 text-amber-700 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-semibold">Proposed 5% Service Fee Mandate</p>
+                      <p className="text-amber-900/90 mt-0.5">
+                        Substantive assistance carries a proposed 5% commission on the successful
+                        hammer price. No fee applies if you do not win the auction.
+                      </p>
+                    </div>
                   </div>
-                  <p style={{ margin: '0 0 8px' }}>
-                    <strong>Proposed Terms:</strong> 5.00% of final successful auction hammer price upon Sale Certificate issuance (payable within 7 business days, exclusive of applicable GST). Public listings remain free; this fee applies only upon successful acquisition with our substantive assistance and is subject to formal written mandate and legal/tax validation.
-                  </p>
-                  <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer', marginBottom: 8 }}>
-                    <input type="checkbox" checked={agreementAccepted} onChange={(e) => setAgreementAccepted(e.target.checked)} />
-                    <span>I have read and accept the proposed 5% service agreement disclosure.</span>
+                  <label className="flex items-start gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={agreementAccepted}
+                      onChange={(e) => setAgreementAccepted(e.target.checked)}
+                      className="mt-0.5"
+                    />
+                    <span>I acknowledge and accept the proposed 5% service agreement.</span>
                   </label>
-                  <input
-                    type="text"
-                    value={acceptedName}
-                    onChange={(e) => setAcceptedName(e.target.value)}
-                    placeholder="Type your full name to confirm"
-                  />
+                  <div className="space-y-1">
+                    <Label htmlFor="contact-accepted-name" className="text-xs">
+                      Type Full Name to Confirm
+                    </Label>
+                    <Input
+                      id="contact-accepted-name"
+                      type="text"
+                      value={acceptedName}
+                      onChange={(e) => setAcceptedName(e.target.value)}
+                      placeholder="Full legal name"
+                      className="bg-white h-8 text-xs"
+                    />
+                  </div>
                 </div>
               )}
 
-              <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: '0.82rem', color: '#475569', marginBottom: 14, cursor: 'pointer' }}>
-                <input type="checkbox" checked={consentChecked} onChange={(e) => setConsentChecked(e.target.checked)} />
-                <span>I consent to be contacted by SKANDX auction advisors regarding this property.</span>
+              <label className="flex items-start gap-2 text-xs text-muted-foreground cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={consentChecked}
+                  onChange={(e) => setConsentChecked(e.target.checked)}
+                  className="mt-0.5"
+                />
+                <span>
+                  I consent to SKANDX Advisory Desk contacting me regarding this auction property.
+                </span>
               </label>
 
-              <button className="btn btn-gold btn-block" type="submit" disabled={submitting}>
-                {submitting ? 'Submitting...' : 'Submit Advisor Request'}
-              </button>
+              <Button type="submit" disabled={submitting} className="w-full">
+                {submitting ? 'Submitting Request...' : 'Submit Callback Request'}
+              </Button>
             </form>
           </>
         )}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

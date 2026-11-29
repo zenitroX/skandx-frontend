@@ -1,31 +1,34 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
-  Building2,
-  Search,
-  Bell,
   Menu,
-  X,
-  Gavel,
-  Clock,
+  PhoneCall,
   ShieldCheck,
-  Trophy,
-  CheckCheck,
   User,
-  SlidersHorizontal,
   LogOut,
-  ExternalLink,
-  Users,
-  Play,
+  ChevronDown,
+  Bookmark,
 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 export default function Header({
   activePage,
   setActivePage,
-  onOpenSearch,
   user,
   onOpenAuth,
-  notifications,
-  onMarkAllRead,
   viewMode,
   onSetViewMode,
   pendingCount = 0,
@@ -36,337 +39,279 @@ export default function Header({
   adminActiveTab = 'verification',
   onSetAdminTab,
 }) {
-  const [showNotifs, setShowNotifs] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const notifRef = useRef(null);
-
-  const unreadCount = notifications ? notifications.filter((n) => n.unread).length : 0;
+  const [scrolled, setScrolled] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
-    function handleClickOutside(event) {
-      if (notifRef.current && !notifRef.current.contains(event.target)) {
-        setShowNotifs(false);
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    const onScroll = () => setScrolled(window.scrollY > 4);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
   const customerNavItems = [
     { id: 'home', label: 'Home' },
-    { id: 'properties', label: 'Properties' },
-    { id: 'auctions', label: 'Auctions' },
+    { id: 'auctions', label: 'Listings' },
     { id: 'services', label: 'Services' },
-    { id: 'about', label: 'About Us' },
+    { id: 'about', label: 'About' },
   ];
 
   const adminNavItems = [
     { id: 'verification', label: 'Verification Queue', count: pendingCount },
-    { id: 'published', label: 'Verified Inventory' },
+    { id: 'published', label: 'Published Properties' },
     { id: 'leads', label: 'Buyer Leads' },
-    { id: 'scrapers', label: 'Scraper Engine' },
+    { id: 'scrapers', label: 'Crawler' },
   ];
 
-  return (
-    <header className="site-header">
-      <div className="header-inner">
-        {/* Brand */}
-        <button
-          className="brand"
-          onClick={() => {
-            if (isAdminPortal) {
-              if (onSetAdminTab) onSetAdminTab('verification');
-              return;
-            }
-            onSetViewMode('customer');
-            setActivePage('home');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-          aria-label="SKANDX home"
-        >
-          <span className="brand-mark" style={isAdminPortal ? { background: '#16A34A' } : undefined}>
-            {isAdminPortal ? <ShieldCheck size={20} color="#fff" /> : <Building2 size={20} />}
-          </span>
-          <span className="brand-text">
-            <span>
-              SKAN<span className="gold">D<span className="brand-x">X</span></span>
-            </span>
-            <small>{isAdminPortal ? 'Admin Verification Desk' : 'The Future of Property Auctions'}</small>
-          </span>
-        </button>
+  const go = (id) => {
+    if (isAdminPortal) {
+      onSetAdminTab?.(id);
+    } else {
+      onSetViewMode('customer');
+      setActivePage(id);
+    }
+    setMobileOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
-        {/* Desktop Navigation */}
-        <nav className="main-nav" aria-label="Primary navigation">
-          {isAdminPortal ? (
-            adminNavItems.map((item) => (
+  if (isAdminPortal) {
+    return (
+      <header className="sticky top-0 z-40 border-b border-slate-800 bg-slate-950 text-slate-100">
+        <div className="flex h-14 w-full items-center justify-between gap-4 px-4 sm:px-6">
+          <button
+            type="button"
+            onClick={() => go('verification')}
+            className="flex items-center gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 rounded-md px-1"
+          >
+            <span className="font-serif text-xl font-semibold tracking-tight text-white">SKANDX</span>
+            <span className="hidden sm:inline-block border-l border-slate-700 pl-2.5 text-xs font-medium uppercase tracking-wider text-slate-400">
+              Admin Desk
+            </span>
+          </button>
+
+          <nav className="hidden md:flex items-center gap-1" aria-label="Admin navigation">
+            {adminNavItems.map((item) => (
               <button
                 key={item.id}
-                className={`nav-link ${adminActiveTab === item.id ? 'active' : ''}`}
-                onClick={() => {
-                  if (onSetAdminTab) onSetAdminTab(item.id);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
+                type="button"
+                onClick={() => go(item.id)}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                  adminActiveTab === item.id
+                    ? 'bg-slate-800 text-white'
+                    : 'text-slate-400 hover:bg-slate-900 hover:text-slate-100'
+                }`}
               >
-                {item.label}
-                {item.count !== undefined && item.count > 0 && (
-                  <span
-                    style={{
-                      background: adminActiveTab === item.id ? '#D97706' : 'rgba(217, 119, 6, 0.25)',
-                      color: adminActiveTab === item.id ? '#fff' : '#F59E0B',
-                      fontSize: '0.62rem',
-                      padding: '1px 6px',
-                      borderRadius: 10,
-                      marginLeft: 6,
-                      fontWeight: 800,
-                    }}
-                  >
+                <span>{item.label}</span>
+                {item.count > 0 && (
+                  <span className="tabular-nums rounded bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-semibold text-amber-300">
                     {item.count}
                   </span>
                 )}
               </button>
-            ))
-          ) : (
-            customerNavItems.map((item) => (
+            ))}
+          </nav>
+
+          <div className="flex items-center gap-2.5">
+            <div className="hidden sm:flex items-center gap-2 rounded-md border border-slate-800 bg-slate-900 px-2.5 py-1 text-xs text-slate-300">
+              <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+              <span>Signed in as {adminSession?.name || 'Admin'}</span>
+            </div>
+            {onAdminLogout && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={onAdminLogout}
+                className="border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800 hover:text-white"
+              >
+                <LogOut className="size-3.5" />
+                <span>Logout</span>
+              </Button>
+            )}
+          </div>
+        </div>
+      </header>
+    );
+  }
+
+  return (
+    <header
+      className={`sticky top-0 z-40 bg-white/65 backdrop-blur-md backdrop-saturate-150 transition-all ${
+        scrolled ? 'border-b border-border/80 shadow-xs' : 'border-b border-border/40'
+      }`}
+    >
+      <div className="flex h-16 w-full items-center justify-between gap-4 px-4 sm:px-6">
+        {/* Wordmark */}
+        <button
+          type="button"
+          onClick={() => go('home')}
+          className="flex items-baseline gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md px-1"
+          aria-label="SKANDX home"
+        >
+          <span className="font-serif text-2xl font-semibold tracking-tight text-foreground">
+            SKANDX
+          </span>
+          <span className="hidden xl:inline text-xs text-muted-foreground">
+            SARFAESI &amp; DRT Auctions
+          </span>
+        </button>
+
+        {/* Primary Nav */}
+        <nav className="hidden md:flex items-center gap-1" aria-label="Primary navigation">
+          {customerNavItems.map((item) => {
+            const isActive =
+              viewMode === 'customer' &&
+              (activePage === item.id ||
+                (item.id === 'auctions' && activePage === 'properties'));
+            return (
               <button
                 key={item.id}
-                className={`nav-link ${viewMode === 'customer' && activePage === item.id ? 'active' : ''}`}
-                onClick={() => {
-                  onSetViewMode('customer');
-                  setActivePage(item.id);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
+                type="button"
+                onClick={() => go(item.id)}
+                className={`rounded-md px-3 py-1.5 text-sm transition-colors ${
+                  isActive
+                    ? 'font-bold text-foreground'
+                    : 'font-medium text-muted-foreground hover:text-foreground'
+                }`}
               >
                 {item.label}
               </button>
-            ))
-          )}
+            );
+          })}
         </nav>
 
-        {/* Actions & Role Switcher */}
-        <div className="header-actions">
-          {/* Admin Portal Header Status & Logout */}
-          {isAdminPortal ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '5px 12px',
-                  background: 'rgba(255, 255, 255, 0.08)',
-                  borderRadius: 20,
-                  fontSize: '0.8rem',
-                  color: '#CBD5E1',
-                }}
+        {/* Actions */}
+        <div className="flex items-center gap-2 sm:gap-3">
+          {showDevSwitcher && (
+            <div className="hidden lg:flex items-center rounded-md border border-border bg-secondary/60 p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => onSetViewMode('customer')}
+                className={`rounded px-2 py-1 font-medium transition-colors ${
+                  viewMode === 'customer'
+                    ? 'bg-card text-foreground border border-border'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
               >
-                <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#22C55E' }}></span>
-                <span>{adminSession?.name || 'Chief Officer'}</span>
+                Buyer
+              </button>
+              <button
+                type="button"
+                onClick={() => onSetViewMode('admin')}
+                className={`inline-flex items-center gap-1 rounded px-2 py-1 font-medium transition-colors ${
+                  viewMode === 'admin'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                <ShieldCheck className="size-3" />
+                Admin
+              </button>
+            </div>
+          )}
+
+          {/* Account / Auth */}
+          {user && user.isLoggedIn ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" className="hidden sm:inline-flex gap-1.5">
+                  <User className="size-3.5" />
+                  <span className="max-w-28 truncate">{user.name}</span>
+                  <ChevronDown className="size-3.5 text-muted-foreground" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem onClick={() => go('dashboard')}>
+                  <Bookmark className="size-4" />
+                  Saved &amp; Watchlist
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => onOpenAuth('login')}>
+                  <User className="size-4" />
+                  Account Settings
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => onOpenAuth('login')}
+              className="hidden sm:inline-flex text-muted-foreground hover:text-foreground"
+            >
+              Sign in
+            </Button>
+          )}
+
+          {/* Mobile Drawer */}
+          <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+            <SheetTrigger asChild>
+              <Button
+                variant="outline"
+                size="icon"
+                className="md:hidden"
+                aria-label="Toggle navigation menu"
+              >
+                <Menu className="size-4" />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="right" className="w-72">
+              <SheetHeader>
+                <SheetTitle className="font-serif text-xl font-semibold text-left">
+                  SKANDX
+                </SheetTitle>
+              </SheetHeader>
+              <div className="mt-6 flex flex-col gap-1">
+                {customerNavItems.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => go(item.id)}
+                    className={`rounded-md px-3 py-2 text-left text-sm font-medium ${
+                      activePage === item.id
+                        ? 'bg-secondary text-foreground'
+                        : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => go('dashboard')}
+                  className={`rounded-md px-3 py-2 text-left text-sm font-medium ${
+                    activePage === 'dashboard'
+                      ? 'bg-secondary text-foreground'
+                      : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground'
+                  }`}
+                >
+                  Saved Properties
+                </button>
               </div>
 
-              {onAdminLogout && (
-                <button
-                  onClick={onAdminLogout}
-                  className="btn btn-outline btn-sm"
-                  style={{ borderColor: 'rgba(255,255,255,0.2)', color: '#FCA5A5' }}
-                  title="Logout from admin session"
-                >
-                  <LogOut size={14} /> Logout
-                </button>
-              )}
-            </div>
-          ) : (
-            <>
-              {/* Dev Switcher: Only visible in local development, hidden in production customer site */}
-              {showDevSwitcher && (
-                <div
-                  className="dev-switcher-wrap"
-                  style={{
-                    display: 'flex',
-                    background: 'rgba(255, 255, 255, 0.08)',
-                    borderRadius: 24,
-                    padding: 3,
-                    border: '1px solid rgba(255, 255, 255, 0.16)',
-                  }}
-                >
-                  <button
-                    onClick={() => onSetViewMode('customer')}
-                    style={{
-                      padding: '5px 11px',
-                      borderRadius: 20,
-                      fontSize: '0.74rem',
-                      fontWeight: 700,
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 4,
-                      background: viewMode === 'customer' ? 'linear-gradient(135deg, var(--gold), var(--gold-2))' : 'transparent',
-                      color: viewMode === 'customer' ? 'var(--navy)' : '#CBD5E1',
-                      transition: 'all 0.2s',
+              <div className="mt-6 border-t border-border pt-4 flex flex-col gap-2">
+                {!user?.isLoggedIn && (
+                  <Button variant="outline" onClick={() => { setMobileOpen(false); onOpenAuth('login'); }}>
+                    Sign in / Register
+                  </Button>
+                )}
+                {showDevSwitcher && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setMobileOpen(false);
+                      onSetViewMode(viewMode === 'admin' ? 'customer' : 'admin');
                     }}
-                    title="Browse as customer"
+                    className="mt-2 justify-start text-xs text-muted-foreground"
                   >
-                    <User size={13} /> Customer
-                  </button>
-
-                  <button
-                    onClick={() => onSetViewMode('admin')}
-                    style={{
-                      padding: '5px 11px',
-                      borderRadius: 20,
-                      fontSize: '0.74rem',
-                      fontWeight: 700,
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 4,
-                      background: viewMode === 'admin' ? '#22C55E' : 'transparent',
-                      color: viewMode === 'admin' ? '#fff' : '#CBD5E1',
-                      transition: 'all 0.2s',
-                    }}
-                    title="Switch to admin verification desk"
-                  >
-                    <ShieldCheck size={13} /> Admin
-                    {pendingCount > 0 && (
-                      <span
-                        style={{
-                          background: viewMode === 'admin' ? '#166534' : '#E8B849',
-                          color: viewMode === 'admin' ? '#fff' : '#071D35',
-                          fontSize: '0.62rem',
-                          padding: '1px 5px',
-                          borderRadius: 10,
-                        }}
-                      >
-                        {pendingCount}
-                      </span>
-                    )}
-                  </button>
-                </div>
-              )}
-
-              {/* Login / Register / Account */}
-              {user && user.isLoggedIn ? (
-                <button
-                  className="nav-link"
-                  onClick={() => {
-                    onSetViewMode('customer');
-                    setActivePage('dashboard');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  title={`Account (${user.name})`}
-                  style={{ display: 'flex', alignItems: 'center', gap: 6 }}
-                >
-                  <User size={16} /> Account
-                </button>
-              ) : (
-                <>
-                  <button
-                    className="nav-link"
-                    onClick={() => onOpenAuth('login')}
-                  >
-                    Login
-                  </button>
-                  <button
-                    className="btn btn-gold btn-sm"
-                    onClick={() => onOpenAuth('register')}
-                    style={{ fontWeight: 600 }}
-                  >
-                    Register
-                  </button>
-                </>
-              )}
-
-              {/* Mobile hamburger */}
-              <button
-                className="icon-btn hamburger"
-                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                aria-label="Toggle mobile menu"
-              >
-                {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
-              </button>
-            </>
-          )}
+                    <ShieldCheck className="size-3.5" />
+                    Switch to {viewMode === 'admin' ? 'Buyer Portal' : 'Admin Desk'}
+                  </Button>
+                )}
+              </div>
+            </SheetContent>
+          </Sheet>
         </div>
       </div>
-
-      {/* Mobile drawer */}
-      {mobileMenuOpen && (
-        <nav className="mobile-nav open">
-          {isAdminPortal ? (
-            adminNavItems.map((item) => (
-              <button
-                key={item.id}
-                className={`nav-link ${adminActiveTab === item.id ? 'active' : ''}`}
-                onClick={() => {
-                  if (onSetAdminTab) onSetAdminTab(item.id);
-                  setMobileMenuOpen(false);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-              >
-                {item.label}
-              </button>
-            ))
-          ) : (
-            <>
-              {showDevSwitcher && (
-                <div style={{ display: 'flex', gap: 10, padding: '8px 0', borderBottom: '1px solid rgba(255,255,255,0.1)', marginBottom: 8 }}>
-                  <button
-                    className="btn btn-sm"
-                    onClick={() => {
-                      onSetViewMode('customer');
-                      setMobileMenuOpen(false);
-                    }}
-                    style={{
-                      flex: 1,
-                      background: viewMode === 'customer' ? 'var(--gold)' : 'rgba(255,255,255,0.1)',
-                      color: viewMode === 'customer' ? 'var(--navy)' : '#fff',
-                    }}
-                  >
-                    Customer Portal
-                  </button>
-                  <button
-                    className="btn btn-sm"
-                    onClick={() => {
-                      onSetViewMode('admin');
-                      setMobileMenuOpen(false);
-                    }}
-                    style={{
-                      flex: 1,
-                      background: viewMode === 'admin' ? '#22C55E' : 'rgba(255,255,255,0.1)',
-                      color: '#fff',
-                    }}
-                  >
-                    Admin Console
-                  </button>
-                </div>
-              )}
-
-              {customerNavItems.map((item) => (
-                <button
-                  key={item.id}
-                  className={`nav-link ${viewMode === 'customer' && activePage === item.id ? 'active' : ''}`}
-                  onClick={() => {
-                    onSetViewMode('customer');
-                    setActivePage(item.id);
-                    setMobileMenuOpen(false);
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                >
-                  {item.label}
-                </button>
-              ))}
-              <button
-                className={`nav-link ${activePage === 'dashboard' ? 'active' : ''}`}
-                onClick={() => {
-                  onSetViewMode('customer');
-                  setActivePage('dashboard');
-                  setMobileMenuOpen(false);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-              >
-                <User size={16} /> Buyer Dashboard
-              </button>
-            </>
-          )}
-        </nav>
-      )}
     </header>
   );
 }

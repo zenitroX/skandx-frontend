@@ -1,13 +1,4 @@
 import React from 'react';
-import {
-  Building2,
-  MapPin,
-  Phone,
-  Mail,
-  ShieldCheck,
-  Scale,
-  Award,
-} from 'lucide-react';
 
 export default function Footer({ setActivePage }) {
   const navigate = (page) => {
@@ -16,79 +7,69 @@ export default function Footer({ setActivePage }) {
   };
 
   return (
-    <footer className="site-footer">
-      <div className="container footer-grid">
-        {/* Brand statement */}
-        <div className="f-brand">
-          <div className="brand" style={{ cursor: 'pointer' }} onClick={() => navigate('home')}>
-            <span className="brand-mark">
-              <Building2 size={24} />
-            </span>
-            <span className="brand-text">
-              <span>
-                SKAN<span className="gold">D<span className="brand-x">X</span></span>
-              </span>
-              <small>The Future of Property Auctions</small>
-            </span>
+    <footer className="border-t border-border bg-card text-foreground">
+      <div className="mx-auto max-w-[1440px] px-4 py-12 sm:px-6">
+        <div className="grid gap-10 md:grid-cols-4">
+          <div className="md:col-span-2 space-y-3">
+            <button
+              type="button"
+              onClick={() => navigate('home')}
+              className="font-serif text-xl font-semibold tracking-tight text-foreground"
+            >
+              SKANDX
+            </button>
+            <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
+              Institutional discovery, legal scrutiny, and buyer facilitation for Indian bank auction
+              properties under the SARFAESI Act, 2002 and Debt Recovery Tribunal (DRT) proceedings.
+            </p>
+            <p className="max-w-md text-xs leading-relaxed text-muted-foreground border-l-2 border-border pl-3">
+              Statutory notice: SKANDX does not conduct or accept live auction bids. All binding
+              bids and Earnest Money Deposits (EMD) are submitted exclusively on official
+              bank-empanelled portals (e-Bikray, IBAPI, MSTC, C1 India).
+            </p>
           </div>
-          <p>
-            India's premier digital marketplace for bank auction, SARFAESI and distressed real estate assets. Complete transparency, empanelled legal due diligence, and direct bank inventory.
-          </p>
-          <div className="f-social">
-            <a href="#facebook" aria-label="Facebook">
-              <span style={{ fontWeight: 700 }}>f</span>
-            </a>
-            <a href="#twitter" aria-label="Twitter">
-              <span style={{ fontWeight: 700 }}>𝕏</span>
-            </a>
-            <a href="#linkedin" aria-label="LinkedIn">
-              <span style={{ fontWeight: 700 }}>in</span>
-            </a>
+
+          <div className="space-y-2.5 text-sm">
+            <h4 className="font-semibold text-foreground">Marketplace</h4>
+            <ul className="space-y-2 text-muted-foreground">
+              <li>
+                <button type="button" onClick={() => navigate('auctions')} className="hover:text-foreground">
+                  Verified Listings
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => navigate('services')} className="hover:text-foreground">
+                  Legal &amp; Valuation Services
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => navigate('dashboard')} className="hover:text-foreground">
+                  Saved Watchlist
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => navigate('about')} className="hover:text-foreground">
+                  About SKANDX
+                </button>
+              </li>
+            </ul>
+          </div>
+
+          <div className="space-y-2.5 text-sm">
+            <h4 className="font-semibold text-foreground">Advisory Desk</h4>
+            <div className="space-y-1.5 text-muted-foreground">
+              <p className="tabular-nums font-medium text-foreground">1800 - 202 - SKANDX</p>
+              <p>auctions@skandx.in</p>
+              <p className="text-xs leading-relaxed">
+                7th Floor, Tidel Park, Rajiv Gandhi Salai, Taramani, Chennai – 600113, Tamil Nadu
+              </p>
+            </div>
           </div>
         </div>
 
-        {/* Quick Links */}
-        <div className="f-col">
-          <h4>Quick Links</h4>
-          <a href="#home" onClick={(e) => { e.preventDefault(); navigate('home'); }}>Home Marketplace</a>
-          <a href="#properties" onClick={(e) => { e.preventDefault(); navigate('properties'); }}>Auction Properties</a>
-          <a href="#auctions" onClick={(e) => { e.preventDefault(); navigate('auctions'); }}>Live E-Auctions</a>
-          <a href="#dashboard" onClick={(e) => { e.preventDefault(); navigate('dashboard'); }}>Bidder Portal</a>
-          <a href="#about" onClick={(e) => { e.preventDefault(); navigate('about'); }}>About SKANDX</a>
-        </div>
-
-        {/* Services */}
-        <div className="f-col">
-          <h4>Our Services</h4>
-          <a href="#services" onClick={(e) => { e.preventDefault(); navigate('services'); }}>Legal Title Scrutiny</a>
-          <a href="#services" onClick={(e) => { e.preventDefault(); navigate('services'); }}>Physical Site Visits</a>
-          <a href="#services" onClick={(e) => { e.preventDefault(); navigate('services'); }}>Independent Valuation</a>
-          <a href="#services" onClick={(e) => { e.preventDefault(); navigate('services'); }}>Auction Bridge Finance</a>
-          <a href="#services" onClick={(e) => { e.preventDefault(); navigate('services'); }}>Sale Certificate Mutation</a>
-        </div>
-
-        {/* Contact */}
-        <div className="f-col">
-          <h4>Corporate Headquarters</h4>
-          <span>
-            <MapPin size={18} />
-            7th Floor, Tidel Park, Rajiv Gandhi Salai, Taramani, Chennai – 600113, Tamil Nadu
-          </span>
-          <span>
-            <Phone size={18} />
-            1800 - 202 - SKANDX (Toll-Free)
-          </span>
-          <span>
-            <Mail size={18} />
-            auctions@skandx.in
-          </span>
-        </div>
-      </div>
-
-      <div className="footer-bottom">
-        <div className="container fb-inner">
+        <div className="mt-10 flex flex-col gap-2 border-t border-border pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <span>&copy; {new Date().getFullYear()} SKANDX Technologies Pvt. Ltd. All rights reserved.</span>
-          <span>Empanelled with SBI, Canara Bank, ICICI Bank, Indian Bank, and Axis Bank.</span>
+          <span>Coverage across SBI, Canara Bank, ICICI Bank, Indian Bank &amp; partner PSBs.</span>
         </div>
       </div>
     </footer>

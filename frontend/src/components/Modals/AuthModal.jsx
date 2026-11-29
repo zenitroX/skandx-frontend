@@ -1,5 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { X, Building2 } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { supabase } from '../../lib/supabaseClient';
 
 export default function AuthModal({ isOpen, onClose, initialMode = 'login', onLogin }) {
@@ -17,8 +26,6 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onLo
     setError('');
     setInfo('');
   }, [initialMode, isOpen]);
-
-  if (!isOpen) return null;
 
   const toAppUser = (sbUser, fallbackName, fallbackPhone) => {
     const fullName = sbUser?.user_metadata?.full_name || fallbackName || sbUser?.email || 'SKANDX Buyer';
@@ -89,44 +96,38 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onLo
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose} role="dialog" aria-modal="true">
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <button className="modal-close" onClick={onClose} aria-label="Close modal">
-          <X size={20} />
-        </button>
-
-        <div className="modal-head">
-          <span className="brand-mark">
-            <Building2 size={24} />
-          </span>
-          <h3>
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="font-serif text-xl">
             {mode === 'login' ? 'Sign In' : mode === 'register' ? 'Create Buyer Account' : 'Reset Password'}
-          </h3>
-          <p>
+          </DialogTitle>
+          <DialogDescription>
             {mode === 'login'
               ? 'Access saved properties, comparisons, and advisor requests.'
               : mode === 'register'
                 ? 'Create an account to save properties and connect with auction advisors.'
                 : 'Enter your registered email to receive a password recovery link.'}
-          </p>
-        </div>
+          </DialogDescription>
+        </DialogHeader>
 
         {error && (
-          <div style={{ marginBottom: 12, padding: '10px 12px', borderRadius: 8, background: '#FEF2F2', color: '#991B1B', fontSize: '0.85rem' }}>
+          <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
             {error}
           </div>
         )}
         {info && (
-          <div style={{ marginBottom: 12, padding: '10px 12px', borderRadius: 8, background: '#F0FDF4', color: '#166534', fontSize: '0.85rem' }}>
+          <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
             {info}
           </div>
         )}
 
-        <form className="modal-form" onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} className="space-y-3.5">
           {mode === 'register' && (
-            <div className="form-field">
-              <label>Full Name</label>
-              <input
+            <div className="space-y-1.5">
+              <Label htmlFor="auth-name">Full Name</Label>
+              <Input
+                id="auth-name"
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -136,9 +137,10 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onLo
             </div>
           )}
 
-          <div className="form-field">
-            <label>Email Address</label>
-            <input
+          <div className="space-y-1.5">
+            <Label htmlFor="auth-email">Email Address</Label>
+            <Input
+              id="auth-email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -148,9 +150,10 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onLo
           </div>
 
           {mode === 'register' && (
-            <div className="form-field">
-              <label>Mobile Number</label>
-              <input
+            <div className="space-y-1.5">
+              <Label htmlFor="auth-phone">Mobile Number</Label>
+              <Input
+                id="auth-phone"
                 type="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
@@ -161,9 +164,10 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onLo
           )}
 
           {mode !== 'reset' && (
-            <div className="form-field">
-              <label>Password</label>
-              <input
+            <div className="space-y-1.5">
+              <Label htmlFor="auth-password">Password</Label>
+              <Input
+                id="auth-password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -174,7 +178,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onLo
             </div>
           )}
 
-          <button className="btn btn-primary btn-block" type="submit" disabled={loading}>
+          <Button type="submit" disabled={loading} className="w-full">
             {loading
               ? 'Please wait...'
               : mode === 'login'
@@ -182,26 +186,38 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onLo
                 : mode === 'register'
                   ? 'Create Account'
                   : 'Send Recovery Link'}
-          </button>
+          </Button>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 12, fontSize: '0.84rem' }}>
+          <div className="flex items-center justify-between pt-1 text-xs">
             {mode === 'login' ? (
               <>
-                <button type="button" onClick={() => setMode('register')} style={{ background: 'none', border: 'none', color: '#0A2540', cursor: 'pointer', textDecoration: 'underline' }}>
+                <button
+                  type="button"
+                  onClick={() => setMode('register')}
+                  className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground"
+                >
                   Create account
                 </button>
-                <button type="button" onClick={() => setMode('reset')} style={{ background: 'none', border: 'none', color: '#64748B', cursor: 'pointer' }}>
+                <button
+                  type="button"
+                  onClick={() => setMode('reset')}
+                  className="text-muted-foreground hover:text-foreground"
+                >
                   Forgot password?
                 </button>
               </>
             ) : (
-              <button type="button" onClick={() => setMode('login')} style={{ background: 'none', border: 'none', color: '#0A2540', cursor: 'pointer', textDecoration: 'underline' }}>
+              <button
+                type="button"
+                onClick={() => setMode('login')}
+                className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground"
+              >
                 Back to Sign In
               </button>
             )}
           </div>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

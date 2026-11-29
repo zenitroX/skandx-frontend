@@ -8,82 +8,93 @@ import {
   Gavel,
   ArrowRight,
 } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+
+const SERVICES = [
+  {
+    icon: Scale,
+    title: 'Empanelled Legal Scrutiny',
+    desc: '30-year title verification, encumbrance certificates (EC), SARFAESI compliance checks, and pending litigation review.',
+  },
+  {
+    icon: BarChart3,
+    title: 'Independent Valuation Reports',
+    desc: 'Third-party architectural and market valuation benchmarks to assess true replacement cost and yield.',
+  },
+  {
+    icon: Compass,
+    title: 'Accompanied Site Visits',
+    desc: 'Scheduled on-site inspections coordinated with our ground officers and authorizing bank branches prior to auction day.',
+  },
+  {
+    icon: IndianRupee,
+    title: 'Auction Financing & EMD',
+    desc: 'Guidance on Earnest Money Deposit timelines and NBFC/bank financing options for successful bidders.',
+  },
+  {
+    icon: FileCheck,
+    title: 'Post-Auction Documentation',
+    desc: 'Sale Certificate issuance, Sub-Registrar registration, Patta/Khata mutation, and utility transfer support.',
+  },
+  {
+    icon: Gavel,
+    title: 'Official Portal Bidding Guidance',
+    desc: 'Step-by-step readiness for e-Bikray, IBAPI, MSTC, and C1 India e-auction bidding windows.',
+  },
+];
 
 export default function ServicesView({ onOpenAuth, onNavigate }) {
-  const services = [
-    {
-      icon: Scale,
-      title: 'Empanelled Legal Assistance',
-      desc: '30-year title verification, encumbrance certificates (EC), SARFAESI compliance checks, and court case due diligence conducted by veteran advocates.',
-    },
-    {
-      icon: BarChart3,
-      title: 'Independent Valuation Reports',
-      desc: 'Third-party certified architectural and market valuation reports providing true replacement cost and realistic rental yield benchmarks.',
-    },
-    {
-      icon: Compass,
-      title: 'Accompanied Site Visits',
-      desc: 'Scheduled on-site inspections accompanied by our ground officers and bank nodal recovery managers prior to auction day.',
-    },
-    {
-      icon: IndianRupee,
-      title: 'Auction Financing & Loans',
-      desc: 'Strategic partnerships with leading NBFCs and banks for bridge funding of EMD deposits and rapid loan sanctioning for auction winners.',
-    },
-    {
-      icon: FileCheck,
-      title: 'End-to-End Documentation',
-      desc: 'Complete post-auction paperwork support: Sale Certificate issuance, Sub-Registrar registration, Patta/Khata mutation, and electricity transfer.',
-    },
-    {
-      icon: Gavel,
-      title: 'Live Bidding Concierge',
-      desc: 'Dedicated auction desk strategy inputs, incremental bid guidance, and live representation to ensure you acquire target properties at optimal valuations.',
-    },
-  ];
-
   return (
-    <div className="services-view">
-      {/* Header */}
-      <div className="page-head">
-        <div className="container">
-          <h1>
-            Our <span className="gold">Services</span>
-          </h1>
-          <p>Institutional due diligence, financing and physical possession support.</p>
-        </div>
+    <div className="mx-auto max-w-[1440px] px-4 py-12 sm:px-6">
+      <div className="max-w-2xl border-b border-border pb-6 mb-8">
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          Buyer Facilitation &amp; Diligence
+        </p>
+        <h1 className="font-serif text-3xl font-medium text-foreground mt-1">
+          Institutional Advisory Services
+        </h1>
+        <p className="text-sm text-muted-foreground mt-2">
+          Structured legal verification, site inspection, and post-auction documentation support.
+        </p>
       </div>
 
-      {/* Services Grid */}
-      <section className="section">
-        <div className="container services-grid">
-          {services.map((s, idx) => {
-            const Icon = s.icon;
-            return (
-              <div key={idx} className="service-card">
-                <Icon size={34} color="#D9A62E" />
-                <h4>{s.title}</h4>
-                <p>{s.desc}</p>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+      <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+        {SERVICES.map((s) => {
+          const Icon = s.icon;
+          return (
+            <Card key={s.title} className="shadow-none rounded-lg">
+              <CardHeader className="pb-2">
+                <div className="mb-2 inline-flex size-9 items-center justify-center rounded-md border border-border bg-secondary text-foreground">
+                  <Icon className="size-4" />
+                </div>
+                <CardTitle className="text-base font-semibold">{s.title}</CardTitle>
+              </CardHeader>
+              <CardContent className="text-sm leading-relaxed text-muted-foreground">
+                {s.desc}
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
 
-      {/* CTA Band */}
-      <div className="cta-band">
-        <div className="container cta-inner">
-          <div>
-            <h2>Ready to bid on verified bank properties?</h2>
-            <p>Register your bidder account today to access published notices and participate in live e-auctions.</p>
-          </div>
-          <button
-            className="btn btn-gold btn-lg"
-            onClick={() => onOpenAuth('register')}
-          >
-            Create Free Account <ArrowRight size={18} />
-          </button>
+      <div className="mt-10 flex flex-col items-start justify-between gap-4 rounded-lg border border-border bg-card p-6 sm:flex-row sm:items-center">
+        <div>
+          <h2 className="font-serif text-xl font-medium text-foreground">
+            Ready to review verified bank properties?
+          </h2>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            Create a buyer account to save listings and request advisor coordination.
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <Button variant="outline" onClick={() => onNavigate?.('auctions')}>
+            Browse Listings
+          </Button>
+          <Button onClick={() => onOpenAuth?.('register')}>
+            Create Account
+            <ArrowRight className="size-4" />
+          </Button>
         </div>
       </div>
     </div>

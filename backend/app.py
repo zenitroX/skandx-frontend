@@ -968,7 +968,7 @@ def get_raw_auctions():
             for offset in range(0, 2000, page_size):
                 url = f"{SUPABASE_URL}/rest/v1/auction_properties?select=*&order=auction_date.desc&limit={page_size}&offset={offset}"
                 req = urllib.request.Request(url, headers=headers)
-                with urllib.request.urlopen(req, timeout=8) as resp:
+                with urllib.request.urlopen(req, timeout=3) as resp:
                     batch = json.loads(resp.read().decode("utf-8"))
                 if not isinstance(batch, list) or not batch:
                     break
@@ -1172,6 +1172,41 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
                     counts[d] = counts.get(d, 0) + 1
             districts = [{"district": k, "count": v} for k, v in sorted(counts.items())]
             self._send_json(200, {"status": "success", "data": districts}, cache_private=False)
+            return
+
+        # Route 1e: Public /api/stats (Read-only database-computed platform stats)
+        elif path in ("/api/stats", "/api/v1/stats"):
+            data, source = get_raw_auctions()
+            published = [p for p in data if _is_published_auction(p)]
+            assets_listed = len(published) if published else None
+            auctions_tracked = len(data) if data else None
+            reserve_sum = sum(
+                float(p.get("reserve_price_inr") or 0)
+                for p in published
+                if p.get("reserve_price_inr") is not None
+            )
+            auctioned_asset_value = reserve_sum if reserve_sum > 0 else None
+            leads_list, _ = load_leads(limit=1000)
+            distinct_buyers = {
+                str(l.get("userId") or l.get("email") or l.get("phone") or "").strip().lower()
+                for l in leads_list
+                if (l.get("userId") or l.get("email") or l.get("phone"))
+            }
+            registered_buyers = len(distinct_buyers) if distinct_buyers else None
+            self._send_json(
+                200,
+                {
+                    "status": "success",
+                    "source": source,
+                    "data": {
+                        "assets_listed": assets_listed,
+                        "auctions_tracked": auctions_tracked,
+                        "auctioned_asset_value": auctioned_asset_value,
+                        "registered_buyers": registered_buyers,
+                    },
+                },
+                cache_private=False,
+            )
             return
 
         # Route 1d: Public /sitemap.xml

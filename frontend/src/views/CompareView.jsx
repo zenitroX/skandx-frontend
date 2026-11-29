@@ -1,7 +1,17 @@
 import React from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Scale, ArrowLeft, PhoneCall } from 'lucide-react';
-import { formatPriceShort, formatSqft, typeLabel } from '../data/propertiesData';
+import { ArrowLeft, PhoneCall } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { formatPriceShort, formatSqft, typeLabel, formatLocation } from '../data/propertiesData';
 
 export default function CompareView({ properties, onNavigate, onViewProperty, onContact }) {
   const [searchParams] = useSearchParams();
@@ -13,93 +23,98 @@ export default function CompareView({ properties, onNavigate, onViewProperty, on
       : properties.slice(0, 3);
 
   return (
-    <div className="container" style={{ padding: '2.5rem 1.5rem 4rem' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: 12 }}>
+    <div className="mx-auto max-w-[1440px] px-4 py-10 sm:px-6 space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-5">
         <div>
-          <h1 style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: '1.75rem', margin: 0 }}>
-            <Scale size={24} color="#E8B849" /> Compare Auction Properties
+          <h1 className="font-serif text-3xl font-medium text-foreground">
+            Compare Auction Properties
           </h1>
-          <p style={{ color: '#64748B', marginTop: 4, fontSize: '0.9rem' }}>
-            Side-by-side factual comparison. Pending checks and risks are shown transparently without safety rankings.
+          <p className="mt-1 text-sm text-muted-foreground">
+            Side-by-side factual comparison. Pending checks and risks are shown transparently.
           </p>
         </div>
-        <button className="btn btn-outline" onClick={() => onNavigate('auctions')}>
-          <ArrowLeft size={16} /> Back to Auctions
-        </button>
+        <Button variant="outline" size="sm" onClick={() => onNavigate('auctions')}>
+          <ArrowLeft className="size-4" />
+          Back to Listings
+        </Button>
       </div>
 
       {compared.length === 0 ? (
-        <div style={{ padding: '3rem', textAlign: 'center', background: '#F8FAFC', borderRadius: 12, border: '1px solid #E2E8F0' }}>
-          <p style={{ color: '#64748B', marginBottom: '1rem' }}>No properties selected for comparison.</p>
-          <button className="btn btn-primary" onClick={() => onNavigate('auctions')}>
-            Browse Auctions
-          </button>
-        </div>
+        <Card className="p-10 text-center shadow-none space-y-3">
+          <p className="text-sm text-muted-foreground">No properties selected for comparison.</p>
+          <Button size="sm" onClick={() => onNavigate('auctions')}>
+            Browse Verified Listings
+          </Button>
+        </Card>
       ) : (
-        <div style={{ overflowX: 'auto', border: '1px solid #E2E8F0', borderRadius: 12, background: '#fff' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
-            <thead>
-              <tr style={{ background: '#071D35', color: '#fff', textAlign: 'left' }}>
-                <th style={{ padding: 14, width: 180 }}>Attribute</th>
-                {compared.map((p) => (
-                  <th key={p.id} style={{ padding: 14 }}>
-                    <button
-                      onClick={() => onViewProperty(p.id)}
-                      style={{ background: 'none', border: 'none', color: '#E8B849', fontWeight: 700, cursor: 'pointer', textAlign: 'left', padding: 0 }}
-                    >
-                      {p.title}
-                    </button>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {[
-                ['Reserve Price', (p) => (p.reserve ? formatPriceShort(p.reserve) : 'Not available')],
-                ['EMD Amount', (p) => (p.emd ? formatPriceShort(p.emd) : 'Not available')],
-                ['Property Type', (p) => typeLabel(p.type)],
-                ['Location', (p) => {
-                  if (!p.locality) return 'Not available';
-                  const seen = new Set();
-                  return p.locality.split(',').map((s) => s.trim()).filter((s) => s && !seen.has(s.toLowerCase()) && seen.add(s.toLowerCase())).join(', ');
-                }],
-                ['Area', (p) => (p.area ? formatSqft(p.area) : 'Not available')],
-                ['Auction Date', (p) => (p.auctionEnd ? new Date(p.auctionEnd).toLocaleDateString('en-IN') : 'Not yet confirmed')],
-                ['Possession', (p) => p.possessionType || 'Not yet confirmed'],
-                ['Bank', (p) => p.bank || 'Not available'],
-                ['Verification Summary', (p) => {
-                  const dims = p.verificationDimensions || {};
-                  const completed = Object.values(dims).filter((d) => d?.status === 'COMPLETED').length;
-                  return `${completed}/8 checks completed`;
-                }],
-                ['Disclosed Risks', (p) => (
-                  p.riskDisclosures?.length
-                    ? p.riskDisclosures.map((r) => String(r).replace(/\.+$/, '').trim()).filter(Boolean).join(', ')
-                    : 'See property detail'
-                )],
-              ].map(([label, getter]) => (
-                <tr key={label} style={{ borderTop: '1px solid #E2E8F0' }}>
-                  <td style={{ padding: 12, fontWeight: 600, color: '#334155', background: '#F8FAFC' }}>{label}</td>
+        <Card className="shadow-none overflow-hidden rounded-lg">
+          <div className="overflow-x-auto">
+            <Table className="min-w-[640px]">
+              <TableHeader>
+                <TableRow className="bg-secondary/60">
+                  <TableHead className="w-44 font-semibold text-foreground">Attribute</TableHead>
                   {compared.map((p) => (
-                    <td key={p.id} style={{ padding: 12, color: '#1E293B', fontSize: '0.9rem' }}>
-                      {getter(p)}
-                    </td>
+                    <TableHead key={p.id}>
+                      <button
+                        type="button"
+                        onClick={() => onViewProperty(p.id)}
+                        className="font-serif text-sm font-semibold text-foreground hover:underline underline-offset-4 text-left"
+                      >
+                        {p.title}
+                      </button>
+                    </TableHead>
                   ))}
-                </tr>
-              ))}
-              <tr style={{ borderTop: '1px solid #E2E8F0' }}>
-                <td style={{ padding: 12, fontWeight: 600, background: '#F8FAFC' }}>Action</td>
-                {compared.map((p) => (
-                  <td key={p.id} style={{ padding: 12 }}>
-                    <button className="btn btn-gold btn-sm" onClick={() => onContact(p)}>
-                      <PhoneCall size={14} /> Connect with Advisor
-                    </button>
-                  </td>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {[
+                  ['Reserve Price', (p) => (p.reserve ? `₹${Number(p.reserve).toLocaleString('en-IN')} (${formatPriceShort(p.reserve)})` : 'Not available')],
+                  ['EMD Amount', (p) => (p.emd ? `₹${Number(p.emd).toLocaleString('en-IN')}` : 'Not available')],
+                  ['Property Type', (p) => typeLabel(p.type)],
+                  ['Location', (p) => formatLocation(p.locality) || 'Not available'],
+                  ['Area', (p) => (p.area ? formatSqft(p.area) : 'Not available')],
+                  ['Auction Date', (p) => (p.auctionEnd ? new Date(p.auctionEnd).toLocaleDateString('en-IN') : 'To be confirmed')],
+                  ['Possession', (p) => p.possessionType || 'To be confirmed'],
+                  ['Bank', (p) => p.bank || 'Not available'],
+                  ['Verification', (p) => {
+                    const dims = p.verificationDimensions || {};
+                    const completed = Object.values(dims).filter((d) => d?.status === 'COMPLETED').length;
+                    return `${completed}/8 checks verified`;
+                  }],
+                  ['Disclosed Risks', (p) => (
+                    p.riskDisclosures?.length
+                      ? p.riskDisclosures.map((r) => String(r).replace(/\.+$/, '').trim()).filter(Boolean).join(', ')
+                      : 'See property detail'
+                  )],
+                ].map(([label, getter]) => (
+                  <TableRow key={label}>
+                    <TableCell className="font-medium text-muted-foreground bg-secondary/25">
+                      {label}
+                    </TableCell>
+                    {compared.map((p) => (
+                      <TableCell key={p.id} className="tabular-nums text-sm text-foreground">
+                        {getter(p)}
+                      </TableCell>
+                    ))}
+                  </TableRow>
                 ))}
-              </tr>
-            </tbody>
-          </table>
-        </div>
+                <TableRow>
+                  <TableCell className="font-medium text-muted-foreground bg-secondary/25">
+                    Action
+                  </TableCell>
+                  {compared.map((p) => (
+                    <TableCell key={p.id}>
+                      <Button size="sm" onClick={() => onContact(p)}>
+                        <PhoneCall className="size-3.5" />
+                        Contact
+                      </Button>
+                    </TableCell>
+                  ))}
+                </TableRow>
+              </TableBody>
+            </Table>
+          </div>
+        </Card>
       )}
     </div>
   );

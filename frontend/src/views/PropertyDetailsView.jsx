@@ -1,37 +1,40 @@
 import React, { useState, useEffect } from 'react';
 import {
-  ChevronRight,
   ChevronLeft,
-  Share2,
+  ChevronRight,
+  Check,
   Heart,
+  Share2,
   MapPin,
-  Ruler,
-  Maximize2,
-  Building,
-  Clock,
   PhoneCall,
   MessageSquare,
-  FileDown,
-  FolderOpen,
-  Calendar,
-  CheckCircle2,
-  Building2,
   ShieldCheck,
-  Headset,
-  Info,
   Video,
+  FileText,
+  Calendar,
+  AlertTriangle,
 } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableRow,
+} from '@/components/ui/table';
 import PropertyCard from '../components/PropertyCard';
 import {
-  formatPrice,
-  formatRupees,
   formatPriceShort,
   formatSqft,
   typeLabel,
-  timeRemaining,
-  pad2,
   formatLocation,
 } from '../data/propertiesData';
+
+function formatInrExact(n) {
+  if (n == null || Number.isNaN(Number(n))) return 'Not available';
+  return `₹${Number(n).toLocaleString('en-IN')}`;
+}
 
 function getYoutubeEmbedUrl(url) {
   if (!url || typeof url !== 'string') return null;
@@ -42,543 +45,478 @@ function getYoutubeEmbedUrl(url) {
   return null;
 }
 
+const PROCESS_STEPS = [
+  { step: '01', title: 'Inquire', desc: 'Connect with our advisory desk for notice summary.' },
+  { step: '02', title: 'Verify', desc: 'Review 8-point title, EC, and municipal due diligence.' },
+  { step: '03', title: 'Inspect', desc: 'Schedule an accompanied site visit with ground staff.' },
+  { step: '04', title: 'Bid on official portal', desc: 'Deposit EMD and bid on e-Bikray / IBAPI / MSTC.' },
+];
+
 export default function PropertyDetailsView({
   property,
-  allProperties,
+  allProperties = [],
   onNavigate,
   onViewProperty,
   onContact,
-  wishlist,
+  wishlist = [],
   onToggleWishlist,
   onOpenShare,
-  onOpenSiteVisit,
   onDownloadBrochure,
   onViewDocuments,
 }) {
-  const [activeImageIndex, setActiveImageIndex] = useState(0);
-
-  // Live countdown timer state
-  const [countdown, setCountdown] = useState(() =>
-    timeRemaining(property?.auctionEnd || Date.now() + 86400000)
-  );
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [galleryPaused, setGalleryPaused] = useState(false);
 
   useEffect(() => {
     if (!property?.id) return;
-    setActiveImageIndex(0);
+    setActiveIndex(0);
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
-    const pageTitle = `${property.title} — Bank Auction in ${property.locality || 'Tamil Nadu'} | SKANDX`;
-    document.title = pageTitle;
-
-    const descText = `${property.bank || 'Bank'} auction property in ${property.locality || 'Tamil Nadu'}. Reserve price: ${property.reserve ? formatPriceShort(property.reserve) : 'Not available'}.`;
-    let metaDesc = document.querySelector('meta[name="description"]');
-    if (!metaDesc) {
-      metaDesc = document.createElement('meta');
-      metaDesc.setAttribute('name', 'description');
-      document.head.appendChild(metaDesc);
-    }
-    metaDesc.setAttribute('content', descText);
-
-    const canonicalUrl = `${window.location.origin}/properties/${encodeURIComponent(property.slug || property.id)}`;
-    let canonicalLink = document.querySelector('link[rel="canonical"]');
-    if (!canonicalLink) {
-      canonicalLink = document.createElement('link');
-      canonicalLink.setAttribute('rel', 'canonical');
-      document.head.appendChild(canonicalLink);
-    }
-    canonicalLink.setAttribute('href', canonicalUrl);
-
-    let ldScript = document.getElementById('skandx-property-jsonld');
-    if (!ldScript) {
-      ldScript = document.createElement('script');
-      ldScript.id = 'skandx-property-jsonld';
-      ldScript.type = 'application/ld+json';
-      document.head.appendChild(ldScript);
-    }
-    ldScript.textContent = JSON.stringify({
-      '@context': 'https://schema.org',
-      '@type': 'RealEstateListing',
-      name: property.title,
-      description: descText,
-      url: canonicalUrl,
-      ...(property.reserve ? { offers: { '@type': 'Offer', price: property.reserve, priceCurrency: 'INR' } } : {}),
-    });
+    const cleanLocality = formatLocation(property.locality) || 'Tamil Nadu';
+    document.title = `${property.title} — Bank Auction in ${cleanLocality} | SKANDX`;
   }, [property]);
 
+  const images =
+    property?.images && property.images.length > 0 ? property.images : ['./placeholder.svg'];
+  const slides = [
+    ...images.map((src) => ({ type: 'image', src })),
+    ...(property?.videoUrl ? [{ type: 'video', src: property.videoUrl }] : []),
+  ];
+  const currentSlide = slides[activeIndex] || slides[0];
+
   useEffect(() => {
-    if (!property?.auctionEnd) return;
-    const timer = setInterval(() => {
-      setCountdown(timeRemaining(property.auctionEnd));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [property?.auctionEnd]);
+    if (slides.length <= 1 || galleryPaused || currentSlide?.type === 'video') return;
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const id = setInterval(() => {
+      setActiveIndex((prev) => (prev + 1) % slides.length);
+    }, 3500);
+    return () => clearInterval(id);
+  }, [slides.length, galleryPaused, currentSlide?.type]);
+
+  if (!property) return null;
 
   const isWishlisted = wishlist.includes(property.id);
-  const images = property.images && property.images.length > 0 ? property.images : ['./placeholder.svg'];
+  const cleanLocation = formatLocation(property.address || property.locality) || 'Tamil Nadu';
+  const emdAmount = property.emd || (property.reserve ? Math.round(property.reserve * 0.1) : null);
+  const auctionDateStr = property.auctionEnd
+    ? new Date(property.auctionEnd).toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : 'To be announced';
 
-  const prevImage = () => {
-    setActiveImageIndex((prev) => (prev === 0 ? images.length - 1 : prev - 1));
-  };
-
-  const nextImage = () => {
-    setActiveImageIndex((prev) => (prev === images.length - 1 ? 0 : prev + 1));
-  };
-
-  // Only suggest verified published properties as similar
   const similarProperties = allProperties
     .filter((p) => p.id !== property.id && p.verified && (p.type === property.type || p.bank === property.bank))
     .slice(0, 3);
 
-  const isBankAuction = (property.badge || '').toUpperCase().includes('BANK');
   const whatsappMsg = encodeURIComponent(
-    `Hello SKANDX! I am interested in verified bank property: ${property.title} in ${property.locality} (Reserve: ${formatPriceShort(property.reserve)}). Please assist me with legal inspection.`
+    `Hello SKANDX Desk, I am inquiring about verified auction listing: ${property.title} in ${cleanLocation} (Reserve: ${
+      property.reserve ? formatPriceShort(property.reserve) : 'On request'
+    }).`
   );
 
+  const dims = property.verificationDimensions || {};
+  const dimEntries = Object.entries(dims);
+
   return (
-    <div className="property-details-view">
-      <div className="container">
-        {/* Breadcrumb */}
-        <nav className="breadcrumb" aria-label="Breadcrumb">
-          <a href="#home" onClick={(e) => { e.preventDefault(); onNavigate('home'); }}>
-            Home
-          </a>
-          <ChevronRight size={14} />
-          <a href="#properties" onClick={(e) => { e.preventDefault(); onNavigate('properties'); }}>
-            Auction Properties
-          </a>
-          <ChevronRight size={14} />
-          <span>{property.title}</span>
-        </nav>
+    <div className="mx-auto max-w-[1440px] px-4 py-8 pb-24 sm:px-6 lg:pb-12">
+      {/* Breadcrumb */}
+      <nav aria-label="Breadcrumb" className="mb-5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+        <button type="button" onClick={() => onNavigate('home')} className="hover:text-foreground">
+          Home
+        </button>
+        <ChevronRight className="size-3.5" />
+        <button type="button" onClick={() => onNavigate('auctions')} className="hover:text-foreground">
+          Verified Listings
+        </button>
+        <ChevronRight className="size-3.5" />
+        <span className="text-foreground font-medium truncate max-w-xs sm:max-w-md">
+          {property.title}
+        </span>
+      </nav>
 
-        {/* Gallery + Info Header Grid */}
-        <div className="detail-layout">
-          {/* Left: Interactive Gallery */}
-          <div className="detail-gallery">
-            <div className="gallery-main">
-              <img
-                src={images[activeImageIndex]}
-                alt={`${property.title} view ${activeImageIndex + 1}`}
-                onError={(e) => {
-                  e.currentTarget.onerror = null;
-                  e.currentTarget.src = './placeholder.svg';
-                }}
-              />
-
-              <button className="gal-nav gal-prev" onClick={prevImage} aria-label="Previous photo">
-                <ChevronLeft size={22} />
-              </button>
-              <button className="gal-nav gal-next" onClick={nextImage} aria-label="Next photo">
-                <ChevronRight size={22} />
-              </button>
-
-              <span className={`badge ${isBankAuction ? 'badge-gold' : 'badge-blue'} gal-badge`}>
-                {property.badge || 'BANK AUCTION'}
-              </span>
-
-              {/* Verified seal overlay */}
-              {property.verified && (
-                <span
-                  className="badge badge-green"
-                  style={{
-                    position: 'absolute',
-                    top: 16,
-                    left: 140,
-                    zIndex: 2,
-                    background: 'rgba(240, 253, 244, 0.95)',
-                    borderColor: '#86EFAC',
-                    color: '#166534',
-                    fontWeight: 800,
-                  }}
-                >
-                  <ShieldCheck size={14} /> Admin Verified
-                </span>
-              )}
-
-              <div className="gal-actions">
-                <button
-                  className={`wish-btn ${isWishlisted ? 'active' : ''}`}
-                  onClick={() => onToggleWishlist(property.id)}
-                  aria-label="Wishlist"
-                >
-                  <Heart size={16} fill={isWishlisted ? '#DC2626' : 'none'} color={isWishlisted ? '#DC2626' : '#071D35'} />
-                </button>
-                <button
-                  className="icon-btn"
-                  style={{ background: 'rgba(255,255,255,0.92)', color: '#071D35' }}
-                  onClick={() => onOpenShare(property)}
-                  aria-label="Share listing"
-                >
-                  <Share2 size={16} />
-                </button>
-              </div>
-
-              <div className="gal-counter">
-                {activeImageIndex + 1} / {images.length}
-              </div>
-            </div>
-
-            {/* Thumbnail Strip */}
-            <div className="gallery-thumbs">
-              {images.map((img, idx) => (
-                <button
-                  key={idx}
-                  className={idx === activeImageIndex ? 'active' : ''}
-                  onClick={() => setActiveImageIndex(idx)}
-                >
-                  <img src={img} alt="" />
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Right: Property Details & Contact Box */}
-          <div className="detail-info">
-            <div className="detail-title-row">
-              <div>
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
-                  <span className={`badge ${isBankAuction ? 'badge-gold' : 'badge-blue'}`}>
-                    {property.badge || 'BANK AUCTION'}
-                  </span>
-                  {property.verified && (
-                    <span className="badge badge-green">
-                      <ShieldCheck size={13} /> Verified Asset
-                    </span>
-                  )}
-                </div>
-                <h1>{property.title}</h1>
-              </div>
-            </div>
-
-            <p className="detail-loc">
-              <MapPin size={18} />
-              <span>{formatLocation(property.address || property.locality)}</span>
-            </p>
-
-            {/* Specs Grid */}
-            <div className="spec-grid">
-              <div className="spec">
-                <Ruler size={22} />
-                <div>
-                  <small>Built-up Area</small>
-                  <strong>{formatSqft(property.area)}</strong>
-                </div>
-              </div>
-
-              <div className="spec">
-                <Maximize2 size={22} />
-                <div>
-                  <small>Land Area</small>
-                  <strong>{formatSqft(property.landArea)}</strong>
-                </div>
-              </div>
-
-              <div className="spec">
-                <Building size={22} />
-                <div>
-                  <small>Property Type</small>
-                  <strong>{typeLabel(property.type)}</strong>
-                </div>
-              </div>
-            </div>
-
-            {/* Pricing & Contact Box */}
-            <div className="pricing-card">
-              <div className="pc-row">
-                <div>
-                  <small>Reserve Price</small>
-                  <strong>{formatPrice(property.reserve)}</strong>
-                </div>
-                <div>
-                  <small>EMD (10%)</small>
-                  <strong>{formatPrice(property.emd)}</strong>
-                </div>
-                <div>
-                  <small>Incremental Bid</small>
-                  <strong>{formatRupees(property.increment)}</strong>
-                </div>
-              </div>
-
-              <div className="pc-divider"></div>
-
-              <small className="pc-label">
-                <Clock size={15} /> E-Auction Closes In
-              </small>
-
-              {/* 4 Box Digits Countdown */}
-              <div className="countdown">
-                <div className="cd-unit">
-                  <strong>{countdown.d}</strong>
-                  <span>Days</span>
-                </div>
-                <div className="cd-unit">
-                  <strong>{pad2(countdown.h)}</strong>
-                  <span>Hours</span>
-                </div>
-                <div className="cd-unit">
-                  <strong>{pad2(countdown.m)}</strong>
-                  <span>Minutes</span>
-                </div>
-                <div className="cd-unit">
-                  <strong>{pad2(countdown.s)}</strong>
-                  <span>Seconds</span>
-                </div>
-              </div>
-
-              {/* Primary Contact CTA */}
-              <button
-                className="btn btn-gold btn-lg btn-block"
-                onClick={() => onContact(property)}
-              >
-                <PhoneCall size={18} /> Connect with Auction Advisor
-              </button>
-
-              {/* Instant Channel Options */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                <a
-                  href="tel:18002027526"
-                  className="btn btn-outline btn-sm"
-                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
-                >
-                  <PhoneCall size={14} color="#D9A62E" /> 1800 - 202 - SKANDX
-                </a>
-
-                <a
-                  href={`https://api.whatsapp.com/send?phone=919176011223&text=${whatsappMsg}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn btn-outline btn-sm"
-                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, color: '#166534', borderColor: '#86EFAC', background: '#F0FDF4' }}
-                >
-                  <MessageSquare size={14} color="#16A34A" /> WhatsApp Chat
-                </a>
-              </div>
-
-              <p className="demo-note">
-                <Info size={14} /> Free to browse. Substantive buyer assistance carries a proposed 5% success fee upon acquisition.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Property Video Walkthrough (if uploaded or linked by Admin) */}
-        {property.videoUrl && (
-          <div style={{ background: '#fff', borderRadius: 16, border: '1px solid #E2E8F0', padding: 24, marginTop: 28, boxShadow: '0 2px 8px rgba(0,0,0,0.03)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span className="brand-mark" style={{ background: '#FEF3C7', color: '#D97706', width: 36, height: 36, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <Video size={18} />
-                </span>
-                <div>
-                  <h3 style={{ margin: 0, fontSize: '1.25rem', color: '#071D35' }}>Official Property Video Walkthrough</h3>
-                  <small style={{ color: '#64748B' }}>Verified site inspection recording and property tour</small>
-                </div>
-              </div>
-              <span className="badge badge-gold" style={{ fontSize: '0.75rem' }}>
-                Verified Video Tour
-              </span>
-            </div>
-
-            <div style={{ borderRadius: 12, overflow: 'hidden', background: '#071D35', width: '100%', aspectRatio: '16/9', maxHeight: 520, margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              {getYoutubeEmbedUrl(property.videoUrl) ? (
-                <iframe
-                  src={getYoutubeEmbedUrl(property.videoUrl)}
-                  title="Property Video Walkthrough"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                  style={{ width: '100%', height: '100%', border: 'none' }}
-                />
+      {/* Two-Column Detail Layout */}
+      <div className="grid gap-8 lg:grid-cols-[1fr_360px] lg:items-start">
+        {/* LEFT COLUMN */}
+        <div className="space-y-6 min-w-0">
+          {/* Title & Status */}
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              {property.verified ? (
+                <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-800 rounded">
+                  <Check className="size-3 stroke-[2.5]" />
+                  Back-Office Verified
+                </Badge>
               ) : (
-                <video
-                  src={property.videoUrl}
-                  controls
-                  playsInline
-                  style={{ width: '100%', height: '100%', objectFit: 'contain' }}
-                >
-                  Your browser does not support the video tag.
-                </video>
+                <Badge variant="outline" className="border-amber-200 bg-amber-50 text-amber-800 rounded">
+                  Pending Verification
+                </Badge>
+              )}
+              <Badge variant="secondary" className="rounded font-normal">
+                {typeLabel(property.type)}
+              </Badge>
+              {property.sourcePortal && (
+                <Badge variant="outline" className="rounded font-normal text-muted-foreground">
+                  Source: {property.sourcePortal}
+                </Badge>
               )}
             </div>
-          </div>
-        )}
 
-        {/* Highlights & Bank Details Grid */}
-        <div className="detail-below">
-          {/* 8-Dimension Progressive Verification & Risk Disclosures */}
-          <div className="detail-card">
-            <h3>
-              <CheckCircle2 size={20} color="#E8B849" /> Verification Status & Risk Disclosures
-            </h3>
-            <p style={{ fontSize: '0.82rem', color: '#64748B', marginBottom: 12 }}>
-              Admin-approved for publication. Individual checks below show what has and has not been verified; this is not legal title certification.
+            <h1 className="font-serif text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
+              {property.title}
+            </h1>
+
+            <p className="inline-flex items-start gap-1.5 text-sm text-muted-foreground">
+              <MapPin className="size-4 shrink-0 mt-0.5" />
+              <span>{cleanLocation}</span>
             </p>
-            <div style={{ display: 'grid', gap: 8, marginBottom: 16 }}>
-              {[
-                ['source_checked', 'Original Auction Source Checked'],
-                ['auction_details_checked', 'Core Auction Details Checked'],
-                ['documents_reviewed', 'Auction Documents Reviewed'],
-                ['ec_reviewed', 'Encumbrance Certificate (EC) Reviewed'],
-                ['revenue_records_reviewed', 'Revenue Records (Patta/Chitta) Reviewed'],
-                ['physical_inspection_completed', 'Physical Site Inspection'],
-                ['possession_assessed', 'Possession Status Assessed'],
-                ['legal_review_completed', 'Legal Title Review'],
-              ].map(([key, label]) => {
-                const dim = (property.verificationDimensions || {})[key] || {};
-                const status = dim.status || 'PENDING';
-                const badgeColor =
-                  status === 'COMPLETED'
-                    ? '#166534'
-                    : status === 'FLAGGED'
-                      ? '#991B1B'
-                      : '#92400E';
-                const badgeBg =
-                  status === 'COMPLETED'
-                    ? '#DCFCE7'
-                    : status === 'FLAGGED'
-                      ? '#FEE2E2'
-                      : '#FEF3C7';
-                return (
-                  <div
-                    key={key}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      padding: '8px 10px',
-                      borderRadius: 8,
-                      background: '#F8FAFC',
-                      border: '1px solid #E2E8F0',
-                      fontSize: '0.84rem',
-                    }}
-                  >
-                    <span>
-                      {label}
-                      {dim.review_period ? ` (${dim.review_period})` : ''}
-                    </span>
-                    <span
-                      style={{
-                        padding: '2px 8px',
-                        borderRadius: 999,
-                        fontSize: '0.72rem',
-                        fontWeight: 700,
-                        color: badgeColor,
-                        background: badgeBg,
-                      }}
-                    >
-                      {status}
-                    </span>
+          </div>
+
+          {/* Media Gallery */}
+          <div
+            className="space-y-2.5"
+            onMouseEnter={() => setGalleryPaused(true)}
+            onMouseLeave={() => setGalleryPaused(false)}
+          >
+            <div className="relative overflow-hidden rounded-lg border border-border bg-stone-900">
+              <div
+                className="flex w-full transition-transform duration-500 ease-out"
+                style={{ transform: `translateX(-${activeIndex * 100}%)` }}
+              >
+                {slides.map((slide, idx) => (
+                  <div key={idx} className="w-full shrink-0">
+                    {slide.type === 'video' ? (
+                      getYoutubeEmbedUrl(slide.src) ? (
+                        <iframe
+                          src={getYoutubeEmbedUrl(slide.src)}
+                          title={`${property.title} video`}
+                          className="h-64 w-full border-0 sm:h-96"
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                          allowFullScreen
+                        />
+                      ) : (
+                        <video
+                          src={slide.src}
+                          controls
+                          autoPlay={idx === activeIndex}
+                          muted
+                          playsInline
+                          className="h-64 w-full object-cover sm:h-96"
+                        />
+                      )
+                    ) : (
+                      <img
+                        src={slide.src}
+                        alt={`${property.title} view ${idx + 1}`}
+                        className="h-64 w-full object-cover sm:h-96"
+                        onError={(e) => {
+                          e.currentTarget.onerror = null;
+                          e.currentTarget.src = './placeholder.svg';
+                        }}
+                      />
+                    )}
                   </div>
-                );
-              })}
-            </div>
-
-            <div style={{ padding: '10px 12px', borderRadius: 8, background: '#FFFBEB', border: '1px solid #FDE68A', fontSize: '0.82rem', color: '#92400E' }}>
-              <strong>Disclosed Risks:</strong>{' '}
-              {(property.riskDisclosures && property.riskDisclosures.length > 0
-                ? property.riskDisclosures
-                : [
-                    `Possession: ${property.possessionType || 'Not yet confirmed'}`,
-                    'Physical inspection & independent legal review should be completed before bidding.',
-                  ]
-              ).join(' · ')}
-            </div>
-          </div>
-
-          {/* Bank Details Card (With Masked Officer Personal Contact) */}
-          <div className="detail-card">
-            <h3>
-              <Building2 size={20} color="#E8B849" /> Authorizing Bank Information
-            </h3>
-            <table className="bank-table">
-              <tbody>
-                <tr>
-                  <td>Authorizing Bank</td>
-                  <td>{property.bank}</td>
-                </tr>
-                <tr>
-                  <td>Asset Code</td>
-                  <td>{property.assetCode}</td>
-                </tr>
-                <tr>
-                  <td>Recovery Branch</td>
-                  <td>{property.branch || 'Asset Recovery Management Branch'}</td>
-                </tr>
-                <tr>
-                  <td>Dedicated Hotline</td>
-                  <td>
-                    <strong style={{ color: '#071D35' }}>1800 - 202 - SKANDX</strong> (Toll-Free)
-                  </td>
-                </tr>
-                <tr>
-                  <td>Nodal Liaison Officer</td>
-                  <td style={{ color: '#16A34A', fontWeight: 600 }}>
-                    Assigned upon inquiry verification
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* Action Buttons */}
-        <div className="detail-actions">
-          <button
-            className="btn btn-outline"
-            onClick={() => onContact ? onContact(property, 'Download Notice') : onDownloadBrochure(property)}
-          >
-            <FileDown size={17} /> Download Official Notice
-          </button>
-          <button
-            className="btn btn-outline"
-            onClick={() => onContact ? onContact(property, 'Legal Title Search Report') : onViewDocuments(property)}
-          >
-            <FolderOpen size={17} /> Request Title Search Pack
-          </button>
-          <button
-            className="btn btn-outline"
-            onClick={() => onContact ? onContact(property, 'Site Inspection') : onOpenSiteVisit(property)}
-          >
-            <Calendar size={17} /> Schedule Physical Site Inspection
-          </button>
-        </div>
-
-        {/* Detailed Description */}
-        <div className="detail-desc">
-          <h3>
-            <Building size={20} color="#E8B849" /> Statutory Asset Description
-          </h3>
-          <p>{property.desc}</p>
-        </div>
-
-        {/* Similar Verified Auctions */}
-        {similarProperties.length > 0 && (
-          <section className="section" style={{ paddingTop: 30 }}>
-            <div className="section-head">
-              <div>
-                <h2>
-                  Similar Verified <span className="gold">Auctions</span>
-                </h2>
-                <p>Other verified bank auctions currently matching this property class.</p>
+                ))}
               </div>
-              <button className="btn btn-outline btn-sm" onClick={() => onNavigate('properties')}>
-                Browse All Properties
-              </button>
+
+              {slides.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setActiveIndex((prev) => (prev === 0 ? slides.length - 1 : prev - 1))}
+                    aria-label="Previous photo"
+                    className="absolute left-3 top-1/2 -translate-y-1/2 flex size-9 items-center justify-center rounded-full border border-stone-200/80 bg-white/90 text-foreground backdrop-blur-sm hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <ChevronLeft className="size-4 -translate-x-px" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveIndex((prev) => (prev + 1) % slides.length)}
+                    aria-label="Next photo"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 flex size-9 items-center justify-center rounded-full border border-stone-200/80 bg-white/90 text-foreground backdrop-blur-sm hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <ChevronRight className="size-4 translate-x-px" />
+                  </button>
+                </>
+              )}
+
+              <div className="absolute right-3 top-3 flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onToggleWishlist?.(property.id)}
+                  aria-label="Save property"
+                  className="flex size-8 items-center justify-center rounded-full border border-stone-200/80 bg-white/90 text-foreground backdrop-blur-sm hover:bg-white"
+                >
+                  <Heart className={`size-4 ${isWishlisted ? 'fill-red-600 text-red-600' : ''}`} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenShare?.(property)}
+                  aria-label="Share listing"
+                  className="flex size-8 items-center justify-center rounded-full border border-stone-200/80 bg-white/90 text-foreground backdrop-blur-sm hover:bg-white"
+                >
+                  <Share2 className="size-4" />
+                </button>
+              </div>
+
+              <div className="tabular-nums absolute bottom-3 right-3 rounded bg-slate-950/75 px-2 py-0.5 text-xs font-medium text-white">
+                {activeIndex + 1} / {slides.length}
+              </div>
             </div>
 
-            <div className="prop-grid">
-              {similarProperties.map((p) => (
-                <PropertyCard
-                  key={p.id}
-                  property={p}
-                  onView={onViewProperty}
-                  onContact={onContact}
-                  isWishlisted={wishlist.includes(p.id)}
-                  onToggleWishlist={onToggleWishlist}
-                />
-              ))}
-            </div>
-          </section>
-        )}
+            {slides.length > 1 && (
+              <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+                {slides.map((slide, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setActiveIndex(idx)}
+                    className={`overflow-hidden rounded-md border transition-colors ${
+                      idx === activeIndex ? 'border-foreground ring-1 ring-foreground' : 'border-border opacity-75 hover:opacity-100'
+                    }`}
+                    aria-label={slide.type === 'video' ? 'Play video' : `Photo ${idx + 1}`}
+                  >
+                    {slide.type === 'video' ? (
+                      <div className="flex h-14 w-full flex-col items-center justify-center gap-0.5 bg-slate-900 text-white text-[11px] font-medium">
+                        <Video className="size-4" />
+                        <span>Video</span>
+                      </div>
+                    ) : (
+                      <img src={slide.src} alt="" className="h-14 w-full object-cover" />
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Key Facts Table */}
+          <Card className="shadow-none rounded-lg">
+            <CardHeader className="pb-3">
+              <CardTitle className="font-serif text-lg font-medium">Key Auction Facts</CardTitle>
+            </CardHeader>
+            <CardContent className="pt-0">
+              <Table>
+                <TableBody>
+                  <TableRow>
+                    <TableCell className="text-muted-foreground font-medium w-44">Reserve Price</TableCell>
+                    <TableCell className="tabular-nums font-semibold text-foreground">
+                      {formatInrExact(property.reserve)}
+                      {property.reserve != null && (
+                        <span className="ml-2 text-xs font-normal text-muted-foreground">
+                          ({formatPriceShort(property.reserve)})
+                        </span>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell className="text-muted-foreground font-medium">EMD Amount (10%)</TableCell>
+                    <TableCell className="tabular-nums font-medium">{formatInrExact(emdAmount)}</TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell className="text-muted-foreground font-medium">Bid Increment</TableCell>
+                    <TableCell className="tabular-nums font-medium">
+                      {property.increment ? formatInrExact(property.increment) : 'As per bank notice'}
+                    </TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell className="text-muted-foreground font-medium">Auction Date &amp; Time</TableCell>
+                    <TableCell className="tabular-nums font-medium">{auctionDateStr}</TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell className="text-muted-foreground font-medium">Authorizing Bank</TableCell>
+                    <TableCell className="font-medium">
+                      {property.bank}
+                      {property.branch && property.branch !== 'Not available' ? ` · ${property.branch}` : ''}
+                    </TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell className="text-muted-foreground font-medium">Possession Type</TableCell>
+                    <TableCell className="font-medium">{property.possessionType || 'Physical'}</TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell className="text-muted-foreground font-medium">Built-up / Plot Area</TableCell>
+                    <TableCell className="tabular-nums font-medium">
+                      {property.area ? formatSqft(property.area) : property.areaDescription || 'See notice'}
+                    </TableCell>
+                  </TableRow>
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+
+          {/* What Happens Next Process Strip */}
+          <Card className="shadow-none rounded-lg">
+            <CardHeader className="pb-3">
+              <CardTitle className="font-serif text-lg font-medium">What Happens Next</CardTitle>
+            </CardHeader>
+            <CardContent className="pt-0">
+              <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-4">
+                {PROCESS_STEPS.map((s) => (
+                  <div key={s.step} className="rounded-md border border-border bg-secondary/30 p-3 space-y-1">
+                    <span className="tabular-nums text-[11px] font-semibold text-muted-foreground">
+                      STEP {s.step}
+                    </span>
+                    <p className="text-sm font-semibold text-foreground">{s.title}</p>
+                    <p className="text-xs leading-relaxed text-muted-foreground">{s.desc}</p>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-3 text-xs text-muted-foreground">
+                Statutory bidding and EMD deposits occur exclusively on official bank-empanelled
+                portals (e-Bikray, IBAPI, MSTC, C1 India), never directly on SKANDX.
+              </p>
+            </CardContent>
+          </Card>
+
+          {/* Property Description & Verification */}
+          <Card className="shadow-none rounded-lg">
+            <CardHeader className="pb-3">
+              <CardTitle className="font-serif text-lg font-medium flex items-center gap-2">
+                <ShieldCheck className="size-4 text-emerald-700" />
+                Notice Summary &amp; Risk Disclosures
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4 text-sm leading-relaxed text-muted-foreground">
+              <p className="text-foreground">{property.desc}</p>
+
+              {dimEntries.length > 0 && (
+                <div className="grid gap-2 sm:grid-cols-2 pt-2 border-t border-border">
+                  {dimEntries.map(([key, val]) => {
+                    const done = val?.status === 'COMPLETED';
+                    return (
+                      <div key={key} className="flex items-center justify-between rounded-md border border-border px-3 py-2 text-xs">
+                        <span className="capitalize text-foreground">{key.replace(/_/g, ' ')}</span>
+                        <span className={done ? 'font-medium text-emerald-700' : 'font-medium text-amber-700'}>
+                          {done ? 'Verified' : 'Pending'}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {Array.isArray(property.riskDisclosures) && property.riskDisclosures.length > 0 && (
+                <div className="rounded-md border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-950 space-y-1">
+                  <p className="font-semibold inline-flex items-center gap-1.5">
+                    <AlertTriangle className="size-3.5 text-amber-700" />
+                    Disclosed Conditions
+                  </p>
+                  <ul className="list-disc pl-4 space-y-0.5">
+                    {property.riskDisclosures.map((r, i) => (
+                      <li key={i}>{r}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* RIGHT STICKY SIDEBAR */}
+        <aside className="lg:sticky lg:top-24 space-y-4">
+          <Card className="shadow-none rounded-lg">
+            <CardHeader className="pb-3 border-b border-border">
+              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                Bank Reserve Price
+              </p>
+              <p className="tabular-nums font-serif text-3xl font-semibold text-foreground">
+                {formatInrExact(property.reserve)}
+              </p>
+              {property.reserve != null && (
+                <p className="tabular-nums text-xs text-muted-foreground">
+                  {formatPriceShort(property.reserve)} · EMD: {formatInrExact(emdAmount)}
+                </p>
+              )}
+            </CardHeader>
+
+            <CardContent className="pt-4 space-y-3">
+              <Button size="lg" className="w-full" onClick={() => onContact?.(property)}>
+                <PhoneCall className="size-4" />
+                Contact
+              </Button>
+
+              <div className="grid grid-cols-1 gap-2">
+                <Button asChild variant="outline" size="sm" className="w-full tabular-nums">
+                  <a href="tel:18002027526">
+                    <PhoneCall className="size-3.5" />
+                    Hotline: 1800 - 202 - SKANDX
+                  </a>
+                </Button>
+                <Button
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  className="w-full border-emerald-200 bg-emerald-50/60 text-emerald-800 hover:bg-emerald-100/70"
+                >
+                  <a
+                    href={`https://api.whatsapp.com/send?phone=919176011223&text=${whatsappMsg}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <MessageSquare className="size-3.5" />
+                    WhatsApp Advisory Desk
+                  </a>
+                </Button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border">
+                <Button variant="ghost" size="sm" onClick={() => onDownloadBrochure?.(property)} className="text-xs">
+                  <FileText className="size-3.5" />
+                  Sale Notice
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => onViewDocuments?.(property)} className="text-xs">
+                  <Calendar className="size-3.5" />
+                  Site Visit
+                </Button>
+              </div>
+
+              <p className="text-[11px] leading-relaxed text-muted-foreground">
+                Free to inquire. Substantive legal/bidding mandates carry a proposed 5% success fee
+                only upon winning the auction.
+              </p>
+            </CardContent>
+          </Card>
+        </aside>
       </div>
+
+      {/* Mobile Sticky Bottom Action Bar */}
+      <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-border bg-background/95 px-4 py-3 backdrop-blur-sm lg:hidden">
+        <div>
+          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Reserve Price</p>
+          <p className="tabular-nums text-base font-semibold text-foreground">
+            {formatInrExact(property.reserve)}
+          </p>
+        </div>
+        <Button onClick={() => onContact?.(property)} size="sm">
+          <PhoneCall className="size-3.5" />
+          Contact Desk
+        </Button>
+      </div>
+
+      {/* Similar Listings */}
+      {similarProperties.length > 0 && (
+        <section className="mt-14 border-t border-border pt-10">
+          <h2 className="font-serif text-2xl font-medium text-foreground mb-5">
+            Similar Verified Auctions
+          </h2>
+          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {similarProperties.map((p) => (
+              <PropertyCard
+                key={p.id}
+                property={p}
+                onView={onViewProperty}
+                onContact={onContact}
+                isWishlisted={wishlist.includes(p.id)}
+                onToggleWishlist={onToggleWishlist}
+              />
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

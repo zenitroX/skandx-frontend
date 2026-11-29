@@ -123,7 +123,7 @@ export async function fetchLiveAuctions(params = {}) {
   for (const endpoint of candidateUrls) {
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 3500);
+      const timeoutId = setTimeout(() => controller.abort(), 7000);
       const res = await fetch(endpoint, {
         cache: 'no-store',
         headers: { Accept: 'application/json' },

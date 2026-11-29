@@ -961,6 +961,27 @@ def test_create_lead_and_agreement_direct():
     assert code_dup == 409
 
 
+def test_public_stats_endpoint_returns_computed_metrics(api_server, monkeypatch):
+    sample = [
+        {"id": "1", "publication_status": "PUBLISHED", "reserve_price_inr": 5000000},
+        {"id": "2", "publication_status": "PUBLISHED", "reserve_price_inr": 2500000},
+        {"id": "3", "publication_status": "PENDING_REVIEW", "reserve_price_inr": 1000000},
+    ]
+    monkeypatch.setattr("backend.app.get_raw_auctions", lambda: (sample, "TEST"))
+    monkeypatch.setattr("backend.app.load_leads", lambda limit=1000, offset=0: ([], 0))
+
+    req = urllib.request.Request(f"{api_server}/api/stats")
+    with urllib.request.urlopen(req, timeout=5) as resp:
+        assert resp.status == 200
+        body = json.loads(resp.read().decode("utf-8"))
+    assert body["status"] == "success"
+    assert body["data"]["assets_listed"] == 2
+    assert body["data"]["auctions_tracked"] == 3
+    assert body["data"]["auctioned_asset_value"] == 7500000.0
+    assert body["data"]["registered_buyers"] is None
+
+
+
 
 
 

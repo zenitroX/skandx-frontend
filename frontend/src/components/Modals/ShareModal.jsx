@@ -1,73 +1,61 @@
-import React, { useState } from 'react';
-import { X, Copy, Check, Share2 } from 'lucide-react';
+import React from 'react';
+import { Copy, MessageSquare } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { formatPriceShort } from '../../data/propertiesData';
 
 export default function ShareModal({ isOpen, onClose, property, onCopyLink }) {
-  const [copied, setCopied] = useState(false);
-  if (!isOpen || !property) return null;
+  if (!property) return null;
 
-  const url = `${window.location.origin}/#property/${property.id}`;
+  const shareUrl = `${window.location.origin}/properties/${encodeURIComponent(property.slug || property.id)}`;
+  const waText = encodeURIComponent(
+    `SKANDX Verified Bank Auction: ${property.title} (${property.bank}) — Reserve: ${
+      property.reserve ? formatPriceShort(property.reserve) : 'On request'
+    }\n${shareUrl}`
+  );
 
   const handleCopy = () => {
-    navigator.clipboard?.writeText(url);
-    setCopied(true);
-    onCopyLink();
-    setTimeout(() => setCopied(false), 2000);
+    navigator.clipboard?.writeText(shareUrl).catch(() => {});
+    onCopyLink?.();
+    onClose();
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose} role="dialog" aria-modal="true">
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <button className="modal-close" onClick={onClose} aria-label="Close modal">
-          <X size={20} />
-        </button>
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="font-serif text-xl">Share Auction Listing</DialogTitle>
+          <DialogDescription>{property.title}</DialogDescription>
+        </DialogHeader>
 
-        <div className="modal-head">
-          <span className="brand-mark">
-            <Share2 size={22} />
-          </span>
-          <h3>Share Property Auction</h3>
-          <p>{property.title} &middot; {property.locality}</p>
-        </div>
-
-        <div className="modal-form">
-          <div className="form-field">
-            <label>Direct Listing URL</label>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <input
-                type="text"
-                readOnly
-                value={url}
-                style={{ flex: 1, background: '#F8FAFC' }}
-              />
-              <button className="btn btn-gold btn-sm" onClick={handleCopy}>
-                {copied ? <Check size={16} /> : <Copy size={16} />}
-                {copied ? 'Copied' : 'Copy'}
-              </button>
-            </div>
+        <div className="space-y-3 pt-1">
+          <div className="flex items-center gap-2">
+            <Input readOnly value={shareUrl} className="text-xs font-mono" />
+            <Button type="button" variant="outline" onClick={handleCopy}>
+              <Copy className="size-4" />
+              Copy
+            </Button>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 10 }}>
+          <Button asChild variant="outline" className="w-full border-emerald-200 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100/70">
             <a
-              href={`https://api.whatsapp.com/send?text=${encodeURIComponent(`Check out this Bank Auction listing: ${property.title} (${property.locality}) on SKANDX: ${url}`)}`}
+              href={`https://api.whatsapp.com/send?text=${waText}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn btn-outline"
-              style={{ justifyContent: 'center' }}
             >
-              WhatsApp
+              <MessageSquare className="size-4" />
+              Share via WhatsApp
             </a>
-            <a
-              href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(`Live Bank Auction: ${property.title} in ${property.locality} via @SKANDX`)}&url=${encodeURIComponent(url)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn btn-outline"
-              style={{ justifyContent: 'center' }}
-            >
-              Twitter / 𝕏
-            </a>
-          </div>
+          </Button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

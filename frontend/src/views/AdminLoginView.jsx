@@ -1,15 +1,9 @@
 import React, { useState } from 'react';
-import {
-  ShieldCheck,
-  Lock,
-  Mail,
-  Building2,
-  ArrowRight,
-  AlertCircle,
-  KeyRound,
-  FileCheck2,
-  CheckCircle2,
-} from 'lucide-react';
+import { ShieldCheck, KeyRound, ArrowLeft } from 'lucide-react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { loginAdminApi } from '../data/api';
 
 export default function AdminLoginView({ onLoginSuccess, onReturnToCustomer }) {
@@ -59,244 +53,97 @@ export default function AdminLoginView({ onLoginSuccess, onReturnToCustomer }) {
   };
 
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        background: 'radial-gradient(ellipse at top, #0A2540 0%, #030D1B 100%)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '24px',
-        color: '#fff',
-      }}
-    >
-      <div
-        style={{
-          width: 'min(460px, 100%)',
-          background: 'rgba(255, 255, 255, 0.04)',
-          backdropFilter: 'blur(16px)',
-          border: '1px solid rgba(255, 255, 255, 0.12)',
-          borderRadius: 20,
-          padding: '40px 32px',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
-        }}
-      >
-        {/* Brand Mark & Shield */}
-        <div style={{ textAlign: 'center', marginBottom: 28 }}>
-          <div
-            style={{
-              width: 56,
-              height: 56,
-              margin: '0 auto 16px',
-              borderRadius: 14,
-              background: 'linear-gradient(135deg, var(--gold), var(--gold-2))',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--navy)',
-              boxShadow: '0 10px 25px -5px rgba(217, 166, 46, 0.4)',
-            }}
-          >
-            <ShieldCheck size={32} />
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
+      <Card className="w-full max-w-md border-slate-800 bg-slate-900 text-slate-100 shadow-none rounded-lg">
+        <CardHeader className="space-y-2">
+          <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-slate-400">
+            <ShieldCheck className="size-4 text-emerald-400" />
+            <span>SKANDX Verification Desk</span>
           </div>
+          <CardTitle className="font-serif text-2xl font-medium text-white">
+            Admin Sign In
+          </CardTitle>
+          <CardDescription className="text-slate-400">
+            Authenticate to review scraped SARFAESI notices, manage buyer leads, and trigger crawlers.
+          </CardDescription>
+        </CardHeader>
 
-          <h2 style={{ fontSize: '1.6rem', fontWeight: 800, margin: 0, letterSpacing: '-0.02em' }}>
-            SKANDX <span style={{ color: 'var(--gold)' }}>Admin Gateway</span>
-          </h2>
-          <p style={{ color: '#94A3B8', fontSize: '0.86rem', marginTop: 8 }}>
-            Authorized SARFAESI Verification & Crawler Operations
-          </p>
-        </div>
-
-        {/* Error Alert */}
-        {error && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 10,
-              padding: '12px 14px',
-              background: 'rgba(239, 68, 68, 0.15)',
-              border: '1px solid rgba(239, 68, 68, 0.3)',
-              borderRadius: 10,
-              color: '#FCA5A5',
-              fontSize: '0.85rem',
-              marginBottom: 20,
-            }}
-          >
-            <AlertCircle size={18} style={{ flexShrink: 0 }} />
-            <span>{error}</span>
-          </div>
-        )}
-
-        {/* Login Form */}
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-          <div>
-            <label
-              style={{
-                display: 'block',
-                fontSize: '0.78rem',
-                fontWeight: 700,
-                color: '#CBD5E1',
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
-                marginBottom: 6,
-              }}
+        <CardContent className="space-y-4">
+          {error && (
+            <div
+              role="alert"
+              className="rounded-md border border-red-900/60 bg-red-950/60 px-3 py-2 text-xs text-red-200"
             >
-              Admin Email
-            </label>
-            <div style={{ position: 'relative' }}>
-              <Mail
-                size={18}
-                style={{
-                  position: 'absolute',
-                  left: 14,
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  color: '#64748B',
-                }}
-              />
-              <input
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-3.5">
+            <div className="space-y-1.5">
+              <Label htmlFor="admin-email" className="text-slate-300">
+                Admin Email
+              </Label>
+              <Input
+                id="admin-email"
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                placeholder="admin@skandx.com"
                 required
-                style={{
-                  width: '100%',
-                  background: 'rgba(255, 255, 255, 0.06)',
-                  border: '1px solid rgba(255, 255, 255, 0.15)',
-                  borderRadius: 10,
-                  padding: '12px 14px 12px 42px',
-                  color: '#fff',
-                  fontSize: '0.95rem',
-                  outline: 'none',
-                }}
+                className="border-slate-700 bg-slate-950 text-white placeholder:text-slate-500"
               />
             </div>
-          </div>
 
-          <div>
-            <label
-              style={{
-                display: 'block',
-                fontSize: '0.78rem',
-                fontWeight: 700,
-                color: '#CBD5E1',
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
-                marginBottom: 6,
-              }}
-            >
-              Security Key / Password
-            </label>
-            <div style={{ position: 'relative' }}>
-              <Lock
-                size={18}
-                style={{
-                  position: 'absolute',
-                  left: 14,
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  color: '#64748B',
-                }}
-              />
-              <input
+            <div className="space-y-1.5">
+              <Label htmlFor="admin-password" className="text-slate-300">
+                Password
+              </Label>
+              <Input
+                id="admin-password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
-                style={{
-                  width: '100%',
-                  background: 'rgba(255, 255, 255, 0.06)',
-                  border: '1px solid rgba(255, 255, 255, 0.15)',
-                  borderRadius: 10,
-                  padding: '12px 14px 12px 42px',
-                  color: '#fff',
-                  fontSize: '0.95rem',
-                  outline: 'none',
-                }}
+                className="border-slate-700 bg-slate-950 text-white placeholder:text-slate-500"
               />
             </div>
-          </div>
 
-          {/* Quick Demo Credentials Autofill (dev only) */}
-          {import.meta.env.DEV && (
-            <button
-              type="button"
-              onClick={handleUseDemoCreds}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: 'var(--gold)',
-                fontSize: '0.78rem',
-                textAlign: 'left',
-                cursor: 'pointer',
-                padding: 0,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 4,
-              }}
+            <Button
+              type="submit"
+              disabled={isLoading}
+              className="w-full bg-white text-slate-950 hover:bg-slate-200"
             >
-              <KeyRound size={13} /> Autofill demo credentials
-            </button>
-          )}
+              {isLoading ? 'Authenticating...' : 'Sign in to Admin Desk'}
+            </Button>
 
-          <button
-            type="submit"
-            disabled={isLoading}
-            className="btn btn-gold btn-block btn-lg"
-            style={{ marginTop: 6 }}
-          >
-            {isLoading ? 'Authenticating...' : (
-              <>
-                Unlock Verification Console <ArrowRight size={18} />
-              </>
+            {import.meta.env.DEV && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleUseDemoCreds}
+                className="w-full text-xs text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+              >
+                <KeyRound className="size-3.5" />
+                Autofill demo credentials (dev)
+              </Button>
             )}
-          </button>
-        </form>
+          </form>
 
-        {/* Security badges */}
-        <div
-          style={{
-            marginTop: 32,
-            paddingTop: 20,
-            borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 10,
-            fontSize: '0.74rem',
-            color: '#64748B',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <CheckCircle2 size={13} color="#22C55E" />
-            <span>256-Bit TLS End-to-End Encrypted Session</span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <FileCheck2 size={13} color="#22C55E" />
-            <span>SARFAESI Act 2002 Compliant Audit Trail Logging</span>
-          </div>
-        </div>
-
-        {/* Return to Customer Portal */}
-        {onReturnToCustomer && (
-          <div style={{ textAlign: 'center', marginTop: 20 }}>
-            <button
-              onClick={onReturnToCustomer}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: '#94A3B8',
-                fontSize: '0.82rem',
-                cursor: 'pointer',
-                textDecoration: 'underline',
-              }}
-            >
-              &larr; Switch to Public Customer Marketplace
-            </button>
-          </div>
-        )}
-      </div>
+          {onReturnToCustomer && (
+            <div className="border-t border-slate-800 pt-3">
+              <button
+                type="button"
+                onClick={onReturnToCustomer}
+                className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-200"
+              >
+                <ArrowLeft className="size-3.5" />
+                Return to customer marketplace
+              </button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

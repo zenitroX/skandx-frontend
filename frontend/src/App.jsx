@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Routes, Route, Navigate, useNavigate, useLocation, useParams } from 'react-router-dom';
+import { PhoneCall } from 'lucide-react';
 import Header from './components/Header';
 import Footer from './components/Footer';
 import SearchOverlay from './components/SearchOverlay';
@@ -67,13 +68,17 @@ function PropertyDetailRoute({ properties, ...props }) {
 
   if (!property) {
     return (
-      <div className="container" style={{ padding: '4rem 1.5rem', textAlign: 'center' }}>
-        <h2>Property Listing Not Found</h2>
-        <p style={{ color: '#64748B', margin: '0.75rem 0 1.5rem' }}>
+      <div className="mx-auto max-w-xl px-4 py-20 text-center space-y-3">
+        <h1 className="font-serif text-2xl font-medium text-foreground">Property Listing Not Found</h1>
+        <p className="text-sm text-muted-foreground">
           This auction listing may have expired, been removed, or is awaiting verification.
         </p>
-        <button className="btn btn-primary" onClick={() => props.onNavigate('auctions')}>
-          Browse Active Auctions
+        <button
+          type="button"
+          className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+          onClick={() => props.onNavigate('auctions')}
+        >
+          Browse Verified Listings
         </button>
       </div>
     );
@@ -557,6 +562,7 @@ export default function App() {
               element={
                 <HomeView
                   properties={properties}
+                  loading={apiSource === 'LOADING'}
                   onNavigate={navigateTo}
                   onViewProperty={handleViewProperty}
                   onContact={handleOpenContact}
@@ -577,10 +583,25 @@ export default function App() {
                   onToggleWishlist={handleToggleWishlist}
                   filters={filters}
                   setFilters={setFilters}
+                  loading={apiSource === 'LOADING'}
                 />
               }
             />
-            <Route path="/properties" element={<Navigate to="/auctions" replace />} />
+            <Route
+              path="/properties"
+              element={
+                <PropertiesView
+                  properties={properties}
+                  onViewProperty={handleViewProperty}
+                  onContact={handleOpenContact}
+                  wishlist={wishlist}
+                  onToggleWishlist={handleToggleWishlist}
+                  filters={filters}
+                  setFilters={setFilters}
+                  loading={apiSource === 'LOADING'}
+                />
+              }
+            />
             <Route
               path="/properties/:idOrSlug"
               element={
@@ -652,12 +673,16 @@ export default function App() {
             <Route
               path="*"
               element={
-                <div className="container" style={{ padding: '5rem 1.5rem', textAlign: 'center' }}>
-                  <h1>404 — Page Not Found</h1>
-                  <p style={{ color: '#64748B', margin: '0.75rem 0 1.5rem' }}>
+                <div className="mx-auto max-w-xl px-4 py-20 text-center space-y-3">
+                  <h1 className="font-serif text-2xl font-medium text-foreground">404 — Page Not Found</h1>
+                  <p className="text-sm text-muted-foreground">
                     The requested auction page does not exist.
                   </p>
-                  <button className="btn btn-primary" onClick={() => navigateTo('home')}>
+                  <button
+                    type="button"
+                    className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+                    onClick={() => navigateTo('home')}
+                  >
                     Return Home
                   </button>
                 </div>
@@ -669,6 +694,28 @@ export default function App() {
       </main>
 
       {!isAdminPortal && <Footer setActivePage={navigateTo} />}
+
+      {!isAdminPortal && (
+        <button
+          type="button"
+          onClick={() =>
+            handleOpenContact(
+              {
+                id: 'general-advisory',
+                title: 'SKANDX Auction Advisory',
+                bank: 'SKANDX Desk',
+                locality: 'India',
+              },
+              'General Auction Guidance'
+            )
+          }
+          aria-label="Contact SKANDX Advisory"
+          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow-lg transition-transform hover:scale-105 hover:bg-primary/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <PhoneCall className="size-4" />
+          <span>Contact</span>
+        </button>
+      )}
 
       <SearchOverlay isOpen={searchOpen} onClose={() => setSearchOpen(false)} onSearch={handleGlobalSearch} />
 
