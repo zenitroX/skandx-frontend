@@ -105,115 +105,117 @@
 }
 
 /* Liquid Glass Button (from 2025-05-29-glass-button) */
-.glass-btn,
-.glass-btn-primary {
-  --border-width: 1px;
-  --anim--hover-time: 400ms;
-  --anim--hover-ease: cubic-bezier(0.25, 1, 0.5, 1);
-  position: relative;
-  overflow: visible;
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-  transition: all var(--anim--hover-time) var(--anim--hover-ease);
-}
+@layer components {
+  .glass-btn,
+  .glass-btn-primary {
+    --border-width: 1px;
+    --anim--hover-time: 400ms;
+    --anim--hover-ease: cubic-bezier(0.25, 1, 0.5, 1);
+    position: relative;
+    overflow: visible;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    transition: all var(--anim--hover-time) var(--anim--hover-ease);
+  }
 
-.glass-btn {
-  background: linear-gradient(
-    -75deg,
-    rgba(255, 255, 255, 0.25),
-    rgba(255, 255, 255, 0.6),
-    rgba(255, 255, 255, 0.25)
-  );
-  border-color: transparent;
-  box-shadow:
-    inset 0 2px 2px rgba(0, 0, 0, 0.04),
-    inset 0 -2px 2px rgba(255, 255, 255, 0.65),
-    0 4px 6px -2px rgba(15, 23, 42, 0.12),
-    0 0 0 1px inset rgba(255, 255, 255, 0.35);
-}
+  .glass-btn {
+    background: linear-gradient(
+      -75deg,
+      rgba(255, 255, 255, 0.25),
+      rgba(255, 255, 255, 0.6),
+      rgba(255, 255, 255, 0.25)
+    );
+    border-color: transparent;
+    box-shadow:
+      inset 0 2px 2px rgba(0, 0, 0, 0.04),
+      inset 0 -2px 2px rgba(255, 255, 255, 0.65),
+      0 4px 6px -2px rgba(15, 23, 42, 0.12),
+      0 0 0 1px inset rgba(255, 255, 255, 0.35);
+  }
 
-.glass-btn:hover {
-  transform: scale(0.975);
-  background: linear-gradient(
-    -75deg,
-    rgba(255, 255, 255, 0.4),
-    rgba(255, 255, 255, 0.78),
-    rgba(255, 255, 255, 0.4)
-  );
-  box-shadow:
-    inset 0 2px 2px rgba(0, 0, 0, 0.05),
-    inset 0 -2px 2px rgba(255, 255, 255, 0.7),
-    0 2px 4px -1px rgba(15, 23, 42, 0.16),
-    0 0 0 1px inset rgba(255, 255, 255, 0.55);
-}
+  .glass-btn:hover {
+    transform: scale(0.975);
+    background: linear-gradient(
+      -75deg,
+      rgba(255, 255, 255, 0.4),
+      rgba(255, 255, 255, 0.78),
+      rgba(255, 255, 255, 0.4)
+    );
+    box-shadow:
+      inset 0 2px 2px rgba(0, 0, 0, 0.05),
+      inset 0 -2px 2px rgba(255, 255, 255, 0.7),
+      0 2px 4px -1px rgba(15, 23, 42, 0.16),
+      0 0 0 1px inset rgba(255, 255, 255, 0.55);
+  }
 
-.glass-btn-primary {
-  background: linear-gradient(
-    -75deg,
-    rgba(15, 23, 42, 0.84),
-    rgba(30, 41, 59, 0.94),
-    rgba(15, 23, 42, 0.84)
-  );
-  border-color: transparent;
-  box-shadow:
-    inset 0 1.5px 2px rgba(255, 255, 255, 0.22),
-    inset 0 -2px 2px rgba(0, 0, 0, 0.35),
-    0 6px 14px -3px rgba(15, 23, 42, 0.28),
-    0 0 0 1px inset rgba(255, 255, 255, 0.14);
-}
+  .glass-btn-primary {
+    background: linear-gradient(
+      -75deg,
+      rgba(15, 23, 42, 0.84),
+      rgba(30, 41, 59, 0.94),
+      rgba(15, 23, 42, 0.84)
+    );
+    border-color: transparent;
+    box-shadow:
+      inset 0 1.5px 2px rgba(255, 255, 255, 0.22),
+      inset 0 -2px 2px rgba(0, 0, 0, 0.35),
+      0 6px 14px -3px rgba(15, 23, 42, 0.28),
+      0 0 0 1px inset rgba(255, 255, 255, 0.14);
+  }
 
-.glass-btn-primary:hover {
-  transform: scale(0.975);
-  background: linear-gradient(
-    -75deg,
-    rgba(15, 23, 42, 0.9),
-    rgba(30, 41, 59, 0.98),
-    rgba(15, 23, 42, 0.9)
-  );
-  box-shadow:
-    inset 0 1.5px 2px rgba(255, 255, 255, 0.28),
-    inset 0 -2px 2px rgba(0, 0, 0, 0.4),
-    0 3px 8px -2px rgba(15, 23, 42, 0.34),
-    0 0 0 1px inset rgba(255, 255, 255, 0.22);
-}
+  .glass-btn-primary:hover {
+    transform: scale(0.975);
+    background: linear-gradient(
+      -75deg,
+      rgba(15, 23, 42, 0.9),
+      rgba(30, 41, 59, 0.98),
+      rgba(15, 23, 42, 0.9)
+    );
+    box-shadow:
+      inset 0 1.5px 2px rgba(255, 255, 255, 0.28),
+      inset 0 -2px 2px rgba(0, 0, 0, 0.4),
+      0 3px 8px -2px rgba(15, 23, 42, 0.34),
+      0 0 0 1px inset rgba(255, 255, 255, 0.22);
+  }
 
-.glass-btn::after,
-.glass-btn-primary::after {
-  content: "";
-  position: absolute;
-  z-index: 1;
-  inset: -1px;
-  border-radius: inherit;
-  padding: var(--border-width);
-  box-sizing: border-box;
-  pointer-events: none;
-  background:
-    conic-gradient(
-      from var(--angle-1) at 50% 50%,
-      rgba(0, 0, 0, 0.35),
-      rgba(0, 0, 0, 0) 5% 40%,
-      rgba(0, 0, 0, 0.35) 50%,
-      rgba(0, 0, 0, 0) 60% 95%,
-      rgba(0, 0, 0, 0.35)
-    ),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.35));
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  transition:
-    all var(--anim--hover-time) var(--anim--hover-ease),
-    --angle-1 500ms ease;
-}
+  .glass-btn::after,
+  .glass-btn-primary::after {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: -1px;
+    border-radius: inherit;
+    padding: var(--border-width);
+    box-sizing: border-box;
+    pointer-events: none;
+    background:
+      conic-gradient(
+        from var(--angle-1) at 50% 50%,
+        rgba(0, 0, 0, 0.35),
+        rgba(0, 0, 0, 0) 5% 40%,
+        rgba(0, 0, 0, 0.35) 50%,
+        rgba(0, 0, 0, 0) 60% 95%,
+        rgba(0, 0, 0, 0.35)
+      ),
+      linear-gradient(180deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.35));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    transition:
+      all var(--anim--hover-time) var(--anim--hover-ease),
+      --angle-1 500ms ease;
+  }
 
-.glass-btn:hover::after,
-.glass-btn-primary:hover::after {
-  --angle-1: -125deg;
-}
+  .glass-btn:hover::after,
+  .glass-btn-primary:hover::after {
+    --angle-1: -125deg;
+  }
 
-.glass-btn:active::after,
-.glass-btn-primary:active::after {
-  --angle-1: -75deg;
+  .glass-btn:active::after,
+  .glass-btn-primary:active::after {
+    --angle-1: -75deg;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
