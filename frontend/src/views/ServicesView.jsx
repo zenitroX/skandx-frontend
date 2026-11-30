@@ -59,16 +59,18 @@ export default function ServicesView({ onOpenAuth, onNavigate }) {
         </p>
       </div>
 
-      <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-5 md:grid-cols-2">
         {SERVICES.map((s) => {
           const Icon = s.icon;
           return (
             <Card key={s.title} className="shadow-none rounded-lg">
               <CardHeader className="pb-2">
-                <div className="mb-2 inline-flex size-9 items-center justify-center rounded-md border border-border bg-secondary text-foreground">
-                  <Icon className="size-4" />
+                <div className="flex items-center gap-3">
+                  <div className="inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-secondary text-foreground">
+                    <Icon className="size-4" />
+                  </div>
+                  <CardTitle className="text-base font-semibold">{s.title}</CardTitle>
                 </div>
-                <CardTitle className="text-base font-semibold">{s.title}</CardTitle>
               </CardHeader>
               <CardContent className="text-sm leading-relaxed text-muted-foreground">
                 {s.desc}

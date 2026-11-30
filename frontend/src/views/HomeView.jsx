@@ -145,7 +145,7 @@ export default function HomeView({
         <section className="mx-auto max-w-[1440px] px-4 pt-6 pb-12 sm:px-6">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h2 className="font-serif text-2xl font-medium text-foreground">
+              <h2 className="font-serif text-2xl font-medium text-foreground sm:text-3xl">
                 Verified Auction Inventory
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -184,7 +184,7 @@ export default function HomeView({
               onClick={() => scrollInventoryBy(-420)}
               aria-label="Scroll verified listings left"
               tabIndex={canScrollInventoryLeft ? 0 : -1}
-              className={`glass-btn absolute left-0 -translate-x-1/2 top-1/2 -translate-y-1/2 z-10 flex size-9 items-center justify-center rounded-full text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              className={`liquid-glass absolute left-0 -translate-x-1/2 top-1/2 -translate-y-1/2 z-10 flex size-9 items-center justify-center rounded-full text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 canScrollInventoryLeft ? 'opacity-100 scale-100' : 'opacity-0 scale-90 pointer-events-none'
               }`}
             >
@@ -202,7 +202,7 @@ export default function HomeView({
               onClick={() => scrollInventoryBy(420)}
               aria-label="Scroll verified listings right"
               tabIndex={canScrollInventoryRight ? 0 : -1}
-              className={`glass-btn absolute right-0 translate-x-1/2 top-1/2 -translate-y-1/2 z-10 flex size-9 items-center justify-center rounded-full text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              className={`liquid-glass absolute right-0 translate-x-1/2 top-1/2 -translate-y-1/2 z-10 flex size-9 items-center justify-center rounded-full text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 canScrollInventoryRight ? 'opacity-100 scale-100' : 'opacity-0 scale-90 pointer-events-none'
               }`}
             >

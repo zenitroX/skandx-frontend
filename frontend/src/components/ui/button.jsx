@@ -8,13 +8,13 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "glass-btn-primary text-primary-foreground",
+        default: "liquid-glass-primary text-primary-foreground",
         destructive:
           "bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40",
         outline:
-          "glass-btn text-foreground",
+          "liquid-glass text-foreground",
         secondary:
-          "glass-btn text-secondary-foreground",
+          "liquid-glass text-secondary-foreground",
         ghost:
           "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
         link: "text-primary underline-offset-4 hover:underline",

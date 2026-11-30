@@ -165,14 +165,37 @@ export default function PropertyDetailsView({
               )}
             </div>
 
-            <h1 className="font-serif text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
-              {property.title}
-            </h1>
+            <div className="flex items-start justify-between gap-4">
+              <div className="space-y-2 min-w-0">
+                <h1 className="font-serif text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
+                  {property.title}
+                </h1>
 
-            <p className="inline-flex items-start gap-1.5 text-sm text-muted-foreground">
-              <MapPin className="size-4 shrink-0 mt-0.5" />
-              <span>{cleanLocation}</span>
-            </p>
+                <p className="inline-flex items-start gap-1.5 text-sm text-muted-foreground">
+                  <MapPin className="size-4 shrink-0 mt-0.5" />
+                  <span>{cleanLocation}</span>
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0 pt-1">
+                <button
+                  type="button"
+                  onClick={() => onToggleWishlist?.(property.id)}
+                  aria-label="Save property"
+                  className="liquid-glass flex size-9 items-center justify-center rounded-full text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Heart className={`size-4 ${isWishlisted ? 'fill-red-600 text-red-600' : ''}`} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenShare?.(property)}
+                  aria-label="Share listing"
+                  className="liquid-glass flex size-9 items-center justify-center rounded-full text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Share2 className="size-4" />
+                </button>
+              </div>
+            </div>
           </div>
 
           {/* Media Gallery */}
@@ -224,43 +247,28 @@ export default function PropertyDetailsView({
 
               {slides.length > 1 && (
                 <>
-                  <button
-                    type="button"
-                    onClick={() => setActiveIndex((prev) => (prev === 0 ? slides.length - 1 : prev - 1))}
-                    aria-label="Previous photo"
-                    className="absolute left-3 top-1/2 -translate-y-1/2 flex size-9 items-center justify-center rounded-full border border-stone-200/80 bg-white/90 text-foreground backdrop-blur-sm hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <ChevronLeft className="size-4 -translate-x-px" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveIndex((prev) => (prev + 1) % slides.length)}
-                    aria-label="Next photo"
-                    className="absolute right-3 top-1/2 -translate-y-1/2 flex size-9 items-center justify-center rounded-full border border-stone-200/80 bg-white/90 text-foreground backdrop-blur-sm hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <ChevronRight className="size-4 translate-x-px" />
-                  </button>
+                  {activeIndex > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveIndex((prev) => Math.max(0, prev - 1))}
+                      aria-label="Previous photo"
+                      className="liquid-glass absolute left-3 top-1/2 -translate-y-1/2 flex size-9 items-center justify-center rounded-full text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <ChevronLeft className="size-4 -translate-x-px" />
+                    </button>
+                  )}
+                  {activeIndex < slides.length - 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveIndex((prev) => Math.min(slides.length - 1, prev + 1))}
+                      aria-label="Next photo"
+                      className="liquid-glass absolute right-3 top-1/2 -translate-y-1/2 flex size-9 items-center justify-center rounded-full text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <ChevronRight className="size-4 translate-x-px" />
+                    </button>
+                  )}
                 </>
               )}
-
-              <div className="absolute right-3 top-3 flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => onToggleWishlist?.(property.id)}
-                  aria-label="Save property"
-                  className="flex size-8 items-center justify-center rounded-full border border-stone-200/80 bg-white/90 text-foreground backdrop-blur-sm hover:bg-white"
-                >
-                  <Heart className={`size-4 ${isWishlisted ? 'fill-red-600 text-red-600' : ''}`} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onOpenShare?.(property)}
-                  aria-label="Share listing"
-                  className="flex size-8 items-center justify-center rounded-full border border-stone-200/80 bg-white/90 text-foreground backdrop-blur-sm hover:bg-white"
-                >
-                  <Share2 className="size-4" />
-                </button>
-              </div>
 
               <div className="tabular-nums absolute bottom-3 right-3 rounded bg-slate-950/75 px-2 py-0.5 text-xs font-medium text-white">
                 {activeIndex + 1} / {slides.length}
@@ -479,6 +487,28 @@ export default function PropertyDetailsView({
                 only upon winning the auction.
               </p>
             </CardContent>
+          </Card>
+
+          <Card className="shadow-none rounded-lg overflow-hidden py-0 gap-0">
+            <div className="bg-secondary">
+              <iframe
+                title={`Map of ${property.title}`}
+                src={`https://maps.google.com/maps?q=${encodeURIComponent(cleanLocation)}&t=&z=14&ie=UTF8&iwloc=&output=embed`}
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+                className="h-52 w-full border-0"
+              />
+            </div>
+            <div className="px-4 py-2.5 border-t border-border flex items-center justify-between text-xs">
+              <a
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cleanLocation)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground"
+              >
+                Open in Google Maps
+              </a>
+            </div>
           </Card>
         </aside>
       </div>

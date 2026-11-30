@@ -95,7 +95,7 @@ export default function Header({
 
   if (isAdminPortal) {
     return (
-      <header className="sticky top-0 z-40 border-b border-slate-800 bg-slate-950 text-slate-100">
+      <header className="fixed top-0 inset-x-0 z-40 border-b border-slate-800 bg-slate-950 text-slate-100">
         <div className="flex h-14 w-full items-center justify-between gap-4 px-4 sm:px-6">
           <button
             type="button"
@@ -154,7 +154,7 @@ export default function Header({
 
   return (
     <header
-      className={`sticky top-0 z-40 bg-white/65 backdrop-blur-md backdrop-saturate-150 transition-all ${
+      className={`fixed top-0 inset-x-0 z-40 bg-white/65 backdrop-blur-md backdrop-saturate-150 transition-all ${
         scrolled ? 'border-b border-border/80 shadow-xs' : 'border-b border-border/40'
       }`}
     >

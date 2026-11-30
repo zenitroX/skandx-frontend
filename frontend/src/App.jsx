@@ -484,7 +484,7 @@ export default function App() {
   }
 
   return (
-    <div className="app-root">
+    <div className="app-root min-h-screen flex flex-col">
       <Header
         activePage={activePage}
         setActivePage={(page) => navigateTo(page)}
@@ -507,7 +507,7 @@ export default function App() {
         onSetAdminTab={setAdminActiveTab}
       />
 
-      <main id="main">
+      <main id="main" className={`flex-1 ${isAdminPortal ? 'pt-14' : 'pt-12'}`}>
         {isAdminPortal ? (
           <React.Suspense
             fallback={
@@ -713,7 +713,7 @@ export default function App() {
               )
             }
             aria-label="Contact SKANDX Advisory"
-            className="glass-btn-primary inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="liquid-glass-primary inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <PhoneCall className="size-4" />
             <span>Contact</span>
@@ -757,6 +757,14 @@ export default function App() {
       />
 
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+
+      <svg width="0" height="0" aria-hidden="true" className="pointer-events-none absolute">
+        <filter id="liquid-glass-filter" x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
+          <feTurbulence type="fractalNoise" baseFrequency="0.012 0.018" numOctaves="2" seed="4" result="noise" />
+          <feGaussianBlur stdDeviation="3" result="softNoise" />
+          <feDisplacementMap in="SourceGraphic" in2="softNoise" scale="18" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+      </svg>
     </div>
   );
 }

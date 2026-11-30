@@ -60,52 +60,26 @@ export default function PropertyCard({
           )}
         </div>
 
-        <CardHeader className="space-y-1.5 px-4 pt-3 pb-2">
-          <h3 className="font-serif text-lg font-semibold leading-snug text-foreground group-hover:underline underline-offset-4 line-clamp-2">
-            {property.title}
-          </h3>
-
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1 min-w-0">
-              <MapPin className="size-3.5 shrink-0" />
-              <span className="truncate">{locationText}</span>
-            </span>
-            <span className="inline-flex items-center gap-1 min-w-0">
-              <Building2 className="size-3.5 shrink-0" />
-              <span className="truncate">{property.bank}</span>
+        <div className="px-4 py-3.5 space-y-1.5">
+          <div className="flex items-baseline justify-between gap-3">
+            <h3 className="font-serif text-base font-semibold leading-snug text-foreground group-hover:underline underline-offset-4 truncate">
+              {property.title}
+            </h3>
+            <span className="shrink-0 tabular-nums text-sm font-semibold text-foreground">
+              {property.reserve != null ? formatPriceShort(property.reserve) : 'On request'}
             </span>
           </div>
-        </CardHeader>
 
-        <CardContent className="px-4 pt-0 pb-3 mt-auto">
-          <div className="grid grid-cols-2 gap-3 rounded-md border border-border bg-secondary/40 px-2.5 py-2">
-            <div>
-              <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                Reserve Price
-              </p>
-              <p className="tabular-nums text-base font-semibold text-foreground mt-0.5">
-                {formatInrExact(property.reserve)}
-              </p>
-              {property.reserve != null && (
-                <p className="tabular-nums text-[11px] text-muted-foreground">
-                  {formatPriceShort(property.reserve)}
-                </p>
-              )}
-            </div>
-            <div className="border-l border-border pl-3">
-              <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                Auction Date
-              </p>
-              <p className="tabular-nums inline-flex items-center gap-1 text-sm font-medium text-foreground mt-0.5">
-                <Calendar className="size-3.5 text-muted-foreground shrink-0" />
-                <span>{formatAuctionDate(property.auctionEnd)}</span>
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                {property.possessionType || 'Physical'} possession
-              </p>
-            </div>
-          </div>
-        </CardContent>
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground min-w-0">
+            <MapPin className="size-3.5 shrink-0" />
+            <span className="truncate">{locationText}</span>
+          </p>
+
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground min-w-0">
+            <Building2 className="size-3.5 shrink-0" />
+            <span className="truncate">{property.bank}</span>
+          </p>
+        </div>
       </Card>
     );
   }
