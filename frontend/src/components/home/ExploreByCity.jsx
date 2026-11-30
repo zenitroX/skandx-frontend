@@ -129,7 +129,7 @@ export default function ExploreByCity({ properties = [], loading = false, onSele
             onClick={() => scrollBy(-320)}
             aria-label="Scroll cities left"
             tabIndex={canScrollLeft ? 0 : -1}
-            className={`absolute left-0 -translate-x-1/2 top-1/2 -translate-y-1/2 z-10 flex size-9 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-sm transition-all duration-300 ease-out hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            className={`glass-btn absolute left-0 -translate-x-1/2 top-1/2 -translate-y-1/2 z-10 flex size-9 items-center justify-center rounded-full text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               canScrollLeft ? 'opacity-100 scale-100' : 'opacity-0 scale-90 pointer-events-none'
             }`}
           >
@@ -147,7 +147,7 @@ export default function ExploreByCity({ properties = [], loading = false, onSele
             onClick={() => scrollBy(320)}
             aria-label="Scroll cities right"
             tabIndex={canScrollRight ? 0 : -1}
-            className={`absolute right-0 translate-x-1/2 top-1/2 -translate-y-1/2 z-10 flex size-9 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-sm transition-all duration-300 ease-out hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            className={`glass-btn absolute right-0 translate-x-1/2 top-1/2 -translate-y-1/2 z-10 flex size-9 items-center justify-center rounded-full text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               canScrollRight ? 'opacity-100 scale-100' : 'opacity-0 scale-90 pointer-events-none'
             }`}
           >

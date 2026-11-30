@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { MapPin, Home, IndianRupee, ArrowRight, Check, ChevronsUpDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -40,24 +40,8 @@ const BUDGET_RANGES = [
   { value: '30000000-100000000', label: 'Above ₹3 Cr' },
 ];
 
-const HERO_BACKGROUNDS = [
-  'https://p0.piqsels.com/preview/108/456/1011/white-and-brown-concrete-building.jpg',
-  'https://c4.wallpaperflare.com/wallpaper/377/82/449/5bf55b183fa85-wallpaper-preview.jpg',
-  'https://c4.wallpaperflare.com/wallpaper/487/98/444/house-road-trees-sky-wallpaper-preview.jpg',
-];
-
 export default function HeroSearchBar({ properties = [], onExplore }) {
-  const [bgIndex, setBgIndex] = useState(
-    () => Math.floor(Math.random() * HERO_BACKGROUNDS.length)
-  );
   const [locationOpen, setLocationOpen] = useState(false);
-
-  useEffect(() => {
-    const id = setInterval(() => {
-      setBgIndex((prev) => (prev + 1) % HERO_BACKGROUNDS.length);
-    }, 6000);
-    return () => clearInterval(id);
-  }, []);
   const [selectedStateOrCity, setSelectedStateOrCity] = useState('');
   const [propertyType, setPropertyType] = useState('');
   const [budget, setBudget] = useState('');
@@ -101,23 +85,8 @@ export default function HeroSearchBar({ properties = [], onExplore }) {
   };
 
   return (
-    <section className="relative overflow-hidden bg-card text-foreground">
-      {HERO_BACKGROUNDS.map((src, idx) => (
-        <img
-          key={src}
-          src={src}
-          alt=""
-          aria-hidden="true"
-          className={`pointer-events-none absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-1000 ease-in-out ${
-            idx === bgIndex ? 'opacity-100' : 'opacity-0'
-          }`}
-        />
-      ))}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-white/75 via-white/30 to-transparent"
-      />
-      <div className="relative z-10 mx-auto max-w-[1440px] px-4 pt-20 pb-20 sm:px-6 sm:pt-24 sm:pb-24">
+    <section className="relative z-10 bg-transparent text-foreground">
+      <div className="mx-auto max-w-[1440px] px-4 pt-20 pb-8 sm:px-6 sm:pt-24 sm:pb-10">
         <div className="max-w-3xl space-y-3 mb-16 sm:mb-20">
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
             SARFAESI Act, 2002 &amp; DRT Bank Auctions
@@ -133,7 +102,7 @@ export default function HeroSearchBar({ properties = [], onExplore }) {
 
         {/* Search Bar */}
         <div className="mx-auto max-w-5xl">
-          <div className="rounded-xl border border-border bg-card p-1.5 text-foreground shadow-[0_8px_28px_rgba(15,23,42,0.06)]">
+          <div className="rounded-xl border border-white/60 bg-white/75 p-1.5 text-foreground shadow-[0_8px_28px_rgba(15,23,42,0.08)] backdrop-blur-md backdrop-saturate-150">
                 <div className="grid grid-cols-1 divide-y divide-border/70 md:grid-cols-[1fr_1fr_1fr_auto] md:divide-y-0 md:divide-x">
                   {/* Zone 1: Location Combobox */}
                   <div className="flex items-center py-0.5 md:py-0 md:pr-1.5">

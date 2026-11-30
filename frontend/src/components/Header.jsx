@@ -7,6 +7,7 @@ import {
   LogOut,
   ChevronDown,
   Bookmark,
+  Clock,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -23,6 +24,18 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function formatHeaderClock(date) {
+  const dd = String(date.getDate()).padStart(2, '0');
+  const mmm = MONTHS[date.getMonth()];
+  const yyyy = date.getFullYear();
+  const hh = String(date.getHours()).padStart(2, '0');
+  const min = String(date.getMinutes()).padStart(2, '0');
+  const ss = String(date.getSeconds()).padStart(2, '0');
+  return `${dd}-${mmm}-${yyyy} ${hh}:${min}:${ss}`;
+}
 
 export default function Header({
   activePage,
@@ -41,11 +54,18 @@ export default function Header({
 }) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [now, setNow] = useState(() => new Date());
+  const [language, setLanguage] = useState('English');
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 4);
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(id);
   }, []);
 
   const customerNavItems = [
@@ -138,7 +158,7 @@ export default function Header({
         scrolled ? 'border-b border-border/80 shadow-xs' : 'border-b border-border/40'
       }`}
     >
-      <div className="flex h-16 w-full items-center justify-between gap-4 px-4 sm:px-6">
+      <div className="flex h-12 w-full items-center justify-between gap-4 px-4 sm:px-6">
         {/* Wordmark */}
         <button
           type="button"
@@ -152,7 +172,7 @@ export default function Header({
         </button>
 
         {/* Primary Nav */}
-        <nav className="hidden md:flex items-center gap-1" aria-label="Primary navigation">
+        <nav className="hidden md:flex items-center gap-1 ml-auto" aria-label="Primary navigation">
           {customerNavItems.map((item) => {
             const isActive =
               viewMode === 'customer' &&
@@ -237,6 +257,32 @@ export default function Header({
               Sign in
             </Button>
           )}
+
+          {/* Live Clock & Language */}
+          <div className="hidden xl:flex items-center gap-3 border-l border-border/70 pl-3 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5 tabular-nums font-medium text-foreground/85">
+              <Clock className="size-3.5 text-muted-foreground" />
+              {formatHeaderClock(now)}
+            </span>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-foreground/85 hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span>{language}</span>
+                  <ChevronDown className="size-3.5 text-muted-foreground" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-32">
+                {['English', 'தமிழ்', 'हिन्दी'].map((lang) => (
+                  <DropdownMenuItem key={lang} onClick={() => setLanguage(lang)}>
+                    {lang}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
 
           {/* Mobile Drawer */}
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>

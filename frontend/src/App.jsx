@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Routes, Route, Navigate, useNavigate, useLocation, useParams } from 'react-router-dom';
-import { PhoneCall } from 'lucide-react';
+import { PhoneCall, Loader2 } from 'lucide-react';
 import Header from './components/Header';
 import Footer from './components/Footer';
 import SearchOverlay from './components/SearchOverlay';
@@ -508,15 +508,6 @@ export default function App() {
       />
 
       <main id="main">
-        {apiError && !isAdminPortal && (
-          <div style={{ background: '#FEF2F2', color: '#991B1B', padding: '0.75rem 1.5rem', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '1rem', fontSize: '0.9rem' }}>
-            <span>Unable to load live auction listings ({apiError}).</span>
-            <button className="btn btn-sm" onClick={loadAuctions} style={{ textDecoration: 'underline', background: 'transparent', border: 'none', color: '#991B1B', cursor: 'pointer' }}>
-              Retry
-            </button>
-          </div>
-        )}
-
         {isAdminPortal ? (
           <React.Suspense
             fallback={
@@ -696,25 +687,38 @@ export default function App() {
       {!isAdminPortal && <Footer setActivePage={navigateTo} />}
 
       {!isAdminPortal && (
-        <button
-          type="button"
-          onClick={() =>
-            handleOpenContact(
-              {
-                id: 'general-advisory',
-                title: 'SKANDX Auction Advisory',
-                bank: 'SKANDX Desk',
-                locality: 'India',
-              },
-              'General Auction Guidance'
-            )
-          }
-          aria-label="Contact SKANDX Advisory"
-          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow-lg transition-transform hover:scale-105 hover:bg-primary/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <PhoneCall className="size-4" />
-          <span>Contact</span>
-        </button>
+        <div className="fixed bottom-5 right-5 z-40 flex flex-col items-end gap-2.5">
+          {apiError && (
+            <button
+              type="button"
+              onClick={loadAuctions}
+              title={apiError}
+              className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50/95 px-3.5 py-2 text-xs font-medium text-amber-900 shadow-md backdrop-blur-sm transition-colors hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Loader2 className="size-3.5 animate-spin text-amber-700" />
+              <span>Connecting to backend…</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() =>
+              handleOpenContact(
+                {
+                  id: 'general-advisory',
+                  title: 'SKANDX Auction Advisory',
+                  bank: 'SKANDX Desk',
+                  locality: 'India',
+                },
+                'General Auction Guidance'
+              )
+            }
+            aria-label="Contact SKANDX Advisory"
+            className="glass-btn-primary inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <PhoneCall className="size-4" />
+            <span>Contact</span>
+          </button>
+        </div>
       )}
 
       <SearchOverlay isOpen={searchOpen} onClose={() => setSearchOpen(false)} onSearch={handleGlobalSearch} />

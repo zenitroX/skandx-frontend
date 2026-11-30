@@ -114,17 +114,13 @@ export default function PlatformStatsBand() {
   ];
 
   return (
-    <section ref={bandRef} className="relative z-10 -mt-16 w-full border-b border-border bg-transparent text-foreground">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 border-t border-border bg-background"
-      />
-      <div className="relative z-10 mx-auto max-w-5xl px-4 py-5 sm:px-6 sm:py-6">
+    <section ref={bandRef} className="relative z-10 w-full bg-transparent text-foreground">
+      <div className="mx-auto max-w-5xl px-4 py-4 sm:px-6 sm:py-5">
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           {items.map((item) => (
             <div
               key={item.label}
-              className="rounded-md border border-border bg-card px-4 py-3.5"
+              className="rounded-md border border-white/60 bg-white/70 px-4 py-3.5 shadow-xs backdrop-blur-md backdrop-saturate-150"
             >
               <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 {item.label}
