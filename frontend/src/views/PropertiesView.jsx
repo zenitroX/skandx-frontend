@@ -19,6 +19,15 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from '@/components/ui/pagination';
 import PropertyCard from '../components/PropertyCard';
 
 const PROPERTY_TYPES = [
@@ -47,6 +56,8 @@ const BUDGET_PRESETS = [
   { label: 'Above ₹1.5 Cr', min: 15000000, max: 100000000 },
 ];
 
+const ITEMS_PER_PAGE = 10;
+
 export default function PropertiesView({
   properties,
   onViewProperty,
@@ -58,8 +69,13 @@ export default function PropertiesView({
   loading = false,
 }) {
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
   const [searchParams] = useSearchParams();
   const activeTabParam = searchParams.get('tab') || 'property';
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filters]);
 
   useEffect(() => {
     const stateParam = searchParams.get('state') || '';
@@ -240,6 +256,40 @@ export default function PropertiesView({
             );
           })}
         </div>
+        <div className="pt-2 space-y-1.5">
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-muted-foreground">Adjust Max Budget</span>
+            <span className="tabular-nums font-medium text-foreground">
+              {filters.maxBudget >= 50000000
+                ? '₹5 Cr+'
+                : filters.maxBudget >= 10000000
+                  ? `₹${(filters.maxBudget / 10000000).toFixed(2).replace(/\.00$/, '')} Cr`
+                  : `₹${Math.round(filters.maxBudget / 100000)} L`}
+            </span>
+          </div>
+          <input
+            type="range"
+            min={1000000}
+            max={50000000}
+            step={500000}
+            value={Math.min(50000000, Math.max(1000000, Number(filters.maxBudget) || 50000000))}
+            aria-label="Adjust maximum reserve budget"
+            onChange={(e) => {
+              const val = Number(e.target.value);
+              setFilters((prev) => ({
+                ...prev,
+                minBudget: 0,
+                maxBudget: val >= 50000000 ? 100000000 : val,
+              }));
+            }}
+            className="w-full h-1.5 cursor-pointer appearance-none rounded-lg bg-secondary accent-primary"
+          />
+          <div className="flex justify-between text-[10px] text-muted-foreground tabular-nums">
+            <span>₹10 L</span>
+            <span>₹2.5 Cr</span>
+            <span>₹5 Cr+</span>
+          </div>
+        </div>
       </div>
 
       {/* Property Type */}
@@ -281,18 +331,13 @@ export default function PropertiesView({
           ))}
         </div>
       </div>
-
-      <Button variant="outline" size="sm" onClick={handleResetFilters} className="w-full">
-        <RotateCcw className="size-3.5" />
-        Reset all filters
-      </Button>
     </div>
   );
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6">
       {/* Page Header */}
-      <div className="mb-6 border-b border-border pb-5">
+      <div className="mb-4 border-b border-border pb-4">
         <h1 className="font-serif text-3xl font-medium text-foreground">
           Verified Bank Auction Listings
         </h1>
@@ -302,11 +347,17 @@ export default function PropertiesView({
         </p>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-[260px_1fr]">
+      <div className="grid gap-8 lg:grid-cols-[310px_1fr] lg:items-start">
         {/* Desktop Sidebar */}
-        <aside className="hidden lg:block">
-          <div className="sticky top-24 rounded-lg border border-border bg-card p-5">
-            <h2 className="mb-4 text-sm font-semibold text-foreground">Filters</h2>
+        <aside className="hidden lg:block lg:sticky lg:top-4">
+          <div className="max-h-[calc(100dvh-2.5rem)] overflow-y-auto rounded-lg border border-border bg-card p-5">
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-foreground">Filters</h2>
+              <Button variant="outline" size="xs" onClick={handleResetFilters}>
+                <RotateCcw className="size-3" />
+                Reset
+              </Button>
+            </div>
             {renderFiltersContent()}
           </div>
         </aside>
@@ -369,8 +420,26 @@ export default function PropertiesView({
           </div>
 
           <p className="text-xs text-muted-foreground tabular-nums">
-            Showing <strong className="text-foreground">{filteredProperties.length}</strong> verified
-            bank auction properties
+            {filteredProperties.length > ITEMS_PER_PAGE ? (
+              <>
+                Showing{' '}
+                <strong className="text-foreground">
+                  {(Math.min(currentPage, Math.max(1, Math.ceil(filteredProperties.length / ITEMS_PER_PAGE))) - 1) * ITEMS_PER_PAGE + 1}
+                  –
+                  {Math.min(
+                    Math.min(currentPage, Math.max(1, Math.ceil(filteredProperties.length / ITEMS_PER_PAGE))) * ITEMS_PER_PAGE,
+                    filteredProperties.length
+                  )}
+                </strong>{' '}
+                of <strong className="text-foreground">{filteredProperties.length}</strong> verified
+                bank auction properties
+              </>
+            ) : (
+              <>
+                Showing <strong className="text-foreground">{filteredProperties.length}</strong> verified
+                bank auction properties
+              </>
+            )}
           </p>
 
           {loading ? (
@@ -380,18 +449,102 @@ export default function PropertiesView({
               ))}
             </div>
           ) : filteredProperties.length > 0 ? (
-            <div className="grid gap-5 md:grid-cols-2">
-              {filteredProperties.map((property) => (
-                <PropertyCard
-                  key={property.id}
-                  property={property}
-                  onView={onViewProperty}
-                  onContact={onContact}
-                  isWishlisted={wishlist.includes(property.id)}
-                  onToggleWishlist={onToggleWishlist}
-                />
-              ))}
-            </div>
+            (() => {
+              const totalPages = Math.max(1, Math.ceil(filteredProperties.length / ITEMS_PER_PAGE));
+              const safePage = Math.min(currentPage, totalPages);
+              const startIdx = (safePage - 1) * ITEMS_PER_PAGE;
+              const pageItems = filteredProperties.slice(startIdx, startIdx + ITEMS_PER_PAGE);
+
+              const goToPage = (p) => {
+                const next = Math.max(1, Math.min(totalPages, p));
+                setCurrentPage(next);
+                document.getElementById('main')?.scrollTo({ top: 0, behavior: 'smooth' });
+              };
+
+              const pages = [];
+              if (totalPages <= 7) {
+                for (let i = 1; i <= totalPages; i += 1) pages.push(i);
+              } else {
+                pages.push(1);
+                if (safePage > 3) pages.push('...');
+                for (let i = Math.max(2, safePage - 1); i <= Math.min(totalPages - 1, safePage + 1); i += 1) {
+                  pages.push(i);
+                }
+                if (safePage < totalPages - 2) pages.push('...');
+                pages.push(totalPages);
+              }
+
+              return (
+                <>
+                  <div className="grid gap-5 md:grid-cols-2">
+                    {pageItems.map((property) => (
+                      <PropertyCard
+                        key={property.id}
+                        property={property}
+                        onView={onViewProperty}
+                        onContact={onContact}
+                        isWishlisted={wishlist.includes(property.id)}
+                        onToggleWishlist={onToggleWishlist}
+                      />
+                    ))}
+                  </div>
+
+                  {totalPages > 1 && (
+                    <Pagination className="mt-8">
+                      <PaginationContent>
+                        <PaginationItem>
+                          <PaginationPrevious
+                            href={`?page=${Math.max(1, safePage - 1)}`}
+                            aria-disabled={safePage <= 1}
+                            tabIndex={safePage <= 1 ? -1 : undefined}
+                            className={safePage <= 1 ? 'pointer-events-none opacity-50' : ''}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              if (safePage > 1) goToPage(safePage - 1);
+                            }}
+                          />
+                        </PaginationItem>
+
+                        {pages.map((item, idx) =>
+                          item === '...' ? (
+                            <PaginationItem key={`ellipsis-${idx}`}>
+                              <PaginationEllipsis />
+                            </PaginationItem>
+                          ) : (
+                            <PaginationItem key={item}>
+                              <PaginationLink
+                                href={`?page=${item}`}
+                                isActive={item === safePage}
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  goToPage(item);
+                                }}
+                                className="tabular-nums"
+                              >
+                                {item}
+                              </PaginationLink>
+                            </PaginationItem>
+                          )
+                        )}
+
+                        <PaginationItem>
+                          <PaginationNext
+                            href={`?page=${Math.min(totalPages, safePage + 1)}`}
+                            aria-disabled={safePage >= totalPages}
+                            tabIndex={safePage >= totalPages ? -1 : undefined}
+                            className={safePage >= totalPages ? 'pointer-events-none opacity-50' : ''}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              if (safePage < totalPages) goToPage(safePage + 1);
+                            }}
+                          />
+                        </PaginationItem>
+                      </PaginationContent>
+                    </Pagination>
+                  )}
+                </>
+              );
+            })()
           ) : (
             <div className="rounded-lg border border-border bg-card p-10 text-center space-y-3">
               <p className="text-sm font-medium text-foreground">

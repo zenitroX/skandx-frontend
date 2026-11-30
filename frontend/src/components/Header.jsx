@@ -58,9 +58,17 @@ export default function Header({
   const [language, setLanguage] = useState('English');
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 4);
+    const mainEl = document.getElementById('main');
+    const onScroll = () => {
+      const y = mainEl ? mainEl.scrollTop : window.scrollY;
+      setScrolled(y > 4);
+    };
+    mainEl?.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    return () => {
+      mainEl?.removeEventListener('scroll', onScroll);
+      window.removeEventListener('scroll', onScroll);
+    };
   }, []);
 
   useEffect(() => {
@@ -95,7 +103,7 @@ export default function Header({
 
   if (isAdminPortal) {
     return (
-      <header className="fixed top-0 inset-x-0 z-40 border-b border-slate-800 bg-slate-950 text-slate-100">
+      <header className="absolute top-0 inset-x-0 z-40 border-b border-slate-800 bg-slate-950 text-slate-100">
         <div className="flex h-14 w-full items-center justify-between gap-4 px-4 sm:px-6">
           <button
             type="button"
@@ -154,7 +162,7 @@ export default function Header({
 
   return (
     <header
-      className={`fixed top-0 inset-x-0 z-40 bg-white/65 backdrop-blur-md backdrop-saturate-150 transition-all ${
+      className={`absolute top-0 inset-x-0 z-40 bg-white/65 backdrop-blur-md backdrop-saturate-150 transition-all ${
         scrolled ? 'border-b border-border/80 shadow-xs' : 'border-b border-border/40'
       }`}
     >

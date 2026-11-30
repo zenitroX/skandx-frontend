@@ -484,7 +484,7 @@ export default function App() {
   }
 
   return (
-    <div className="app-root min-h-screen flex flex-col">
+    <div className="app-root relative h-dvh overflow-hidden flex flex-col">
       <Header
         activePage={activePage}
         setActivePage={(page) => navigateTo(page)}
@@ -507,7 +507,8 @@ export default function App() {
         onSetAdminTab={setAdminActiveTab}
       />
 
-      <main id="main" className={`flex-1 ${isAdminPortal ? 'pt-14' : 'pt-12'}`}>
+      <main id="main" className={`flex-1 overflow-y-auto overscroll-y-contain flex flex-col ${isAdminPortal ? 'pt-14' : 'pt-12'}`}>
+        <div className="flex-1">
         {isAdminPortal ? (
           <React.Suspense
             fallback={
@@ -682,9 +683,9 @@ export default function App() {
           </Routes>
           </React.Suspense>
         )}
+        </div>
+        {!isAdminPortal && <Footer setActivePage={navigateTo} />}
       </main>
-
-      {!isAdminPortal && <Footer setActivePage={navigateTo} />}
 
       {!isAdminPortal && (
         <div className="fixed bottom-5 right-5 z-40 flex flex-col items-end gap-2.5">
