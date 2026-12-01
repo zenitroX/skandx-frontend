@@ -23,7 +23,6 @@ const CompareView = React.lazy(() => import('./views/CompareView'));
 const AdminView = React.lazy(() => import('./views/AdminView'));
 const AdminLoginView = React.lazy(() => import('./views/AdminLoginView'));
 
-import { INITIAL_PROPERTIES } from './data/propertiesData';
 import {
   INITIAL_USER,
   INITIAL_WISHLIST,
@@ -35,11 +34,12 @@ import {
   verifyPropertyApi,
   updateLeadStatusApi,
   fetchAdminLeadsApi,
+  fetchAdminPropertiesApi,
+  deletePropertyApi,
   triggerScrapeApi,
 } from './data/api';
 import { isSubdomainAdmin } from './utils/domain';
-
-const ENABLE_DEMO_DATA = import.meta.env.DEV && import.meta.env.VITE_ENABLE_DEMO_DATA === 'true';
+import { COMMON_CONTENT } from './content/common';
 
 const PAGE_TO_PATH = {
   home: '/',
@@ -93,7 +93,7 @@ export default function App() {
   const activePage = getActivePageFromPath(location.pathname);
 
   const [dashTab, setDashTab] = useState(() => (location.pathname.startsWith('/saved') ? 'saved' : 'overview'));
-  const [adminActiveTab, setAdminActiveTab] = useState('verification');
+  const [adminActiveTab, setAdminActiveTab] = useState('dashboard');
 
   const [isSubdomainMode, setIsSubdomainMode] = useState(() => isSubdomainAdmin());
   const [viewMode, setViewMode] = useState(() => (isSubdomainAdmin() ? 'admin' : 'customer'));
@@ -113,7 +113,8 @@ export default function App() {
     }
   });
 
-  const [properties, setProperties] = useState(() => (ENABLE_DEMO_DATA ? INITIAL_PROPERTIES : []));
+  const [properties, setProperties] = useState([]);
+  const [adminProperties, setAdminProperties] = useState([]);
   const [apiSource, setApiSource] = useState('LOADING');
   const [apiError, setApiError] = useState(null);
   const [leads, setLeads] = useState([]);
@@ -234,6 +235,13 @@ export default function App() {
           setAdminSession(null);
         }
       });
+    fetchAdminPropertiesApi()
+      .then((items) => {
+        if (Array.isArray(items)) setAdminProperties(items);
+      })
+      .catch(() => {
+        // Fallback to public properties if admin endpoint unavailable
+      });
   }, [adminSession]);
 
   // Legacy hash URL redirect (#property/:id -> /properties/:id, #admin -> admin mode)
@@ -312,13 +320,26 @@ export default function App() {
     const targetStatus = updatedFields.status || updatedFields.publication_status || 'PUBLISHED';
     const isVerified = targetStatus === 'PUBLISHED';
     const previousProperties = properties;
-    setProperties((prev) =>
-      prev.map((p) =>
-        p.id === id
-          ? { ...p, ...updatedFields, verified: isVerified, status: targetStatus, verifiedDate: 'Just now' }
-          : p
-      )
-    );
+    const previousAdminProperties = adminProperties;
+
+    const patchItem = (item) => ({
+      ...item,
+      ...updatedFields,
+      verified: isVerified,
+      status: targetStatus,
+      verifiedDate: 'Just now',
+    });
+
+    setAdminProperties((prev) => prev.map((p) => (p.id === id ? patchItem(p) : p)));
+    setProperties((prev) => {
+      const exists = prev.some((p) => p.id === id);
+      if (exists) {
+        return prev.map((p) => (p.id === id ? patchItem(p) : p));
+      }
+      if (!isVerified) return prev;
+      const source = previousAdminProperties.find((p) => p.id === id);
+      return source ? [patchItem(source), ...prev] : prev;
+    });
 
     try {
       await verifyPropertyApi(id, targetStatus, updatedFields);
@@ -327,8 +348,15 @@ export default function App() {
         'Asset details, photos, and video saved to database.',
         'success'
       );
+      fetchAdminPropertiesApi()
+        .then((items) => {
+          if (Array.isArray(items)) setAdminProperties(items);
+        })
+        .catch(() => {});
+      loadAuctions();
     } catch (err) {
       setProperties(previousProperties);
+      setAdminProperties(previousAdminProperties);
       if (!handleAdminAuthError(err)) {
         addToast('Update Failed', err.message || 'Could not publish property.', 'error');
       }
@@ -337,7 +365,11 @@ export default function App() {
 
   const handleRejectProperty = async (id) => {
     const previousProperties = properties;
+    const previousAdminProperties = adminProperties;
     setProperties((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, verified: false, status: 'REJECTED' } : p))
+    );
+    setAdminProperties((prev) =>
       prev.map((p) => (p.id === id ? { ...p, verified: false, status: 'REJECTED' } : p))
     );
 
@@ -346,8 +378,26 @@ export default function App() {
       addToast('Listing Rejected', 'The property notice has been removed from public view.', 'info');
     } catch (err) {
       setProperties(previousProperties);
+      setAdminProperties(previousAdminProperties);
       if (!handleAdminAuthError(err)) {
         addToast('Update Failed', err.message || 'Could not reject property.', 'error');
+      }
+    }
+  };
+
+  const handleDeleteProperty = async (id) => {
+    const prevProps = properties;
+    const prevAdminProps = adminProperties;
+    setProperties((prev) => prev.filter((p) => p.id !== id));
+    setAdminProperties((prev) => prev.filter((p) => p.id !== id));
+    try {
+      await deletePropertyApi(id);
+      addToast('Listing Deleted', 'The property listing has been removed.', 'info');
+    } catch (err) {
+      setProperties(prevProps);
+      setAdminProperties(prevAdminProps);
+      if (!handleAdminAuthError(err)) {
+        addToast('Delete Failed', err.message || 'Could not delete property.', 'error');
       }
     }
   };
@@ -357,7 +407,7 @@ export default function App() {
       await triggerScrapeApi();
       addToast(
         'Scraper Pipeline Triggered',
-        'Bank portal crawlers and Gemini 2.5 Flash OCR are processing raw notices.',
+        'Bank portal crawlers and RapidOCR / PyMuPDF are processing raw notices.',
         'info'
       );
     } catch (err) {
@@ -491,6 +541,16 @@ export default function App() {
         onOpenSearch={() => setSearchOpen(true)}
         user={user}
         onOpenAuth={(mode) => setAuthModalMode(mode)}
+        onOpenProfile={() => {
+          setDashTab('profile');
+          navigateTo('dashboard');
+        }}
+        onLogout={async () => {
+          if (supabase) await supabase.auth.signOut();
+          setUser((prev) => ({ ...prev, isLoggedIn: false }));
+          addToast('Logged Out', 'You have been safely logged out.', 'info');
+          navigateTo('home');
+        }}
         notifications={notifications}
         onMarkAllRead={() => {
           setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
@@ -507,7 +567,7 @@ export default function App() {
         onSetAdminTab={setAdminActiveTab}
       />
 
-      <main id="main" className={`flex-1 overflow-y-auto overscroll-y-contain flex flex-col ${isAdminPortal ? 'pt-14' : 'pt-12'}`}>
+      <main id="main" className="flex-1 overflow-y-auto overscroll-y-contain flex flex-col pt-12">
         <div className="flex-1">
         {isAdminPortal ? (
           <React.Suspense
@@ -518,10 +578,11 @@ export default function App() {
             }
           >
             <AdminView
-              properties={properties}
+              properties={adminProperties.length > 0 ? adminProperties : properties}
               leads={leads}
               onVerifyProperty={handleVerifyProperty}
               onRejectProperty={handleRejectProperty}
+              onDeleteProperty={handleDeleteProperty}
               onTriggerScrape={handleTriggerScrape}
               onViewProperty={(id) => {
                 setViewMode('customer');
@@ -554,7 +615,7 @@ export default function App() {
               element={
                 <HomeView
                   properties={properties}
-                  loading={apiSource === 'LOADING'}
+                  loading={apiSource === 'LOADING' || (apiSource === 'ERROR' && properties.length === 0)}
                   onNavigate={navigateTo}
                   onViewProperty={handleViewProperty}
                   onContact={handleOpenContact}
@@ -575,7 +636,7 @@ export default function App() {
                   onToggleWishlist={handleToggleWishlist}
                   filters={filters}
                   setFilters={setFilters}
-                  loading={apiSource === 'LOADING'}
+                  loading={apiSource === 'LOADING' || (apiSource === 'ERROR' && properties.length === 0)}
                 />
               }
             />
@@ -590,7 +651,7 @@ export default function App() {
                   onToggleWishlist={handleToggleWishlist}
                   filters={filters}
                   setFilters={setFilters}
-                  loading={apiSource === 'LOADING'}
+                  loading={apiSource === 'LOADING' || (apiSource === 'ERROR' && properties.length === 0)}
                 />
               }
             />
@@ -697,7 +758,7 @@ export default function App() {
               className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50/95 px-3.5 py-2 text-xs font-medium text-amber-900 shadow-md backdrop-blur-sm transition-colors hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Loader2 className="size-3.5 animate-spin text-amber-700" />
-              <span>Connecting to backend…</span>
+              <span>{COMMON_CONTENT.floating.connectingBackend}</span>
             </button>
           )}
           <button
@@ -706,18 +767,18 @@ export default function App() {
               handleOpenContact(
                 {
                   id: 'general-advisory',
-                  title: 'SKANDX Auction Advisory',
-                  bank: 'SKANDX Desk',
-                  locality: 'India',
+                  title: COMMON_CONTENT.brand.advisoryTitle,
+                  bank: COMMON_CONTENT.brand.advisoryBank,
+                  locality: COMMON_CONTENT.brand.advisoryLocation,
                 },
                 'General Auction Guidance'
               )
             }
-            aria-label="Contact SKANDX Advisory"
+            aria-label={COMMON_CONTENT.floating.contactAriaLabel}
             className="liquid-glass-primary inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <PhoneCall className="size-4" />
-            <span>Contact</span>
+            <span>{COMMON_CONTENT.floating.contactLabel}</span>
           </button>
         </div>
       )}

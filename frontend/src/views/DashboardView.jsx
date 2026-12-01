@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Heart, LogOut, PhoneCall, User } from 'lucide-react';
+import { Heart, LogOut, PhoneCall, ShieldCheck, User } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -24,6 +25,8 @@ export default function DashboardView({
   const [profileEmail, setProfileEmail] = useState(user?.isLoggedIn ? user.email : '');
   const [profilePhone, setProfilePhone] = useState(user?.isLoggedIn ? user.phone : '');
   const [profileCity, setProfileCity] = useState(user?.city || 'Chennai');
+  const [preferredAssetType, setPreferredAssetType] = useState(user?.preferredAssetType || 'Residential');
+  const [preferredBudget, setPreferredBudget] = useState(user?.preferredBudget || '₹25L – ₹75L');
 
   const savedProperties = (properties || []).filter((p) => (wishlist || []).includes(p.id));
   const currentTab = ['overview', 'saved', 'profile', 'support'].includes(activeTab) ? activeTab : 'saved';
@@ -35,6 +38,8 @@ export default function DashboardView({
       email: profileEmail,
       phone: profilePhone,
       city: profileCity,
+      preferredAssetType,
+      preferredBudget,
     });
   };
 
@@ -119,36 +124,42 @@ export default function DashboardView({
         </TabsContent>
 
         <TabsContent value="profile">
-          <Card className="max-w-lg shadow-none">
-            <CardHeader>
+          <Card className="max-w-2xl shadow-none">
+            <CardHeader className="flex flex-row items-center justify-between gap-3">
               <CardTitle className="font-serif text-lg font-medium flex items-center gap-2">
                 <User className="size-4" />
-                Bidder Contact Profile
+                Bidder Profile &amp; Preferences
               </CardTitle>
+              <Badge variant="outline" className="gap-1 text-emerald-700 border-emerald-200 bg-emerald-50">
+                <ShieldCheck className="size-3.5" />
+                SARFAESI Bidder
+              </Badge>
             </CardHeader>
             <CardContent>
-              <form onSubmit={handleProfileSubmit} className="space-y-3.5">
-                <div className="space-y-1.5">
-                  <Label htmlFor="prof-name">Full Name</Label>
-                  <Input
-                    id="prof-name"
-                    value={profileName}
-                    onChange={(e) => setProfileName(e.target.value)}
-                    placeholder="Your legal name"
-                    required
-                  />
+              <form onSubmit={handleProfileSubmit} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="prof-name">Full Name</Label>
+                    <Input
+                      id="prof-name"
+                      value={profileName}
+                      onChange={(e) => setProfileName(e.target.value)}
+                      placeholder="Your legal name"
+                      required
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="prof-email">Email</Label>
+                    <Input
+                      id="prof-email"
+                      type="email"
+                      value={profileEmail}
+                      onChange={(e) => setProfileEmail(e.target.value)}
+                      placeholder="you@example.com"
+                    />
+                  </div>
                 </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="prof-email">Email</Label>
-                  <Input
-                    id="prof-email"
-                    type="email"
-                    value={profileEmail}
-                    onChange={(e) => setProfileEmail(e.target.value)}
-                    placeholder="you@example.com"
-                  />
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div className="space-y-1.5">
                     <Label htmlFor="prof-phone">Phone</Label>
                     <Input
@@ -159,7 +170,7 @@ export default function DashboardView({
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="prof-city">City</Label>
+                    <Label htmlFor="prof-city">Preferred City / District</Label>
                     <Input
                       id="prof-city"
                       value={profileCity}
@@ -167,7 +178,43 @@ export default function DashboardView({
                     />
                   </div>
                 </div>
-                <Button type="submit">Save Profile</Button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1 border-t border-border">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="prof-asset">Preferred Asset Type</Label>
+                    <select
+                      id="prof-asset"
+                      value={preferredAssetType}
+                      onChange={(e) => setPreferredAssetType(e.target.value)}
+                      className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    >
+                      <option value="All">All Asset Types</option>
+                      <option value="Residential">Residential (Flats / Villas)</option>
+                      <option value="Commercial">Commercial / Office</option>
+                      <option value="Industrial">Industrial Shed / Land</option>
+                      <option value="Agricultural">Agricultural / Farm Plot</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="prof-budget">Target Reserve Budget</Label>
+                    <select
+                      id="prof-budget"
+                      value={preferredBudget}
+                      onChange={(e) => setPreferredBudget(e.target.value)}
+                      className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    >
+                      <option value="Under ₹25L">Under ₹25 Lakhs</option>
+                      <option value="₹25L – ₹75L">₹25 Lakhs – ₹75 Lakhs</option>
+                      <option value="₹75L – ₹2 Cr">₹75 Lakhs – ₹2 Cr</option>
+                      <option value="Above ₹2 Cr">Above ₹2 Cr</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between pt-2">
+                  <p className="text-xs text-muted-foreground">
+                    Watchlist items: <span className="font-semibold text-foreground">{savedProperties.length}</span>
+                  </p>
+                  <Button type="submit">Save Profile</Button>
+                </div>
               </form>
             </CardContent>
           </Card>

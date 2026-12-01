@@ -24,6 +24,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { COMMON_CONTENT } from '../content/common';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -31,10 +32,12 @@ function formatHeaderClock(date) {
   const dd = String(date.getDate()).padStart(2, '0');
   const mmm = MONTHS[date.getMonth()];
   const yyyy = date.getFullYear();
-  const hh = String(date.getHours()).padStart(2, '0');
+  const hours24 = date.getHours();
+  const period = hours24 >= 12 ? 'PM' : 'AM';
+  const hh = String(hours24 % 12 || 12).padStart(2, '0');
   const min = String(date.getMinutes()).padStart(2, '0');
   const ss = String(date.getSeconds()).padStart(2, '0');
-  return `${dd}-${mmm}-${yyyy} ${hh}:${min}:${ss}`;
+  return `${dd}-${mmm}-${yyyy} ${hh}:${min}:${ss} ${period}`;
 }
 
 export default function Header({
@@ -42,6 +45,8 @@ export default function Header({
   setActivePage,
   user,
   onOpenAuth,
+  onOpenProfile,
+  onLogout,
   viewMode,
   onSetViewMode,
   pendingCount = 0,
@@ -76,19 +81,11 @@ export default function Header({
     return () => clearInterval(id);
   }, []);
 
-  const customerNavItems = [
-    { id: 'home', label: 'Home' },
-    { id: 'auctions', label: 'Listings' },
-    { id: 'services', label: 'Services' },
-    { id: 'about', label: 'About' },
-  ];
+  const customerNavItems = COMMON_CONTENT.nav.customerLinks;
 
-  const adminNavItems = [
-    { id: 'verification', label: 'Verification Queue', count: pendingCount },
-    { id: 'published', label: 'Published Properties' },
-    { id: 'leads', label: 'Buyer Leads' },
-    { id: 'scrapers', label: 'Crawler' },
-  ];
+  const adminNavItems = COMMON_CONTENT.nav.adminLinks.map((item) =>
+    item.id === 'verification' ? { ...item, count: pendingCount } : item
+  );
 
   const go = (id) => {
     if (isAdminPortal) {
@@ -103,57 +100,48 @@ export default function Header({
 
   if (isAdminPortal) {
     return (
-      <header className="absolute top-0 inset-x-0 z-40 border-b border-slate-800 bg-slate-950 text-slate-100">
-        <div className="flex h-14 w-full items-center justify-between gap-4 px-4 sm:px-6">
+      <header
+        className={`absolute top-0 inset-x-0 z-40 bg-white/65 backdrop-blur-md backdrop-saturate-150 transition-all ${
+          scrolled ? 'border-b border-border/80 shadow-xs' : 'border-b border-border/40'
+        }`}
+      >
+        <div className="flex h-12 w-full items-center justify-between gap-4 px-4 sm:px-6">
           <button
             type="button"
             onClick={() => go('verification')}
-            className="flex items-center gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 rounded-md px-1"
+            className="flex items-baseline gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md px-1"
           >
-            <span className="font-serif text-xl font-semibold tracking-tight text-white">SKANDX</span>
-            <span className="hidden sm:inline-block border-l border-slate-700 pl-2.5 text-xs font-medium uppercase tracking-wider text-slate-400">
-              Admin Desk
+            <span className="font-serif text-2xl font-semibold tracking-tight text-foreground">
+              {COMMON_CONTENT.brand.name}
+            </span>
+            <span className="hidden sm:inline-block border-l border-border pl-2.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              {COMMON_CONTENT.brand.adminTitle}
             </span>
           </button>
 
-          <nav className="hidden md:flex items-center gap-1" aria-label="Admin navigation">
-            {adminNavItems.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => go(item.id)}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                  adminActiveTab === item.id
-                    ? 'bg-slate-800 text-white'
-                    : 'text-slate-400 hover:bg-slate-900 hover:text-slate-100'
-                }`}
-              >
-                <span>{item.label}</span>
-                {item.count > 0 && (
-                  <span className="tabular-nums rounded bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-semibold text-amber-300">
-                    {item.count}
-                  </span>
-                )}
-              </button>
-            ))}
-          </nav>
-
-          <div className="flex items-center gap-2.5">
-            <div className="hidden sm:flex items-center gap-2 rounded-md border border-slate-800 bg-slate-900 px-2.5 py-1 text-xs text-slate-300">
-              <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-              <span>Signed in as {adminSession?.name || 'Admin'}</span>
-            </div>
-            {onAdminLogout && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={onAdminLogout}
-                className="border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800 hover:text-white"
-              >
-                <LogOut className="size-3.5" />
-                <span>Logout</span>
-              </Button>
-            )}
+          <div className="hidden sm:flex items-center gap-3 ml-auto text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5 tabular-nums font-medium text-foreground/85">
+              <Clock className="size-3.5 text-muted-foreground" />
+              {formatHeaderClock(now)}
+            </span>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-foreground/85 hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span>{language}</span>
+                  <ChevronDown className="size-3.5 text-muted-foreground" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-32">
+                {COMMON_CONTENT.nav.languages.map((lang) => (
+                  <DropdownMenuItem key={lang} onClick={() => setLanguage(lang)}>
+                    {lang}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
       </header>
@@ -175,7 +163,7 @@ export default function Header({
           aria-label="SKANDX home"
         >
           <span className="font-serif text-2xl font-semibold tracking-tight text-foreground">
-            skandX
+            {COMMON_CONTENT.brand.name}
           </span>
         </button>
 
@@ -243,16 +231,36 @@ export default function Header({
                   <ChevronDown className="size-3.5 text-muted-foreground" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuItem onClick={() => go('dashboard')}>
-                  <Bookmark className="size-4" />
-                  Saved &amp; Watchlist
-                </DropdownMenuItem>
+              <DropdownMenuContent align="end" className="w-60 rounded-xl p-1.5">
+                <div className="flex items-center gap-3 px-2.5 py-2">
+                  <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-foreground">
+                    {(user.name || 'US').slice(0, 2).toUpperCase()}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-foreground truncate">{user.name}</p>
+                    <p className="text-xs text-muted-foreground truncate">
+                      {user.email || `@${(user.name || 'bidder').toLowerCase().replace(/\s+/g, '')}`}
+                    </p>
+                  </div>
+                </div>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => onOpenAuth('login')}>
-                  <User className="size-4" />
-                  Account Settings
+                <DropdownMenuItem
+                  onClick={() => (onOpenProfile ? onOpenProfile() : go('dashboard'))}
+                  className="gap-2.5 rounded-lg py-2"
+                >
+                  <User className="size-4 text-muted-foreground" />
+                  <span>Profile</span>
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => go('dashboard')} className="gap-2.5 rounded-lg py-2">
+                  <Bookmark className="size-4 text-muted-foreground" />
+                  <span>Saved &amp; Watchlist</span>
+                </DropdownMenuItem>
+                {onLogout && (
+                  <DropdownMenuItem onClick={onLogout} className="gap-2.5 rounded-lg py-2">
+                    <LogOut className="size-4 text-muted-foreground" />
+                    <span>Log out</span>
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
@@ -283,7 +291,7 @@ export default function Header({
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-32">
-                {['English', 'தமிழ்', 'हिन्दी'].map((lang) => (
+                {COMMON_CONTENT.nav.languages.map((lang) => (
                   <DropdownMenuItem key={lang} onClick={() => setLanguage(lang)}>
                     {lang}
                   </DropdownMenuItem>
