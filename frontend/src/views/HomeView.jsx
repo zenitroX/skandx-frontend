@@ -6,7 +6,15 @@ import HeroSearchBar from '../components/home/HeroSearchBar';
 import ExploreByCity from '../components/home/ExploreByCity';
 import PlatformStatsBand from '../components/home/PlatformStatsBand';
 import PropertyCard from '../components/PropertyCard';
+import PropertyCardSkeleton from '../components/PropertyCardSkeleton';
 import { useHorizontalScroll } from '../hooks/useHorizontalScroll';
+import { HOME_CONTENT } from '../content/home';
+
+const TRUST_ICON_MAP = {
+  shield: ShieldCheck,
+  scale: Scale,
+  landmark: Landmark,
+};
 
 const HERO_BACKGROUNDS = [
   'https://p0.piqsels.com/preview/108/456/1011/white-and-brown-concrete-building.jpg',
@@ -14,23 +22,10 @@ const HERO_BACKGROUNDS = [
   'https://c4.wallpaperflare.com/wallpaper/487/98/444/house-road-trees-sky-wallpaper-preview.jpg',
 ];
 
-const TRUST_POINTS = [
-  {
-    icon: ShieldCheck,
-    title: 'Only back-office verified listings',
-    desc: 'Every SARFAESI and DRT notice is manually checked against the issuing bank’s notice before publication.',
-  },
-  {
-    icon: Scale,
-    title: 'Legal title and encumbrance review',
-    desc: 'Structured 8-point diligence covering possession status, survey numbers, municipal dues, and title chain.',
-  },
-  {
-    icon: Landmark,
-    title: 'Guided EMD and financing support',
-    desc: 'Dedicated advisory on Earnest Money Deposits, site inspections, and official e-Bikray / IBAPI / MSTC bidding.',
-  },
-];
+const TRUST_POINTS = HOME_CONTENT.trustPoints.map((tp) => ({
+  ...tp,
+  icon: TRUST_ICON_MAP[tp.iconKey] || ShieldCheck,
+}));
 
 export default function HomeView({
   properties = [],
@@ -141,21 +136,23 @@ export default function HomeView({
       />
 
       {/* Featured Verified Listings */}
-      {featured.length > 0 && (
+      {(loading || featured.length > 0) && (
         <section className="mx-auto max-w-[1440px] px-4 pt-6 pb-12 sm:px-6">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
             <div>
               <h2 className="font-serif text-2xl font-medium text-foreground sm:text-3xl">
-                Verified Auction Inventory
+                {HOME_CONTENT.featuredInventory.heading}
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Current bank-authorized notices cleared by the SKANDX verification desk.
+                {HOME_CONTENT.featuredInventory.subtitle}
               </p>
             </div>
-            <Button variant="outline" size="sm" onClick={() => onNavigate('auctions')}>
-              View all {verifiedListings.length} listings
-              <ArrowRight className="size-3.5" />
-            </Button>
+            {featured.length > 0 && (
+              <Button variant="outline" size="sm" onClick={() => onNavigate('auctions')}>
+                {HOME_CONTENT.featuredInventory.viewAllPrefix} {verifiedListings.length} {HOME_CONTENT.featuredInventory.viewAllSuffix}
+                <ArrowRight className="size-3.5" />
+              </Button>
+            )}
           </div>
 
           <div className="relative">
@@ -163,15 +160,21 @@ export default function HomeView({
               ref={inventoryRef}
               className="flex gap-5 overflow-x-auto pb-2 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
-              {featured.map((property) => (
-                <div key={property.id} className="shrink-0 w-[320px] sm:w-[400px] snap-start flex [&>*]:w-full">
-                  <PropertyCard
-                    property={property}
-                    onView={onViewProperty}
-                    variant="home"
-                  />
-                </div>
-              ))}
+              {loading && featured.length === 0
+                ? Array.from({ length: 4 }).map((_, i) => (
+                    <div key={i} className="shrink-0 w-[320px] sm:w-[400px] snap-start flex [&>*]:w-full">
+                      <PropertyCardSkeleton />
+                    </div>
+                  ))
+                : featured.map((property) => (
+                    <div key={property.id} className="shrink-0 w-[320px] sm:w-[400px] snap-start flex [&>*]:w-full">
+                      <PropertyCard
+                        property={property}
+                        onView={onViewProperty}
+                        variant="home"
+                      />
+                    </div>
+                  ))}
             </div>
             <div
               aria-hidden="true"

@@ -18,6 +18,7 @@ import {
   CommandList,
 } from '@/components/ui/command';
 import { formatLocation } from '../../data/propertiesData';
+import { HOME_CONTENT } from '../../content/home';
 
 // TODO: Replace fixed fallback list once backend /api/auctions consistently returns granular asset_category values for all 8 sub-types.
 const DEFAULT_PROPERTY_TYPES = [
@@ -89,14 +90,13 @@ export default function HeroSearchBar({ properties = [], onExplore }) {
       <div className="mx-auto max-w-[1440px] px-4 pt-20 pb-8 sm:px-6 sm:pt-24 sm:pb-10">
         <div className="max-w-3xl space-y-3 mb-16 sm:mb-20">
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-            SARFAESI Act, 2002 &amp; DRT Bank Auctions
+            {HOME_CONTENT.hero.eyebrow}
           </p>
           <h1 className="font-serif text-3xl font-medium tracking-tight text-foreground sm:text-5xl leading-[1.12]">
-            Institutional discovery for verified Indian bank-auction assets.
+            {HOME_CONTENT.hero.headline}
           </h1>
           <p className="text-sm leading-relaxed text-muted-foreground sm:text-base max-w-2xl">
-            Search back-office verified bank properties by city, asset category, and reserve
-            budget before bidding on official empanelled portals.
+            {HOME_CONTENT.hero.subtitle}
           </p>
         </div>
 
@@ -117,7 +117,7 @@ export default function HeroSearchBar({ properties = [], onExplore }) {
                           <span className="inline-flex items-center gap-2.5 min-w-0">
                             <MapPin className="size-4 shrink-0 text-muted-foreground" />
                             <span className={selectedStateOrCity ? 'text-foreground font-medium truncate' : 'text-muted-foreground truncate'}>
-                              {selectedStateOrCity || 'Enter state or city'}
+                              {selectedStateOrCity || HOME_CONTENT.hero.search.locationPlaceholder}
                             </span>
                           </span>
                           <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground/70" />
@@ -125,9 +125,9 @@ export default function HeroSearchBar({ properties = [], onExplore }) {
                       </PopoverTrigger>
                       <PopoverContent className="w-72 p-0" align="start">
                         <Command>
-                          <CommandInput placeholder="Search state or city..." />
+                          <CommandInput placeholder={HOME_CONTENT.hero.search.locationSearchPlaceholder} />
                           <CommandList>
-                            <CommandEmpty>No matching location in active listings.</CommandEmpty>
+                            <CommandEmpty>{HOME_CONTENT.hero.search.locationEmpty}</CommandEmpty>
                             <CommandGroup>
                               <CommandItem
                                 value="__all__"
@@ -137,7 +137,7 @@ export default function HeroSearchBar({ properties = [], onExplore }) {
                                 }}
                               >
                                 <Check className={`size-4 ${selectedStateOrCity === '' ? 'opacity-100' : 'opacity-0'}`} />
-                                All states &amp; cities
+                                {HOME_CONTENT.hero.search.allLocations}
                               </CommandItem>
                               {locationOptions.map((loc) => (
                                 <CommandItem
@@ -168,11 +168,11 @@ export default function HeroSearchBar({ properties = [], onExplore }) {
                       >
                         <span className="inline-flex items-center gap-2.5 truncate">
                           <Home className="size-4 shrink-0 text-muted-foreground" />
-                          <SelectValue placeholder="Property Type" />
+                          <SelectValue placeholder={HOME_CONTENT.hero.search.propertyTypePlaceholder} />
                         </span>
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="all">All Property Types</SelectItem>
+                        <SelectItem value="all">{HOME_CONTENT.hero.search.allPropertyTypes}</SelectItem>
                         {typeOptions.map((t) => (
                           <SelectItem key={t} value={t}>
                             {t}
@@ -191,11 +191,11 @@ export default function HeroSearchBar({ properties = [], onExplore }) {
                       >
                         <span className="inline-flex items-center gap-2.5 truncate">
                           <IndianRupee className="size-4 shrink-0 text-muted-foreground" />
-                          <SelectValue placeholder="Budget Range" />
+                          <SelectValue placeholder={HOME_CONTENT.hero.search.budgetPlaceholder} />
                         </span>
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="all">Any Budget</SelectItem>
+                        <SelectItem value="all">{HOME_CONTENT.hero.search.anyBudget}</SelectItem>
                         {BUDGET_RANGES.map((b) => (
                           <SelectItem key={b.value} value={b.value}>
                             {b.label}
@@ -212,7 +212,7 @@ export default function HeroSearchBar({ properties = [], onExplore }) {
                       onClick={handleExplore}
                       className="h-10 w-full rounded-lg px-6 font-medium shadow-xs transition-all md:w-auto"
                     >
-                      <span>Explore</span>
+                      <span>{HOME_CONTENT.hero.search.exploreCta}</span>
                       <ArrowRight className="size-4" />
                     </Button>
                   </div>

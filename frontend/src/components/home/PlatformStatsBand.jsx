@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { API_BASE } from '../../data/api';
 import { formatIndianNumber } from '../../utils/formatIndianNumber';
+import { HOME_CONTENT } from '../../content/home';
 
 function AnimatedStatValue({ value, currency = false, isVisible }) {
   const [display, setDisplay] = useState(value);
@@ -106,12 +107,11 @@ export default function PlatformStatsBand() {
     return () => obs.disconnect();
   }, []);
 
-  const items = [
-    { label: 'Assets Listed', value: stats.assets_listed, currency: false },
-    { label: 'Auctions Tracked', value: stats.auctions_tracked, currency: false },
-    { label: 'Auctioned Asset Value', value: stats.auctioned_asset_value, currency: true },
-    { label: 'Registered Buyers', value: stats.registered_buyers, currency: false },
-  ];
+  const items = HOME_CONTENT.stats.map((s) => ({
+    label: s.label,
+    value: stats[s.key],
+    currency: s.currency,
+  }));
 
   return (
     <section ref={bandRef} className="relative z-10 w-full bg-transparent text-foreground">

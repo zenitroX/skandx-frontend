@@ -29,6 +29,7 @@ import {
   PaginationPrevious,
 } from '@/components/ui/pagination';
 import PropertyCard from '../components/PropertyCard';
+import PropertyCardSkeleton from '../components/PropertyCardSkeleton';
 
 const PROPERTY_TYPES = [
   { id: 'residential', label: 'Residential' },
@@ -445,7 +446,7 @@ export default function PropertiesView({
           {loading ? (
             <div className="grid gap-5 md:grid-cols-2">
               {[1, 2, 3, 4].map((n) => (
-                <Skeleton key={n} className="h-64 w-full rounded-lg" />
+                <PropertyCardSkeleton key={n} />
               ))}
             </div>
           ) : filteredProperties.length > 0 ? (

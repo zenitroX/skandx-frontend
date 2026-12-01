@@ -3,6 +3,7 @@ import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useHorizontalScroll } from '../../hooks/useHorizontalScroll';
+import { HOME_CONTENT } from '../../content/home';
 
 const CITY_IMAGES = [
   'https://images.unsplash.com/photo-1582510003544-4d00b7f74220?auto=format&fit=crop&w=640&q=75',
@@ -94,10 +95,10 @@ export default function ExploreByCity({ properties = [], loading = false, onSele
     <section className="mx-auto max-w-[1440px] px-4 pt-10 pb-8 sm:px-6">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
         <h2 className="font-serif text-2xl font-medium text-foreground sm:text-3xl">
-          Explore by City
+          {HOME_CONTENT.exploreByCity.heading}
         </h2>
         <Button variant="outline" size="sm" onClick={() => onViewAll?.()}>
-          View all cities
+          {HOME_CONTENT.exploreByCity.viewAllCta}
           <ArrowRight className="size-3.5" />
         </Button>
       </div>
@@ -157,7 +158,7 @@ export default function ExploreByCity({ properties = [], loading = false, onSele
       ) : (
         <div className="rounded-md border border-border bg-card px-5 py-8 text-center">
           <p className="text-sm text-muted-foreground">
-            No verified listings are currently available to group by city.
+            {HOME_CONTENT.exploreByCity.emptyMessage}
           </p>
         </div>
       )}
