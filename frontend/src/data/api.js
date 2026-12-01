@@ -1,9 +1,8 @@
-import { INITIAL_PROPERTIES, GALLERY_POOL } from './propertiesData';
+import { GALLERY_POOL } from './propertiesData';
 import { supabase } from '../lib/supabaseClient';
 
 // Support external backend URL when frontend is hosted separately (e.g. Vercel -> Render)
 export const API_BASE = (import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
-const ENABLE_DEMO_DATA = import.meta.env.DEV && import.meta.env.VITE_ENABLE_DEMO_DATA === 'true';
 
 export function getAdminAuthHeader() {
   try {
@@ -42,9 +41,13 @@ function mapAuctionItem(item, index) {
         ? meta.images
         : [GALLERY_POOL[index % GALLERY_POOL.length], GALLERY_POOL[(index + 1) % GALLERY_POOL.length], GALLERY_POOL[0]]);
 
+  const rawAreaDesc = String(item.area_description || '').trim();
+  const isPureAreaMeasure = /^[\d,.]+\s*(sq\.?\s*ft|sq\.?\s*feet|sqft|sq\.?\s*m|sqm|acres?|cents?|grounds?)\.?$/i.test(rawAreaDesc);
+  const cleanAreaDesc = isPureAreaMeasure ? '' : rawAreaDesc;
+
   const furnishing = item.furnishing || meta.furnishing || 'NA';
   const projectName = item.project_name || meta.project_name || 'NA';
-  const builtUpArea = item.built_up_area || meta.built_up_area || null;
+  const builtUpArea = item.built_up_area || meta.built_up_area || (isPureAreaMeasure ? rawAreaDesc : null);
   const beds = item.beds != null ? Number(item.beds) : (meta.beds != null ? Number(meta.beds) : null);
   const baths = item.baths != null ? Number(item.baths) : (meta.baths != null ? Number(meta.baths) : null);
   const videoUrl = item.video_url || item.videoUrl || meta.video_url || meta.videoUrl || null;
@@ -61,7 +64,7 @@ function mapAuctionItem(item, index) {
     district: item.district || null,
     taluk: item.taluk || null,
     pincode: item.pincode || null,
-    address: item.area_description || locality,
+    address: item.address || meta.address || cleanAreaDesc || locality,
     bank: item.bank_name || 'Not available',
     branch: item.branch_name || 'Not available',
     assetCode: item.patta_or_door_no || String(item.id || ''),
@@ -91,9 +94,10 @@ function mapAuctionItem(item, index) {
     featured: index < 4,
     verified: (item.publication_status || item.review_status) === 'PUBLISHED',
     status: item.publication_status || item.review_status || 'PENDING_ADMIN_APPROVAL',
+    createdAt: item.created_at || item.scraped_at || null,
     verifiedDate: item.created_at ? new Date(item.created_at).toLocaleDateString('en-IN') : 'Not yet confirmed',
     images,
-    desc: item.desc || meta.desc || item.area_description || `SARFAESI bank auction notice issued by ${item.bank_name || 'authorized bank'}. Review verification status and risk disclosures before participating.`,
+    desc: item.desc || meta.desc || cleanAreaDesc || `SARFAESI bank auction notice for ${item.property_title || 'Bank Foreclosure Asset'} in ${locality} issued by ${item.bank_name || 'authorized bank'}. Review verification status and risk disclosures before participating.`,
     isLiveApi: true,
     sourcePortal: item.source_portal || null,
     sourceUrl: item.source_pdf_url || null,
@@ -134,7 +138,7 @@ export async function fetchLiveAuctions(params = {}) {
       if (!res.ok) continue;
       const json = await res.json();
 
-      if (json.status === 'success' && Array.isArray(json.data) && json.data.length > 0) {
+      if (json.status === 'success' && Array.isArray(json.data)) {
         const mapped = json.data.map(mapAuctionItem);
         return {
           source: json.source || 'SUPABASE_LIVE',
@@ -148,15 +152,28 @@ export async function fetchLiveAuctions(params = {}) {
     }
   }
 
-  // Fallback to demo data if enabled, or return error
-  if (ENABLE_DEMO_DATA) {
-    return {
-      source: 'DEMO_MODE',
-      latencyMs: 0,
-      properties: INITIAL_PROPERTIES,
-      error: null,
-    };
+  // Fallback to direct Supabase anon-key query (governed by RLS) if backend API is unavailable
+  if (supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('properties')
+        .select('*')
+        .eq('publication_status', 'PUBLISHED')
+        .order('auction_date', { ascending: true });
+      if (!error && Array.isArray(data)) {
+        return {
+          source: 'SUPABASE_ANON_RLS',
+          latencyMs: 0,
+          properties: data.map(mapAuctionItem),
+          error: null,
+        };
+      }
+      if (error) lastErr = new Error(error.message);
+    } catch (err) {
+      lastErr = err;
+    }
   }
+
   return {
     source: 'ERROR',
     latencyMs: 0,
@@ -295,12 +312,14 @@ export async function updateLeadStatusApi(id, status, notes = undefined) {
 /**
  * Admin: Trigger on-demand scraper run.
  */
-export async function triggerScrapeApi() {
+export async function triggerScrapeApi(portal = 'all') {
   const res = await fetch(`${API_BASE}/api/scrape/trigger`, {
     method: 'POST',
     headers: {
+      'Content-Type': 'application/json',
       ...getAdminAuthHeader(),
     },
+    body: JSON.stringify({ portal }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -309,6 +328,122 @@ export async function triggerScrapeApi() {
     throw err;
   }
   return data;
+}
+
+/**
+ * Admin: Fetch all properties (including needs_review, published, archived/hidden) from GET /api/admin/properties.
+ */
+export async function fetchAdminPropertiesApi() {
+  const res = await fetch(`${API_BASE}/api/admin/properties`, {
+    headers: { ...getAdminAuthHeader() },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.message || data.error || `HTTP ${res.status}`);
+    err.status = res.status;
+    throw err;
+  }
+  const rows = Array.isArray(data.data) ? data.data : Array.isArray(data.properties) ? data.properties : [];
+  return rows.map(mapAuctionItem);
+}
+
+/**
+ * Admin: Delete or archive a property listing via DELETE /api/admin/properties?id=...
+ */
+export async function deletePropertyApi(id) {
+  const res = await fetch(`${API_BASE}/api/admin/properties?id=${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: { ...getAdminAuthHeader() },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.message || data.error || `HTTP ${res.status}`);
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+/**
+ * Admin: Fetch recent scraper runs from Supabase `scrape_runs` table (or backend endpoint if available).
+ */
+/**
+ * Admin: Fetch recent scraper runs + live backend crawler logs from GET /api/scrape/runs.
+ */
+export async function fetchScrapeRunsStatusApi(limit = 10) {
+  try {
+    const res = await fetch(`${API_BASE}/api/scrape/runs?limit=${limit}`, {
+      cache: 'no-store',
+      headers: { ...getAdminAuthHeader() },
+    });
+    if (res.ok) {
+      const json = await res.json().catch(() => ({}));
+      const runs = Array.isArray(json.runs) ? json.runs : (Array.isArray(json.data) ? json.data : []);
+      const logs = Array.isArray(json.logs) ? json.logs : [];
+      const localCrawlerRunning = Boolean(json.local_crawler_running);
+      return { runs, logs, localCrawlerRunning };
+    }
+  } catch {
+    // Fall through to Supabase client if backend unavailable
+  }
+  if (supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('scrape_runs')
+        .select('*')
+        .order('started_at', { ascending: false })
+        .limit(limit);
+      if (!error && Array.isArray(data)) {
+        return { runs: data, logs: [], localCrawlerRunning: false };
+      }
+    } catch {
+      // Ignore if RLS blocks anon read
+    }
+  }
+  return { runs: [], logs: [], localCrawlerRunning: false };
+}
+
+export async function fetchScrapeRunsApi(limit = 10) {
+  const { runs } = await fetchScrapeRunsStatusApi(limit);
+  return runs;
+}
+
+/**
+ * Admin: Fetch admin-configurable auto-scrape schedule.
+ */
+export async function fetchScrapeScheduleApi() {
+  const res = await fetch(`${API_BASE}/api/scrape/schedule`, {
+    cache: 'no-store',
+    headers: { ...getAdminAuthHeader() },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.message || data.error || `HTTP ${res.status}`);
+    err.status = res.status;
+    throw err;
+  }
+  return data.schedule;
+}
+
+/**
+ * Admin: Update auto-scrape schedule (enabled, interval_hours, portal).
+ */
+export async function updateScrapeScheduleApi(schedule) {
+  const res = await fetch(`${API_BASE}/api/scrape/schedule`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAdminAuthHeader(),
+    },
+    body: JSON.stringify(schedule),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.message || data.error || `HTTP ${res.status}`);
+    err.status = res.status;
+    throw err;
+  }
+  return data.schedule;
 }
 
 /**
