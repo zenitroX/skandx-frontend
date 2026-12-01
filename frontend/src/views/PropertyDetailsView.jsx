@@ -146,12 +146,12 @@ export default function PropertyDetailsView({
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center gap-2">
               {property.verified ? (
-                <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-800 rounded">
+                <Badge variant="outline" className="border-verified-border bg-verified-soft text-verified-foreground rounded">
                   <Check className="size-3 stroke-[2.5]" />
                   Back-Office Verified
                 </Badge>
               ) : (
-                <Badge variant="outline" className="border-amber-200 bg-amber-50 text-amber-800 rounded">
+                <Badge variant="outline" className="border-pending-border bg-pending-soft text-pending-foreground rounded">
                   Pending Verification
                 </Badge>
               )}
@@ -184,7 +184,7 @@ export default function PropertyDetailsView({
                   aria-label="Save property"
                   className="liquid-glass flex size-9 items-center justify-center rounded-full text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <Heart className={`size-4 ${isWishlisted ? 'fill-red-600 text-red-600' : ''}`} />
+                  <Heart className={`size-4 ${isWishlisted ? 'fill-destructive text-destructive' : ''}`} />
                 </button>
                 <button
                   type="button"
@@ -204,7 +204,7 @@ export default function PropertyDetailsView({
             onMouseEnter={() => setGalleryPaused(true)}
             onMouseLeave={() => setGalleryPaused(false)}
           >
-            <div className="relative overflow-hidden rounded-lg border border-border bg-stone-900">
+            <div className="relative overflow-hidden rounded-lg border border-border bg-media-surface">
               <div
                 className="flex w-full transition-transform duration-500 ease-out"
                 style={{ transform: `translateX(-${activeIndex * 100}%)` }}
@@ -270,7 +270,7 @@ export default function PropertyDetailsView({
                 </>
               )}
 
-              <div className="tabular-nums absolute bottom-3 right-3 rounded bg-slate-950/75 px-2 py-0.5 text-xs font-medium text-white">
+              <div className="tabular-nums absolute bottom-3 right-3 rounded bg-media-surface/75 px-2 py-0.5 text-xs font-medium text-media-text">
                 {activeIndex + 1} / {slides.length}
               </div>
             </div>
@@ -288,7 +288,7 @@ export default function PropertyDetailsView({
                     aria-label={slide.type === 'video' ? 'Play video' : `Photo ${idx + 1}`}
                   >
                     {slide.type === 'video' ? (
-                      <div className="flex h-14 w-full flex-col items-center justify-center gap-0.5 bg-slate-900 text-white text-[11px] font-medium">
+                      <div className="flex h-14 w-full flex-col items-center justify-center gap-0.5 bg-media-surface text-media-text text-[11px] font-medium">
                         <Video className="size-4" />
                         <span>Video</span>
                       </div>
@@ -384,7 +384,7 @@ export default function PropertyDetailsView({
           <Card className="shadow-none rounded-lg">
             <CardHeader className="pb-3">
               <CardTitle className="font-serif text-lg font-medium flex items-center gap-2">
-                <ShieldCheck className="size-4 text-emerald-700" />
+                <ShieldCheck className="size-4 text-verified" />
                 Notice Summary &amp; Risk Disclosures
               </CardTitle>
             </CardHeader>
@@ -398,7 +398,7 @@ export default function PropertyDetailsView({
                     return (
                       <div key={key} className="flex items-center justify-between rounded-md border border-border px-3 py-2 text-xs">
                         <span className="capitalize text-foreground">{key.replace(/_/g, ' ')}</span>
-                        <span className={done ? 'font-medium text-emerald-700' : 'font-medium text-amber-700'}>
+                        <span className={done ? 'font-medium text-verified' : 'font-medium text-pending'}>
                           {done ? 'Verified' : 'Pending'}
                         </span>
                       </div>
@@ -408,9 +408,9 @@ export default function PropertyDetailsView({
               )}
 
               {Array.isArray(property.riskDisclosures) && property.riskDisclosures.length > 0 && (
-                <div className="rounded-md border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-950 space-y-1">
+                <div className="rounded-md border border-pending-border bg-pending-soft/70 p-3 text-xs text-pending-foreground space-y-1">
                   <p className="font-semibold inline-flex items-center gap-1.5">
-                    <AlertTriangle className="size-3.5 text-amber-700" />
+                    <AlertTriangle className="size-3.5 text-pending" />
                     Disclosed Conditions
                   </p>
                   <ul className="list-disc pl-4 space-y-0.5">
@@ -458,7 +458,7 @@ export default function PropertyDetailsView({
                   asChild
                   variant="outline"
                   size="sm"
-                  className="w-full border-emerald-200 bg-emerald-50/60 text-emerald-800 hover:bg-emerald-100/70"
+                  className="w-full border-verified-border bg-verified-soft/60 text-verified-foreground hover:bg-verified-soft-hover/70"
                 >
                   <a
                     href={`https://api.whatsapp.com/send?phone=919176011223&text=${whatsappMsg}`}

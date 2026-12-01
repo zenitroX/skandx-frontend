@@ -65,7 +65,7 @@ export default function AdminLoginView({ onLoginSuccess, onReturnToCustomer }) {
               Admin Desk
             </span>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-verified-border bg-verified-soft px-2.5 py-0.5 text-[11px] font-medium text-verified">
             <ShieldCheck className="size-3.5" />
             Verified Portal
           </span>
@@ -85,7 +85,7 @@ export default function AdminLoginView({ onLoginSuccess, onReturnToCustomer }) {
             {error && (
               <div
                 role="alert"
-                className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700"
+                className="rounded-lg border border-destructive-border bg-destructive-soft px-3.5 py-2.5 text-xs font-medium text-destructive"
               >
                 {error}
               </div>

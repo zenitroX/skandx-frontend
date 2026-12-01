@@ -88,7 +88,7 @@ export default function HomeView({
         ))}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-white/75 via-white/30 to-transparent"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-glass-surface-strong via-glass-surface/45 to-transparent"
         />
 
         {/* 1. Hero Search Bar */}
@@ -110,7 +110,7 @@ export default function HomeView({
                 return (
                   <div
                     key={item.title}
-                    className="rounded-md border border-white/60 bg-white/75 p-5 space-y-2.5 shadow-xs backdrop-blur-md backdrop-saturate-150"
+                    className="rounded-md border border-glass-border bg-glass-surface-strong p-5 space-y-2.5 shadow-xs backdrop-blur-md backdrop-saturate-150"
                   >
                     <div className="flex items-center gap-3">
                       <div className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-secondary text-foreground">

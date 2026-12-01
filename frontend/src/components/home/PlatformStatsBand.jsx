@@ -120,7 +120,7 @@ export default function PlatformStatsBand() {
           {items.map((item) => (
             <div
               key={item.label}
-              className="rounded-md border border-white/60 bg-white/70 px-4 py-3.5 shadow-xs backdrop-blur-md backdrop-saturate-150"
+              className="rounded-md border border-glass-border bg-glass-surface px-4 py-3.5 shadow-xs backdrop-blur-md backdrop-saturate-150"
             >
               <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 {item.label}

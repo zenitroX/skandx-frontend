@@ -44,7 +44,7 @@ export default function PropertyCard({
             onView?.(property.id);
           }
         }}
-        className="group flex flex-col gap-0 py-0 overflow-hidden rounded-lg border border-border bg-card shadow-none transition-colors hover:border-stone-400 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="group flex flex-col gap-0 py-0 overflow-hidden rounded-lg border border-border bg-card shadow-none transition-colors hover:border-muted-foreground/50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <div className="aspect-[16/10] w-full overflow-hidden bg-secondary flex items-center justify-center">
           {imgSrc && !imgFailed ? (
@@ -85,7 +85,7 @@ export default function PropertyCard({
   }
 
   return (
-    <Card className="group flex flex-col justify-between gap-0 py-0 overflow-hidden rounded-lg border border-border bg-card shadow-none transition-colors hover:border-stone-300">
+    <Card className="group flex flex-col justify-between gap-0 py-0 overflow-hidden rounded-lg border border-border bg-card shadow-none transition-colors hover:border-input">
       <div
         onClick={() => onView?.(property.id)}
         className="aspect-[16/10] w-full overflow-hidden bg-secondary flex items-center justify-center cursor-pointer"
@@ -107,7 +107,7 @@ export default function PropertyCard({
           {isVerified ? (
             <Badge
               variant="outline"
-              className="border-emerald-200 bg-emerald-50 text-emerald-800 font-medium text-[11px] px-2 py-0.5 rounded"
+              className="border-verified-border bg-verified-soft text-verified-foreground font-medium text-[11px] px-2 py-0.5 rounded"
             >
               <Check className="size-3 stroke-[2.5]" />
               Verified
@@ -115,7 +115,7 @@ export default function PropertyCard({
           ) : (
             <Badge
               variant="outline"
-              className="border-amber-200 bg-amber-50 text-amber-800 font-medium text-[11px] px-2 py-0.5 rounded"
+              className="border-pending-border bg-pending-soft text-pending-foreground font-medium text-[11px] px-2 py-0.5 rounded"
             >
               Pending Review
             </Badge>
@@ -136,7 +136,7 @@ export default function PropertyCard({
                 className="rounded-md p-1 text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Heart
-                  className={`size-4 ${isWishlisted ? 'fill-red-600 text-red-600' : ''}`}
+                  className={`size-4 ${isWishlisted ? 'fill-destructive text-destructive' : ''}`}
                 />
               </button>
             )}

@@ -130,7 +130,7 @@ export default function DashboardView({
                 <User className="size-4" />
                 Bidder Profile &amp; Preferences
               </CardTitle>
-              <Badge variant="outline" className="gap-1 text-emerald-700 border-emerald-200 bg-emerald-50">
+              <Badge variant="outline" className="gap-1 text-verified border-verified-border bg-verified-soft">
                 <ShieldCheck className="size-3.5" />
                 SARFAESI Bidder
               </Badge>

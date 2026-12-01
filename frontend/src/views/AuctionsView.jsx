@@ -41,10 +41,10 @@ export default function AuctionsView({
               <span className="dot-live"></span> Auctions Live Now
             </span>
             <span className="chip">
-              <Clock size={14} color="#E8B849" /> Ending Within 7 Days
+              <Clock size={14} className="text-pending" /> Ending Within 7 Days
             </span>
             <span className="chip">
-              <Building2 size={14} color="#E8B849" /> 20+ Empanelled Banks
+              <Building2 size={14} className="text-pending" /> 20+ Empanelled Banks
             </span>
           </div>
         </div>
@@ -87,7 +87,7 @@ export default function AuctionsView({
             <h2>
               How Electronic Bidding <span className="gold">Works</span>
             </h2>
-            <p style={{ color: '#64748B', marginTop: 4 }}>
+            <p className="text-muted-foreground mt-1">
               Four simple transparent steps from listing discovery to key handover.
             </p>
           </div>
@@ -95,28 +95,28 @@ export default function AuctionsView({
           <div className="process-grid">
             <div className="process-step">
               <span className="ps-num">01</span>
-              <UserCheck size={26} color="#071D35" />
+              <UserCheck size={26} className="text-primary" />
               <h4>Register & KYC</h4>
               <p>Create your bidder account and verify your PAN and identity documents in 2 minutes.</p>
             </div>
 
             <div className="process-step">
               <span className="ps-num">02</span>
-              <IndianRupee size={26} color="#071D35" />
+              <IndianRupee size={26} className="text-primary" />
               <h4>Deposit EMD (10%)</h4>
               <p>Transfer the statutory Earnest Money Deposit into the bank escrow to obtain bidding authorization.</p>
             </div>
 
             <div className="process-step">
               <span className="ps-num">03</span>
-              <Gavel size={26} color="#071D35" />
+              <Gavel size={26} className="text-primary" />
               <h4>Assisted Bank Portal Bidding</h4>
               <p>Assisted Bidding on Official Bank Portals: Expert guidance on EMD deposit and live bidding on e-Bikray/IBAPI.</p>
             </div>
 
             <div className="process-step">
               <span className="ps-num">04</span>
-              <KeyRound size={26} color="#071D35" />
+              <KeyRound size={26} className="text-primary" />
               <h4>Win & Take Possession</h4>
               <p>Receive your Sale Certificate, settle balance funds, and receive physical possession supported by our legal team.</p>
             </div>

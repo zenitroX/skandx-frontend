@@ -132,7 +132,7 @@ export default function ContactModal({
       <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
         {submittedData ? (
           <div className="py-6 text-center space-y-3">
-            <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
+            <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-verified-soft text-verified">
               <CheckCircle2 className="size-6" />
             </div>
             <DialogHeader className="text-center sm:text-center">
@@ -168,7 +168,7 @@ export default function ContactModal({
                 asChild
                 variant="outline"
                 size="lg"
-                className="w-full justify-center border-emerald-200 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100/70 hover:text-emerald-900"
+                className="w-full justify-center border-verified-border bg-verified-soft/70 text-verified-foreground hover:bg-verified-soft-hover/70 hover:text-verified-foreground"
               >
                 <a
                   href={`https://api.whatsapp.com/send?phone=919176011223&text=${whatsappMsg}`}
@@ -192,7 +192,7 @@ export default function ContactModal({
             {error && (
               <div
                 role="alert"
-                className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800"
+                className="rounded-md border border-destructive-border bg-destructive-soft px-3 py-2 text-xs text-destructive"
               >
                 {error}
               </div>
@@ -280,12 +280,12 @@ export default function ContactModal({
               </div>
 
               {requiresAgreement && (
-                <div className="rounded-md border border-amber-200 bg-amber-50/70 p-3 space-y-2.5 text-xs text-amber-950">
+                <div className="rounded-md border border-pending-border bg-pending-soft/70 p-3 space-y-2.5 text-xs text-pending-foreground">
                   <div className="flex items-start gap-2">
-                    <ShieldAlert className="size-4 text-amber-700 shrink-0 mt-0.5" />
+                    <ShieldAlert className="size-4 text-pending shrink-0 mt-0.5" />
                     <div>
                       <p className="font-semibold">Proposed 5% Service Fee Mandate</p>
-                      <p className="text-amber-900/90 mt-0.5">
+                      <p className="text-pending-foreground/90 mt-0.5">
                         Substantive assistance carries a proposed 5% commission on the successful
                         hammer price. No fee applies if you do not win the auction.
                       </p>
@@ -310,7 +310,7 @@ export default function ContactModal({
                       value={acceptedName}
                       onChange={(e) => setAcceptedName(e.target.value)}
                       placeholder="Full legal name"
-                      className="bg-white h-8 text-xs"
+                      className="bg-card h-8 text-xs"
                     />
                   </div>
                 </div>

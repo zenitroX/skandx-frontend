@@ -13,10 +13,10 @@ const Toaster = ({ theme = "light", ...props }) => {
       theme={theme}
       className="toaster group"
       icons={{
-        success: <CircleCheckIcon className="size-4 text-emerald-700" />,
-        info: <InfoIcon className="size-4 text-slate-700" />,
-        warning: <TriangleAlertIcon className="size-4 text-amber-700" />,
-        error: <OctagonXIcon className="size-4 text-red-700" />,
+        success: <CircleCheckIcon className="size-4 text-verified" />,
+        info: <InfoIcon className="size-4 text-foreground" />,
+        warning: <TriangleAlertIcon className="size-4 text-pending" />,
+        error: <OctagonXIcon className="size-4 text-destructive" />,
         loading: <Loader2Icon className="size-4 animate-spin" />,
       }}
       style={{

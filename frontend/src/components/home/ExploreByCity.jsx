@@ -41,9 +41,9 @@ function CityTile({ city, tab, onSelectCity }) {
     <button
       type="button"
       onClick={() => onSelectCity?.(slug, tab)}
-      className="group relative shrink-0 w-52 sm:w-64 snap-start text-left rounded-md border border-border bg-card overflow-hidden transition-colors hover:border-stone-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group relative shrink-0 w-52 sm:w-64 snap-start text-left rounded-md border border-border bg-card overflow-hidden transition-colors hover:border-muted-foreground/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <div className="relative h-44 sm:h-52 w-full overflow-hidden bg-stone-800 flex items-center justify-center">
+      <div className="relative h-44 sm:h-52 w-full overflow-hidden bg-media-surface flex items-center justify-center">
         {!imgFailed ? (
           <img
             src={imageUrl}
@@ -53,15 +53,15 @@ function CityTile({ city, tab, onSelectCity }) {
             className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
           />
         ) : (
-          <span className="font-serif text-3xl font-medium text-stone-300 select-none">
+          <span className="font-serif text-3xl font-medium text-media-text/80 select-none">
             {city.name.charAt(0).toUpperCase()}
           </span>
         )}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/80 via-black/35 to-transparent"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-media-surface/80 via-media-surface/35 to-transparent"
         />
-        <span className="absolute bottom-3 left-3.5 right-3.5 text-sm font-semibold text-white truncate drop-shadow-sm">
+        <span className="absolute bottom-3 left-3.5 right-3.5 text-sm font-semibold text-media-text truncate drop-shadow-sm">
           {city.name}
         </span>
       </div>

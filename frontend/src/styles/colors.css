@@ -1,0 +1,85 @@
+/*
+ * Central Color Palette
+ * ---------------------
+ * Edit the CSS variables below to re-theme the entire application.
+ * All tokens are mapped to Tailwind utilities via `@theme inline` in `../index.css`.
+ */
+
+:root {
+  /* Core surfaces & brand */
+  --background: #fafaf9; /* Warm off-white (stone-50) */
+  --foreground: #0f172a; /* Deep ink / navy (slate-900) */
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #0f172a; /* Deep navy/ink */
+  --primary-foreground: #fafaf9;
+  --secondary: #f5f5f4; /* stone-100 */
+  --secondary-foreground: #0f172a;
+  --muted: #f5f5f4;
+  --muted-foreground: #57534e; /* stone-600 — WCAG AA on white & stone-50 */
+  --accent: #f5f5f4;
+  --accent-foreground: #0f172a;
+  --border: #e7e5e4; /* stone-200 */
+  --input: #d6d3d1; /* stone-300 */
+  --ring: #0f172a;
+
+  /* Semantic statuses: Verified (emerald) */
+  --verified: #047857; /* emerald-700 */
+  --verified-foreground: #065f46; /* emerald-800 */
+  --verified-soft: #ecfdf5; /* emerald-50 */
+  --verified-soft-hover: #d1fae5; /* emerald-100 */
+  --verified-border: #a7f3d0; /* emerald-200 */
+
+  /* Semantic statuses: Pending (amber) */
+  --pending: #b45309; /* amber-700 */
+  --pending-foreground: #92400e; /* amber-800 */
+  --pending-soft: #fffbeb; /* amber-50 */
+  --pending-border: #fde68a; /* amber-200 */
+
+  /* Semantic statuses: Destructive / Error (red) */
+  --destructive: #b91c1c; /* red-700 */
+  --destructive-foreground: #ffffff;
+  --destructive-soft: #fef2f2; /* red-50 */
+  --destructive-border: #fecaca; /* red-200 */
+
+  /* Semantic statuses: Info (sky) */
+  --info-foreground: #075985; /* sky-800 */
+  --info-soft: #f0f9ff; /* sky-50 */
+  --info-border: #bae6fd; /* sky-200 */
+
+  /* Semantic statuses: Indigo */
+  --indigo-foreground: #3730a3; /* indigo-800 */
+  --indigo-soft: #eef2ff; /* indigo-50 */
+  --indigo-border: #c7d2fe; /* indigo-200 */
+
+  /* Glass, overlay & media tokens */
+  --glass-surface: rgba(255, 255, 255, 0.68);
+  --glass-surface-strong: rgba(255, 255, 255, 0.78);
+  --glass-border: rgba(255, 255, 255, 0.6);
+  --scrim: rgba(0, 0, 0, 0.5);
+  --media-surface: #0f172a;
+  --media-text: #ffffff;
+
+  /* Liquid glass surface & button tokens */
+  --liquid-glass-bg: rgba(255, 255, 255, 0.45);
+  --liquid-glass-bg-hover: rgba(255, 255, 255, 0.65);
+  --liquid-glass-border: rgba(255, 255, 255, 0.45);
+  --liquid-glass-highlight: rgba(255, 255, 255, 0.7);
+  --liquid-glass-highlight-hover: rgba(255, 255, 255, 0.85);
+  --liquid-glass-inner: rgba(255, 255, 255, 0.25);
+  --liquid-glass-inner-hover: rgba(255, 255, 255, 0.35);
+  --liquid-glass-shadow: rgba(15, 23, 42, 0.08);
+  --liquid-glass-shadow-hover: rgba(15, 23, 42, 0.12);
+
+  --liquid-glass-primary-bg: rgba(15, 23, 42, 0.86);
+  --liquid-glass-primary-bg-hover: rgba(15, 23, 42, 0.94);
+  --liquid-glass-primary-border: rgba(255, 255, 255, 0.18);
+  --liquid-glass-primary-highlight: rgba(255, 255, 255, 0.28);
+  --liquid-glass-primary-highlight-hover: rgba(255, 255, 255, 0.35);
+  --liquid-glass-primary-inner: rgba(0, 0, 0, 0.35);
+  --liquid-glass-primary-inner-hover: rgba(0, 0, 0, 0.4);
+  --liquid-glass-primary-shadow: rgba(15, 23, 42, 0.22);
+  --liquid-glass-primary-shadow-hover: rgba(15, 23, 42, 0.28);
+}

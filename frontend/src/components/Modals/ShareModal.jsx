@@ -44,7 +44,7 @@ export default function ShareModal({ isOpen, onClose, property, onCopyLink }) {
             </Button>
           </div>
 
-          <Button asChild variant="outline" className="w-full border-emerald-200 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100/70">
+          <Button asChild variant="outline" className="w-full border-verified-border bg-verified-soft/70 text-verified-foreground hover:bg-verified-soft-hover/70">
             <a
               href={`https://api.whatsapp.com/send?text=${waText}`}
               target="_blank"

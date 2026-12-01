@@ -107,21 +107,21 @@ function formatScrapedAt(prop) {
 const LEAD_STATUSES = ['NEW', 'IN_REVIEW', 'CONTACTED', 'SITE_VISIT_BOOKED', 'CLOSED'];
 
 const LEAD_STATUS_STYLE = {
-  NEW: 'border-sky-200 bg-sky-50 text-sky-800',
-  IN_REVIEW: 'border-amber-200 bg-amber-50 text-amber-800',
-  CONTACTED: 'border-indigo-200 bg-indigo-50 text-indigo-800',
-  SITE_VISIT_BOOKED: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+  NEW: 'border-info-border bg-info-soft text-info-foreground',
+  IN_REVIEW: 'border-pending-border bg-pending-soft text-pending-foreground',
+  CONTACTED: 'border-indigo-border bg-indigo-soft text-indigo-foreground',
+  SITE_VISIT_BOOKED: 'border-verified-border bg-verified-soft text-verified-foreground',
   CLOSED: 'border-border bg-secondary text-muted-foreground',
 };
 
 const PROPERTY_STATUS_BADGE = {
-  PUBLISHED: 'border-emerald-200 bg-emerald-50 text-emerald-800',
-  PENDING_REVIEW: 'border-amber-200 bg-amber-50 text-amber-800',
-  needs_review: 'border-amber-200 bg-amber-50 text-amber-800',
-  PENDING_ADMIN_APPROVAL: 'border-amber-200 bg-amber-50 text-amber-800',
+  PUBLISHED: 'border-verified-border bg-verified-soft text-verified-foreground',
+  PENDING_REVIEW: 'border-pending-border bg-pending-soft text-pending-foreground',
+  needs_review: 'border-pending-border bg-pending-soft text-pending-foreground',
+  PENDING_ADMIN_APPROVAL: 'border-pending-border bg-pending-soft text-pending-foreground',
   ARCHIVED: 'border-border bg-secondary text-muted-foreground',
   HIDDEN: 'border-border bg-secondary text-muted-foreground',
-  REJECTED: 'border-red-200 bg-red-50 text-red-800',
+  REJECTED: 'border-destructive-border bg-destructive-soft text-destructive',
 };
 
 export default function AdminView({
@@ -822,7 +822,7 @@ export default function AdminView({
                       Inspect OCR-extracted bank notices, correct fields inline, and approve for publication.
                     </p>
                   </div>
-                  <Badge variant="outline" className="border-amber-200 bg-amber-50 text-amber-800 tabular-nums">
+                  <Badge variant="outline" className="border-pending-border bg-pending-soft text-pending-foreground tabular-nums">
                     {filteredPending.length} Pending / Archived
                   </Badge>
                 </div>
@@ -909,7 +909,7 @@ export default function AdminView({
                                   onClick={() =>
                                     onDeleteProperty ? onDeleteProperty(prop.id) : setConfirmRejectTarget(prop)
                                   }
-                                  className="text-destructive hover:bg-red-50 hover:text-destructive"
+                                  className="text-destructive hover:bg-destructive-soft hover:text-destructive"
                                   aria-label="Delete listing"
                                 >
                                   <Trash2 className="size-3.5" />
@@ -937,7 +937,7 @@ export default function AdminView({
                       Live listings visible on the customer marketplace.
                     </p>
                   </div>
-                  <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-800 tabular-nums">
+                  <Badge variant="outline" className="border-verified-border bg-verified-soft text-verified-foreground tabular-nums">
                     {filteredPublished.length} Published
                   </Badge>
                 </div>
@@ -1022,7 +1022,7 @@ export default function AdminView({
                                 onClick={() =>
                                   onDeleteProperty ? onDeleteProperty(prop.id) : setConfirmRejectTarget(prop)
                                 }
-                                className="text-destructive hover:bg-red-50 hover:text-destructive"
+                                className="text-destructive hover:bg-destructive-soft hover:text-destructive"
                                 title="Delete listing"
                               >
                                 <Trash2 className="size-3.5" />
@@ -1157,7 +1157,7 @@ export default function AdminView({
                           variant="outline"
                           size="sm"
                           onClick={() => setScrapeSchedule((s) => ({ ...s, enabled: !s.enabled }))}
-                          className={scrapeSchedule.enabled ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : ''}
+                          className={scrapeSchedule.enabled ? 'border-verified-border bg-verified-soft text-verified-foreground' : ''}
                         >
                           {scrapeSchedule.enabled ? 'Enabled' : 'Paused'}
                         </Button>
@@ -1210,7 +1210,7 @@ export default function AdminView({
                         </div>
                       ))}
                       {liveBackendLogs.length === 0 && scrapeRuns[0] && (scrapeRuns[0].status === 'running' || scrapeRuns[0].status === 'queued') && (
-                        <div className="text-emerald-700 dark:text-emerald-400">
+                        <div className="text-verified">
                           [Live Run {String(scrapeRuns[0].id).slice(0, 8)}] status={scrapeRuns[0].status} | scraped={scrapeRuns[0].listings_scraped ?? 0} | skipped={scrapeRuns[0].listings_skipped ?? 0}
                         </div>
                       )}
@@ -1296,7 +1296,7 @@ export default function AdminView({
                       Manage your auction desk identity, verification jurisdiction, and session controls.
                     </p>
                   </div>
-                  <Badge variant="outline" className="gap-1.5 text-emerald-700 border-emerald-200 bg-emerald-50">
+                  <Badge variant="outline" className="gap-1.5 text-verified border-verified-border bg-verified-soft">
                     <ShieldCheck className="size-3.5" />
                     Active Session
                   </Badge>
@@ -1502,7 +1502,7 @@ export default function AdminView({
                                   <ChevronRight className="size-4" />
                                 </button>
                               )}
-                              <span className="tabular-nums absolute bottom-2 right-2 rounded bg-slate-950/75 px-2 py-0.5 text-[11px] font-medium text-white">
+                              <span className="tabular-nums absolute bottom-2 right-2 rounded bg-media-surface/75 px-2 py-0.5 text-[11px] font-medium text-media-text">
                                 {safeImgIdx + 1} / {previewImages.length}
                               </span>
                             </>
@@ -1528,7 +1528,7 @@ export default function AdminView({
                     )}
 
                     {previewTab === 'video' && (
-                      <div className="aspect-[16/10] w-full bg-stone-950 flex items-center justify-center">
+                      <div className="aspect-[16/10] w-full bg-media-surface flex items-center justify-center">
                         {editingProperty.videoUrl ? (
                           ytEmbed ? (
                             <iframe
@@ -1542,7 +1542,7 @@ export default function AdminView({
                             <video src={editingProperty.videoUrl} controls className="h-full w-full object-cover" />
                           )
                         ) : (
-                          <span className="text-xs text-stone-400">No Video URL provided</span>
+                          <span className="text-xs text-media-text/70">No Video URL provided</span>
                         )}
                       </div>
                     )}
@@ -1595,7 +1595,7 @@ export default function AdminView({
                               <iframe
                                 src={`https://docs.google.com/gview?url=${encodeURIComponent(docUrl)}&embedded=true`}
                                 title={`Document ${i + 1} Preview`}
-                                className="h-44 w-full border-0 bg-white"
+                                className="h-44 w-full border-0 bg-card"
                               />
                             </div>
                           ))
