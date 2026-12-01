@@ -73,8 +73,6 @@ class BaseScraper(ABC):
                     "--disable-infobars",
                     "--disable-dev-shm-usage",
                     "--disable-gpu",
-                    "--no-zygote",
-                    "--single-process",
                     "--disable-background-networking",
                 ],
             )
@@ -95,8 +93,8 @@ class BaseScraper(ABC):
             timezone_id="Asia/Kolkata",
         )
         page = await context.new_page()
-        # Set extra HTTP headers
-        await page.set_extra_http_headers(DEFAULT_HEADERS)
+        # Only set safe non-navigation headers so XHR/Fetch Sec-Fetch-* headers are not corrupted
+        await page.set_extra_http_headers({"Accept-Language": DEFAULT_HEADERS["Accept-Language"]})
         stealth_path = Path(__file__).resolve().parent / "stealth.js"
         if stealth_path.exists():
             stealth_js = stealth_path.read_text(encoding="utf-8").replace("__LANGUAGES__", '["en-US", "en", "ta"]')

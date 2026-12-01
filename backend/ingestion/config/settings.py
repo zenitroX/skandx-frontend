@@ -12,10 +12,6 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     """Application settings with environment variable fallback and validation."""
 
-    # Gemini API Settings
-    gemini_api_key: Optional[str] = None
-    gemini_model: str = "gemini-2.5-flash"
-
     # Supabase Settings
     supabase_url: Optional[str] = None
     supabase_key: Optional[str] = None

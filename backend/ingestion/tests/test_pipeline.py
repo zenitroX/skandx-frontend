@@ -389,3 +389,138 @@ def test_batch_json_parsing_and_pydantic_export():
     json_str = batch.model_dump_json()
     assert "Canara Bank" in json_str
     assert "3500000" in json_str
+
+
+def test_missing_or_noisy_auction_date_preserved_for_manual_review():
+    """Verify listings with unparseable/missing auction_date are never dropped and flag NEEDS_MANUAL_REVIEW."""
+    from ocr_pipeline.opensource_extractor import OpenSourceAuctionExtractor
+    from ocr_pipeline.pdf_router import RoutedDocument
+
+    noisy_text = (
+        "STATE BANK OF INDIA SARFAESI E-AUCTION NOTICE. "
+        "Survey No. 77/2A, Anna Nagar, Chennai. "
+        "Reserve Price: Rs. 40,00,000/-. EMD: Rs. 4,00,000/-. "
+        "Auction Date: [ILLEGIBLE SCAN]"
+    )
+    routed = RoutedDocument(
+        route=RoutePath.DIGITAL_TEXT,
+        mime_type="text/plain",
+        text_content=noisy_text,
+        page_count=1,
+        reason="Test noisy date",
+    )
+    extractor = OpenSourceAuctionExtractor()
+    batch = extractor.extract(routed)
+
+    assert len(batch.properties) == 1
+    prop = batch.properties[0]
+    assert prop.auction_date is None
+
+    record = prepare_auction_record(prop, source_portal="Test Portal")
+    assert record["auction_date"] is None
+    assert record["review_status"] == ReviewStatus.NEEDS_MANUAL_REVIEW.value
+    assert "auction date" in (record["review_notes"] or "").lower()
+
+
+def test_document_dedup_check_before_upload():
+    """Verify check-before-upload skips unchanged source_pdf_url or matching content_sha256."""
+    from database.supabase_client import AuctionDatabaseClient
+
+    db = AuctionDatabaseClient(dry_run=True)
+    existing = {"https://bank.sbi/notice1.pdf": "abc123def456"}
+
+    assert db.is_document_unchanged("https://bank.sbi/notice1.pdf", "abc123def456", existing) is True
+    assert db.is_document_unchanged("https://bank.sbi/notice1.pdf", "new_corrigendum_hash", existing) is False
+    assert db.is_document_unchanged("https://bank.sbi/other.pdf", "abc123def456", existing) is True
+    assert db.is_document_unchanged("https://bank.sbi/new.pdf", "brand_new_hash", existing) is False
+
+
+def test_pymupdf_image_compression_and_sha256(tmp_path):
+    """Verify RoutedDocument computes content_sha256 and compresses valid images via PyMuPDF."""
+    import pymupdf
+    from ocr_pipeline.pdf_router import compress_image_bytes
+
+    pdf_path = tmp_path / "sample_with_hash.pdf"
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_textbox(
+        pymupdf.Rect(50, 50, 500, 700),
+        ("SARFAESI ACT 2002 E-AUCTION NOTICE. State Bank of India. Reserve price Rs. 50,00,000. EMD Rs. 5,00,000. Survey No 12/1. " * 4),
+    )
+    doc.save(str(pdf_path))
+    doc.close()
+
+    routed = route_document(pdf_path)
+    assert routed.content_sha256 is not None and len(routed.content_sha256) == 64
+
+    pix = pymupdf.Pixmap(pymupdf.csRGB, (0, 0, 120, 120), False)
+    raw_png = pix.tobytes("png")
+    compressed = compress_image_bytes(raw_png)
+    assert compressed is not None and len(compressed) > 0
+
+
+def test_rapidocr_tier2_extraction_without_gemini_key(tmp_path, monkeypatch):
+    """Verify Tier-2 RapidOCR extracts structured auction details from a rendered image without GEMINI_API_KEY."""
+    import pymupdf
+    from ocr_pipeline.opensource_extractor import OpenSourceAuctionExtractor
+
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+
+    # Create a PDF, render it to a PNG image (simulating a scanned notice), and route it
+    doc = pymupdf.open()
+    page = doc.new_page(width=800, height=500)
+    page.insert_textbox(
+        pymupdf.Rect(40, 40, 760, 460),
+        (
+            "STATE BANK OF INDIA\n"
+            "E-AUCTION SALE NOTICE\n"
+            "Survey No. 88/3, Adyar, Chennai 600020\n"
+            "Reserve Price: Rs. 75,00,000\n"
+            "EMD: Rs. 7,50,000\n"
+            "Auction Date: 15 Dec 2026\n"
+            "Contact: 9876543210\n"
+            "Portal: https://baanknet.com"
+        ),
+        fontsize=18,
+    )
+    img_path = tmp_path / "scanned_notice.png"
+    page.get_pixmap(dpi=150).save(str(img_path))
+    doc.close()
+
+    routed = route_document(img_path)
+    assert routed.route == RoutePath.MULTIMODAL_VISION
+
+    extractor = OpenSourceAuctionExtractor()
+    batch = extractor.extract(routed)
+    assert len(batch.properties) == 1
+    prop = batch.properties[0]
+    assert prop.bank_name == "State Bank of India"
+    assert prop.reserve_price_inr == 7500000
+    assert prop.emd_amount_inr == 750000
+    assert prop.auction_date == "2026-12-15T11:00:00"
+    assert prop.contact_phone == "9876543210"
+    assert prop.bidding_portal_url == "https://baanknet.com"
+
+
+def test_dateparser_natural_indian_formats():
+    """Verify dateparser handles textual months and dot-separated dates."""
+    from ocr_pipeline.opensource_extractor import _parse_auction_date
+
+    assert _parse_auction_date("Auction Date: 25 Nov 2026 from 11 AM") == "2026-11-25T11:00:00"
+    assert _parse_auction_date("E-Auction Date: 05.01.2027") == "2027-01-05T11:00:00"
+    assert _parse_auction_date("Auction Date: [UNREADABLE]") is None
+
+
+def test_admin_schedule_due_logic():
+    """Verify is_scheduled_run_due respects admin-configured enabled flag and interval_hours."""
+    from datetime import datetime, timedelta, timezone
+    from database.supabase_client import is_scheduled_run_due
+
+    now = datetime(2026, 12, 1, 12, 0, 0, tzinfo=timezone.utc)
+    assert is_scheduled_run_due({"enabled": False, "interval_hours": 8}, now=now)[0] is False
+
+    recent = (now - timedelta(hours=3)).isoformat()
+    assert is_scheduled_run_due({"enabled": True, "interval_hours": 8, "last_scheduled_run_at": recent}, now=now)[0] is False
+
+    elapsed = (now - timedelta(hours=8)).isoformat()
+    assert is_scheduled_run_due({"enabled": True, "interval_hours": 8, "last_scheduled_run_at": elapsed}, now=now)[0] is True

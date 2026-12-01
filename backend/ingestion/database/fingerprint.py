@@ -6,7 +6,7 @@ and calculating price drops.
 
 import hashlib
 import re
-from typing import List, Union
+from typing import List, Optional, Union
 
 
 def normalize_survey_number(survey_str: str) -> str:
@@ -76,13 +76,16 @@ def generate_asset_fingerprint(
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-def generate_auction_event_hash(asset_fingerprint: str, auction_date_iso: str) -> str:
+def generate_auction_event_hash(asset_fingerprint: str, auction_date_iso: Optional[str]) -> str:
     """
     Generate deterministic SHA-256 hash for a specific auction event on an asset.
     Rule:
       sha256(f"{asset_fingerprint}|{auction_date_iso[:10]}")
     """
-    date_prefix = auction_date_iso[:10] if len(auction_date_iso) >= 10 else auction_date_iso
+    if not auction_date_iso:
+        date_prefix = "undated"
+    else:
+        date_prefix = auction_date_iso[:10] if len(auction_date_iso) >= 10 else auction_date_iso
     payload = f"{asset_fingerprint}|{date_prefix}"
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 

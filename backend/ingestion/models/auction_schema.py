@@ -90,7 +90,10 @@ class ExtractedAuctionProperty(BaseModel):
 
     emd_last_date: Optional[str] = Field(None, description="ISO 8601 format YYYY-MM-DDTHH:MM:SS")
     inspection_date_info: Optional[str] = Field(None, description="Date and time window for physical inspection")
-    auction_date: str = Field(description="Auction start date and time in ISO 8601 format YYYY-MM-DDTHH:MM:SS")
+    auction_date: Optional[str] = Field(
+        None,
+        description="Auction start date and time in ISO 8601 format YYYY-MM-DDTHH:MM:SS, or None if unparseable",
+    )
 
     authorized_officer_name: Optional[str] = None
     contact_phone: Optional[str] = Field(
@@ -138,7 +141,7 @@ class ExtractedAuctionProperty(BaseModel):
 
 
 class NoticeExtractionBatch(BaseModel):
-    """Root model returned by Gemini structured outputs parsing multi-property sale notices."""
+    """Root model containing structured property records parsed from a notice."""
     properties: List[ExtractedAuctionProperty] = Field(
         description="List of all distinct properties found in the auction sale notice document or image"
     )
@@ -176,7 +179,7 @@ class AuctionPropertyRecord(BaseModel):
 
     emd_last_date: Optional[str] = None
     inspection_date_info: Optional[str] = None
-    auction_date: str
+    auction_date: Optional[str] = None
 
     authorized_officer_name: Optional[str] = None
     contact_phone: Optional[str] = None

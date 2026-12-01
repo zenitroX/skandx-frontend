@@ -1,15 +1,17 @@
 
 """
-PyMuPDF (fitz) smart router to discriminate digital text PDFs from scanned PDFs
+PyMuPDF + pdfplumber smart router to discriminate digital text PDFs from scanned PDFs
 and legacy-encoded Tamil newspaper clippings.
-Routes digital PDFs to text prompts (~70% token savings) and scanned/image documents
-to Gemini Multimodal Vision.
+Routes digital PDFs to Tier-1 fast text/table/image extraction and scanned/image
+documents to Tier-2 open-source RapidOCR.
 """
 
+import hashlib
+import io
 import logging
 import mimetypes
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 from typing import List, Optional, Union
@@ -33,7 +35,7 @@ class RoutePath(str, Enum):
 
 @dataclass
 class RoutedDocument:
-    """Routing metadata and payload ready for LLM consumption."""
+    """Routing metadata and payload ready for LLM/OCR consumption."""
     route: RoutePath
     mime_type: str
     text_content: Optional[str] = None
@@ -41,6 +43,88 @@ class RoutedDocument:
     file_path: Optional[str] = None
     page_count: int = 1
     reason: str = ""
+    content_sha256: Optional[str] = None
+    extracted_images: List[bytes] = field(default_factory=list)
+    extracted_tables: List[List[str]] = field(default_factory=list)
+
+
+def _extract_pdfplumber_tables(
+    file_bytes: Optional[bytes] = None,
+    file_path: Optional[str] = None,
+) -> List[List[str]]:
+    """Tier-1 pdfplumber table extraction for structured bank auction notice tables."""
+    try:
+        import pdfplumber
+    except ImportError:
+        return []
+
+    rows: List[List[str]] = []
+    try:
+        src = io.BytesIO(file_bytes) if file_bytes else file_path
+        if not src:
+            return []
+        with pdfplumber.open(src) as pdf:
+            for page in pdf.pages:
+                for table in page.extract_tables() or []:
+                    for row in table:
+                        cleaned = [str(cell).strip().replace("\n", " ") for cell in (row or []) if cell and str(cell).strip()]
+                        if cleaned:
+                            rows.append(cleaned)
+    except Exception as exc:
+        logger.debug("pdfplumber table extraction skipped: %s", exc)
+    return rows
+
+
+def compress_image_bytes(img_bytes: bytes, max_dim: int = 1280, quality: int = 80) -> Optional[bytes]:
+    """Compress and optionally resize raw image bytes to JPEG using PyMuPDF (no raw bytea bloat)."""
+    if not img_bytes or fitz is None:
+        return img_bytes or None
+    try:
+        pix = fitz.Pixmap(img_bytes)
+        if pix.width < 80 or pix.height < 80:
+            return None  # Skip tiny UI icons / spacer images
+        if pix.n - pix.alpha > 3:  # CMYK or non-RGB colorspace
+            pix = fitz.Pixmap(fitz.csRGB, pix)
+        elif pix.alpha:
+            pix = fitz.Pixmap(pix, 0)  # Drop alpha channel for JPEG
+        if pix.width > max_dim or pix.height > max_dim:
+            scale = min(max_dim / pix.width, max_dim / pix.height)
+            mat = fitz.Matrix(scale, scale)
+            pix = fitz.Pixmap(pix, mat) if hasattr(fitz, "Matrix") else pix
+        return pix.tobytes("jpeg", jpg_quality=quality)
+    except Exception as exc:
+        logger.debug("Image compression skipped (%s); returning original bytes.", exc)
+        return img_bytes
+
+
+def _extract_embedded_images(doc, max_images: int = 6) -> List[bytes]:
+    """Tier-1 PyMuPDF embedded image extraction with size filtering and JPEG compression."""
+    images: List[bytes] = []
+    seen_xrefs = set()
+    for pno in range(len(doc)):
+        if len(images) >= max_images:
+            break
+        try:
+            for img_info in doc[pno].get_images(full=True):
+                xref = img_info[0]
+                if xref in seen_xrefs:
+                    continue
+                seen_xrefs.add(xref)
+                base_img = doc.extract_image(xref)
+                raw = base_img.get("image")
+                if not raw or len(raw) < 4096:
+                    continue
+                w, h = base_img.get("width", 0), base_img.get("height", 0)
+                if w and h and (w < 80 or h < 80):
+                    continue
+                compressed = compress_image_bytes(raw)
+                if compressed:
+                    images.append(compressed)
+                    if len(images) >= max_images:
+                        break
+        except Exception as exc:
+            logger.debug("Image extraction failed on page %d: %s", pno + 1, exc)
+    return images
 
 
 # Keywords indicating genuine SARFAESI sale notice text
@@ -128,6 +212,8 @@ def route_document(
             else:
                 resolved_mime = "application/pdf"
 
+    content_sha256 = hashlib.sha256(file_bytes).hexdigest() if file_bytes else None
+
     # Identify if image
     ext = Path(file_name or "").suffix.lower()
     is_image = ext in (".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff", ".bmp") or (
@@ -135,6 +221,7 @@ def route_document(
     )
 
     if is_image:
+        compressed_img = compress_image_bytes(file_bytes) if file_bytes else None
         return RoutedDocument(
             route=RoutePath.MULTIMODAL_VISION,
             mime_type=resolved_mime or "image/jpeg",
@@ -142,6 +229,8 @@ def route_document(
             file_path=file_path_str,
             page_count=1,
             reason="Image notice file (newspaper clipping) routes to Multimodal Vision",
+            content_sha256=content_sha256,
+            extracted_images=[compressed_img] if compressed_img else [],
         )
 
     # If PyMuPDF is not installed, fallback to vision for PDFs
@@ -154,9 +243,10 @@ def route_document(
             file_path=file_path_str,
             page_count=1,
             reason="PyMuPDF unavailable; falling back to Multimodal Vision",
+            content_sha256=content_sha256,
         )
 
-    # Process PDF with PyMuPDF
+    # Process PDF with PyMuPDF (Tier-1: Fast digital text + embedded image extraction)
     try:
         if file_bytes:
             doc = fitz.open(stream=file_bytes, filetype="pdf")
@@ -176,11 +266,16 @@ def route_document(
 
         has_sarfaesi_keywords = any(kw in lower_text for kw in SARFAESI_KEYWORDS)
         legacy_tamil = has_legacy_tamil_encoding(doc, full_text)
+        embedded_images = _extract_embedded_images(doc)
 
         doc.close()
 
         # Decision rule: >= 300 alphanumeric chars, has keywords, and no legacy fonts
         if alphanumeric_count >= 300 and has_sarfaesi_keywords and not legacy_tamil:
+            extracted_tables = _extract_pdfplumber_tables(file_bytes=file_bytes, file_path=file_path_str)
+            if extracted_tables:
+                table_text = "\n".join(" | ".join(r) for r in extracted_tables)
+                full_text = f"{full_text}\n\n[EXTRACTED_TABLES]\n{table_text}"
             return RoutedDocument(
                 route=RoutePath.DIGITAL_TEXT,
                 mime_type="text/plain",
@@ -189,6 +284,9 @@ def route_document(
                 file_path=file_path_str,
                 page_count=page_count,
                 reason=f"Digital PDF with {alphanumeric_count} chars and SARFAESI keywords",
+                content_sha256=content_sha256,
+                extracted_images=embedded_images,
+                extracted_tables=extracted_tables,
             )
         else:
             reasons = []
@@ -206,6 +304,8 @@ def route_document(
                 file_path=file_path_str,
                 page_count=page_count,
                 reason=f"Scanned / legacy PDF: {', '.join(reasons)}",
+                content_sha256=content_sha256,
+                extracted_images=embedded_images,
             )
 
     except Exception as e:
@@ -217,6 +317,7 @@ def route_document(
             file_path=file_path_str,
             page_count=1,
             reason=f"PyMuPDF parse error ({e}); falling back to Multimodal Vision",
+            content_sha256=content_sha256,
         )
 
 
