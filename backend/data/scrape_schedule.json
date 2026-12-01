@@ -1,0 +1,9 @@
+{
+  "id": "default",
+  "enabled": true,
+  "interval_hours": 24,
+  "portal": "all",
+  "last_scheduled_run_at": null,
+  "updated_at": "2026-12-01T08:51:41Z",
+  "updated_by": "admin@skandx.com"
+}

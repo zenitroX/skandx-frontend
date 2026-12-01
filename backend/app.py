@@ -30,6 +30,7 @@ import hashlib
 import socket
 import ipaddress
 from collections import deque
+from collections import deque
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -420,6 +421,7 @@ _leads_lock = threading.Lock()
 _auctions_lock = threading.Lock()
 _crawler_lock = threading.Lock()
 _crawler_running = False
+_crawler_logs = deque(maxlen=100)
 _rate_limit_lock = threading.Lock()
 _contact_rate_limits = {}  # ip -> list of timestamps
 _login_rate_limits = {}  # ip -> list of timestamps
@@ -1020,6 +1022,197 @@ def get_raw_auctions():
 
     return [], "OFFLINE_EMPTY"
 
+def _create_queued_scrape_run(portal: str = "all", trigger_source: str = "admin_api"):
+    """Insert a 'queued' row in Supabase scrape_runs before dispatching GitHub Actions."""
+    if not SUPABASE_URL or not SUPABASE_KEY or not circuit_breaker.allow_request():
+        return None
+    try:
+        req = urllib.request.Request(
+            f"{SUPABASE_URL}/rest/v1/scrape_runs",
+            data=json.dumps({
+                "trigger_source": trigger_source,
+                "portal": portal,
+                "status": "queued",
+            }).encode("utf-8"),
+            headers={
+                "apikey": SUPABASE_KEY,
+                "Authorization": f"Bearer {SUPABASE_KEY}",
+                "Content-Type": "application/json",
+                "Prefer": "return=representation",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=4) as resp:
+            rows = json.loads(resp.read().decode("utf-8"))
+            circuit_breaker.record_success()
+            if isinstance(rows, list) and rows:
+                return rows[0].get("id")
+    except Exception:
+        circuit_breaker.record_failure()
+    return None
+
+
+def _fetch_scrape_runs(limit: int = 20):
+    """Fetch recent scrape_runs rows from Supabase for the Admin status panel."""
+    if not SUPABASE_URL or not SUPABASE_KEY or not circuit_breaker.allow_request():
+        return []
+    try:
+        req = urllib.request.Request(
+            f"{SUPABASE_URL}/rest/v1/scrape_runs?select=*&order=started_at.desc&limit={limit}",
+            headers={
+                "apikey": SUPABASE_KEY,
+                "Authorization": f"Bearer {SUPABASE_KEY}",
+                "Accept": "application/json",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=4) as resp:
+            rows = json.loads(resp.read().decode("utf-8"))
+            circuit_breaker.record_success()
+            return rows if isinstance(rows, list) else []
+    except Exception:
+        circuit_breaker.record_failure()
+        return []
+
+
+_ALLOWED_SCHEDULE_INTERVALS = (1, 4, 6, 8, 12, 24)
+_ALLOWED_SCRAPE_PORTALS = ("all", "baanknet", "banks", "canara", "iob", "sbi", "c1")
+
+
+def _default_scrape_schedule():
+    return {
+        "id": "default",
+        "enabled": True,
+        "interval_hours": 8,
+        "portal": "all",
+        "last_scheduled_run_at": None,
+        "updated_at": None,
+        "updated_by": None,
+    }
+
+
+def _fetch_scrape_schedule():
+    """Load admin-configured scrape schedule from Supabase `scrape_settings` or local fallback."""
+    local_file = DATA_DIR / "scrape_schedule.json"
+    if SUPABASE_URL and SUPABASE_KEY and circuit_breaker.allow_request():
+        try:
+            req = urllib.request.Request(
+                f"{SUPABASE_URL}/rest/v1/scrape_settings?id=eq.default&select=*&limit=1",
+                headers={
+                    "apikey": SUPABASE_KEY,
+                    "Authorization": f"Bearer {SUPABASE_KEY}",
+                    "Accept": "application/json",
+                },
+            )
+            with urllib.request.urlopen(req, timeout=4) as resp:
+                rows = json.loads(resp.read().decode("utf-8"))
+                circuit_breaker.record_success()
+                if isinstance(rows, list) and rows:
+                    return rows[0]
+        except Exception:
+            circuit_breaker.record_failure()
+
+    if local_file.exists():
+        try:
+            return {**_default_scrape_schedule(), **json.loads(local_file.read_text(encoding="utf-8"))}
+        except Exception:
+            pass
+    return _default_scrape_schedule()
+
+
+def _save_scrape_schedule(updates: dict):
+    """Persist admin-updated scrape schedule to local file and Supabase `scrape_settings`."""
+    current = _fetch_scrape_schedule()
+    enabled = bool(updates.get("enabled", current.get("enabled", True)))
+    interval_hours = int(updates.get("interval_hours", current.get("interval_hours", 8)))
+    if interval_hours not in _ALLOWED_SCHEDULE_INTERVALS:
+        raise ValueError(f"interval_hours must be one of {_ALLOWED_SCHEDULE_INTERVALS}")
+    portal = str(updates.get("portal", current.get("portal", "all")) or "all").strip().lower()
+    if portal not in _ALLOWED_SCRAPE_PORTALS:
+        raise ValueError(f"portal must be one of {_ALLOWED_SCRAPE_PORTALS}")
+
+    updated_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    record = {
+        "id": "default",
+        "enabled": enabled,
+        "interval_hours": interval_hours,
+        "portal": portal,
+        "last_scheduled_run_at": current.get("last_scheduled_run_at"),
+        "updated_at": updated_at,
+        "updated_by": updates.get("updated_by") or "admin",
+    }
+
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    (DATA_DIR / "scrape_schedule.json").write_text(json.dumps(record, indent=2), encoding="utf-8")
+
+    if SUPABASE_URL and SUPABASE_KEY and circuit_breaker.allow_request():
+        try:
+            req = urllib.request.Request(
+                f"{SUPABASE_URL}/rest/v1/scrape_settings?on_conflict=id",
+                data=json.dumps({
+                    "id": "default",
+                    "enabled": enabled,
+                    "interval_hours": interval_hours,
+                    "portal": portal,
+                    "updated_at": updated_at,
+                    "updated_by": record["updated_by"],
+                }).encode("utf-8"),
+                headers={
+                    "apikey": SUPABASE_KEY,
+                    "Authorization": f"Bearer {SUPABASE_KEY}",
+                    "Content-Type": "application/json",
+                    "Prefer": "resolution=merge-duplicates,return=representation",
+                },
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=4) as resp:
+                rows = json.loads(resp.read().decode("utf-8"))
+                circuit_breaker.record_success()
+                if isinstance(rows, list) and rows:
+                    return rows[0]
+        except Exception:
+            circuit_breaker.record_failure()
+
+    return record
+
+
+def _dispatch_github_scrape_workflow(portal: str = "all", run_id: str = ""):
+    """Trigger GitHub Actions `.github/workflows/scrape.yml` via workflow_dispatch in <1s."""
+    gh_token = os.getenv("GITHUB_DISPATCH_TOKEN") or os.getenv("GITHUB_TOKEN", "")
+    gh_repo = os.getenv("GITHUB_REPOSITORY", "").strip()
+    gh_ref = os.getenv("GITHUB_WORKFLOW_REF", "main").strip() or "main"
+    if not gh_token or not gh_repo:
+        return False, "GITHUB_DISPATCH_TOKEN or GITHUB_REPOSITORY not configured"
+
+    url = f"https://api.github.com/repos/{gh_repo}/actions/workflows/scrape.yml/dispatches"
+    payload = json.dumps({
+        "ref": gh_ref,
+        "inputs": {
+            "portal": portal,
+            "run_id": run_id or "",
+            "trigger_source": "admin_api",
+        },
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=payload,
+        headers={
+            "Authorization": f"Bearer {gh_token}",
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "SKANDX-Backend/2.2",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            return resp.status in (200, 201, 204), f"HTTP {resp.status}"
+    except urllib.error.HTTPError as e:
+        return False, f"GitHub API HTTP {e.code}"
+    except Exception as e:
+        return False, str(e)
+
+
 class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
     def address_string(self):
         # Windows reverse-DNS freeze fix (instant 0ms localhost latency)
@@ -1257,7 +1450,35 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self.wfile.write(payload)
             return
 
-        # Route 3b: Customer /api/v1/me/leads (Protected by customer Supabase JWT, excludes internal notes)
+        # Route 3b: Admin /api/scrape/runs (Protected: Recent ingestion job runs from Supabase scrape_runs)
+        elif path == "/api/scrape/runs":
+            if not self.check_admin_auth():
+                self.send_unauthorized()
+                return
+            runs = _fetch_scrape_runs(limit=20)
+            with _crawler_lock:
+                logs_snapshot = list(_crawler_logs)
+                running_snapshot = _crawler_running
+            self._send_json(200, {
+                "status": "success",
+                "runs": runs,
+                "local_crawler_running": running_snapshot,
+                "logs": logs_snapshot,
+            })
+            return
+
+        # Route 3b2: Admin /api/scrape/schedule (Protected: Get admin-configured auto-scrape schedule)
+        elif path == "/api/scrape/schedule":
+            if not self.check_admin_auth():
+                self.send_unauthorized()
+                return
+            self._send_json(200, {
+                "status": "success",
+                "schedule": _fetch_scrape_schedule(),
+            })
+            return
+
+        # Route 3c: Customer /api/v1/me/leads (Protected by customer Supabase JWT, excludes internal notes)
         elif path == "/api/v1/me/leads":
             user_id = verify_customer_jwt(self.headers.get("Authorization", ""))
             if not user_id:
@@ -1651,10 +1872,42 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self._handle_admin_property_update(post_data)
             return
 
-        # Route: POST /api/scrape/trigger (Protected: Triggers crawler job with concurrency lock)
+        # Route: POST /api/scrape/trigger (Protected: Dispatches GitHub Actions scrape.yml or local fallback)
         elif self.path == "/api/scrape/trigger":
             if not self.check_admin_auth():
                 self.send_unauthorized()
+                return
+
+            try:
+                body = json.loads(post_data.decode("utf-8")) if post_data else {}
+            except Exception:
+                body = {}
+            portal = str(body.get("portal", "all") or "all").strip().lower()
+            if portal not in ("all", "baanknet", "banks", "canara", "iob", "sbi", "c1"):
+                portal = "all"
+
+            gh_token = os.getenv("GITHUB_DISPATCH_TOKEN") or os.getenv("GITHUB_TOKEN", "")
+            gh_repo = os.getenv("GITHUB_REPOSITORY", "").strip()
+
+            if gh_token and gh_repo:
+                run_id = _create_queued_scrape_run(portal=portal, trigger_source="admin_api") or ""
+                ok, detail = _dispatch_github_scrape_workflow(portal=portal, run_id=run_id)
+                if not ok:
+                    self._send_json(502, {
+                        "status": "error",
+                        "message": f"Failed to dispatch GitHub Actions scraper: {detail}",
+                        "run_id": run_id or None,
+                    })
+                    return
+
+                self._send_json(202, {
+                    "status": "queued",
+                    "dispatch_mode": "github_actions",
+                    "portal": portal,
+                    "run_id": run_id or None,
+                    "message": "Scraper workflow queued on GitHub Actions.",
+                    "timestamp": int(time.time()),
+                })
                 return
 
             global _crawler_running
@@ -1672,34 +1925,49 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
                     self.wfile.write(conflict_body)
                     return
                 _crawler_running = True
+                _crawler_logs.clear()
+                _crawler_logs.append(f"[{time.strftime('%H:%M:%S')}] Starting local ingestion pipeline (portal={portal})...")
 
             def run_crawler():
                 global _crawler_running
                 try:
                     script = BASE_DIR / "ingestion" / "main.py"
-                    subprocess.run([sys.executable, str(script), "--scrape-all"], check=False)
+                    proc = subprocess.Popen(
+                        [sys.executable, "-u", str(script), "--scrape-all", "--portal", portal, "--trigger-source", "admin_api"],
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.STDOUT,
+                        text=True,
+                        encoding="utf-8",
+                        errors="replace",
+                        bufsize=1,
+                    )
+                    if proc.stdout:
+                        for raw_line in proc.stdout:
+                            clean_line = raw_line.rstrip()
+                            if clean_line:
+                                print(clean_line)
+                                with _crawler_lock:
+                                    _crawler_logs.append(clean_line)
+                    rc = proc.wait()
+                    with _crawler_lock:
+                        _crawler_logs.append(f"[{time.strftime('%H:%M:%S')}] Ingestion process finished (exit code {rc}).")
                 except Exception as e:
                     print(f"[Crawler Run Error]: {e}")
+                    with _crawler_lock:
+                        _crawler_logs.append(f"[Crawler Run Error]: {e}")
                 finally:
                     with _crawler_lock:
                         _crawler_running = False
 
             threading.Thread(target=run_crawler, daemon=True).start()
 
-            payload = json.dumps({
+            self._send_json(202, {
                 "status": "started",
-                "message": "Background web scraping job triggered across partner bank portals.",
-                "timestamp": int(time.time())
-            }).encode("utf-8")
-
-            self.send_response(202)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Length", str(len(payload)))
-            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, private")
-            self.send_header("Pragma", "no-cache")
-            self.send_cors_headers()
-            self.end_headers()
-            self.wfile.write(payload)
+                "dispatch_mode": "local_subprocess",
+                "portal": portal,
+                "message": "Background web scraping job triggered locally.",
+                "timestamp": int(time.time()),
+            })
             return
 
         # 404 Not Found
@@ -1776,6 +2044,22 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
 
         if path == "/api/admin/properties":
             self._handle_admin_property_update(raw_body)
+            return
+
+        if path == "/api/scrape/schedule":
+            if not self.check_admin_auth():
+                self.send_unauthorized()
+                return
+            try:
+                body = json.loads(raw_body.decode("utf-8")) if raw_body else {}
+                saved = _save_scrape_schedule(body)
+            except ValueError as ve:
+                self._send_json(400, {"error": "Validation failed", "message": str(ve)})
+                return
+            except Exception as e:
+                self._send_json(400, {"error": "Invalid request", "message": str(e)})
+                return
+            self._send_json(200, {"status": "success", "schedule": saved})
             return
 
         if path == "/api/admin/leads":

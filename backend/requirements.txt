@@ -7,8 +7,11 @@ httpx>=0.28.0
 tenacity>=9.0.0
 rich>=13.9.0
 
-# Open-Source PDF & OCR
+# Open-Source PDF & OCR (Zero Paid API Keys)
 pymupdf>=1.25.0
+pdfplumber>=0.11.0
+rapidocr-onnxruntime>=1.4.0
+dateparser>=1.2.0
 
 # Web Scraping Engine
 playwright>=1.49.0

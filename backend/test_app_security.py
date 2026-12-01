@@ -981,6 +981,99 @@ def test_public_stats_endpoint_returns_computed_metrics(api_server, monkeypatch)
     assert body["data"]["registered_buyers"] is None
 
 
+def test_scrape_runs_requires_auth_and_returns_no_store(api_server, monkeypatch):
+    """GET /api/scrape/runs must require admin authentication and emit Cache-Control: no-store."""
+    req_unauth = urllib.request.Request(f"{api_server}/api/scrape/runs")
+    with pytest.raises(urllib.error.HTTPError) as exc_info:
+        urllib.request.urlopen(req_unauth, timeout=5)
+    assert exc_info.value.code == 401
+
+    monkeypatch.setattr("backend.app._fetch_scrape_runs", lambda limit=20: [{"id": "run-1", "status": "completed"}])
+    token = generate_admin_token()
+    req_auth = urllib.request.Request(
+        f"{api_server}/api/scrape/runs",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    with urllib.request.urlopen(req_auth, timeout=5) as resp:
+        assert resp.status == 200
+        assert "no-store" in (resp.headers.get("Cache-Control") or "").lower()
+        body = json.loads(resp.read().decode("utf-8"))
+        assert body["status"] == "success"
+        assert len(body["runs"]) == 1
+
+
+def test_scrape_trigger_dispatches_github_actions_when_configured(api_server, monkeypatch):
+    """POST /api/scrape/trigger dispatches workflow_dispatch in <1s when GitHub env vars are set."""
+    monkeypatch.setenv("GITHUB_DISPATCH_TOKEN", "ghp_dummy_test_token")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "rajkrish63/real-state-action")
+    monkeypatch.setattr("backend.app._create_queued_scrape_run", lambda portal="all", trigger_source="admin_api": "run-xyz")
+    monkeypatch.setattr("backend.app._dispatch_github_scrape_workflow", lambda portal="all", run_id="": (True, "HTTP 204"))
+
+    token = generate_admin_token()
+    req = urllib.request.Request(
+        f"{api_server}/api/scrape/trigger",
+        data=json.dumps({"portal": "baanknet"}).encode("utf-8"),
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=5) as resp:
+        assert resp.status == 202
+        body = json.loads(resp.read().decode("utf-8"))
+        assert body["status"] == "queued"
+        assert body["dispatch_mode"] == "github_actions"
+        assert body["portal"] == "baanknet"
+        assert body["run_id"] == "run-xyz"
+
+
+def test_admin_scrape_schedule_get_and_patch(api_server, monkeypatch, tmp_path):
+    """GET and PATCH /api/scrape/schedule must require admin auth and validate/persist interval_hours."""
+    monkeypatch.setattr("backend.app.DATA_DIR", tmp_path)
+    monkeypatch.setattr("backend.app.SUPABASE_URL", "")
+    monkeypatch.setattr("backend.app.SUPABASE_KEY", "")
+
+    # Unauthenticated GET must fail
+    with pytest.raises(urllib.error.HTTPError) as exc_info:
+        urllib.request.urlopen(urllib.request.Request(f"{api_server}/api/scrape/schedule"), timeout=5)
+    assert exc_info.value.code == 401
+
+    token = generate_admin_token()
+    # PATCH valid schedule
+    patch_req = urllib.request.Request(
+        f"{api_server}/api/scrape/schedule",
+        data=json.dumps({"enabled": False, "interval_hours": 12, "portal": "baanknet"}).encode("utf-8"),
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+        method="PATCH",
+    )
+    with urllib.request.urlopen(patch_req, timeout=5) as resp:
+        assert resp.status == 200
+        body = json.loads(resp.read().decode("utf-8"))
+        assert body["schedule"]["enabled"] is False
+        assert body["schedule"]["interval_hours"] == 12
+        assert body["schedule"]["portal"] == "baanknet"
+
+    # GET returns persisted schedule
+    get_req = urllib.request.Request(
+        f"{api_server}/api/scrape/schedule",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    with urllib.request.urlopen(get_req, timeout=5) as resp:
+        assert resp.status == 200
+        body = json.loads(resp.read().decode("utf-8"))
+        assert body["schedule"]["enabled"] is False
+        assert body["schedule"]["interval_hours"] == 12
+
+    # Invalid interval_hours returns 400
+    bad_req = urllib.request.Request(
+        f"{api_server}/api/scrape/schedule",
+        data=json.dumps({"interval_hours": 99}).encode("utf-8"),
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+        method="PATCH",
+    )
+    with pytest.raises(urllib.error.HTTPError) as bad_exc:
+        urllib.request.urlopen(bad_req, timeout=5)
+    assert bad_exc.value.code == 400
+
+
 
 
 
