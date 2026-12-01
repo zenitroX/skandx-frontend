@@ -53,97 +53,102 @@ export default function AdminLoginView({ onLoginSuccess, onReturnToCustomer }) {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
-      <Card className="w-full max-w-md border-slate-800 bg-slate-900 text-slate-100 shadow-none rounded-lg">
-        <CardHeader className="space-y-2">
-          <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-slate-400">
-            <ShieldCheck className="size-4 text-emerald-400" />
-            <span>SKANDX Verification Desk</span>
+    <div className="min-h-screen bg-background text-foreground flex flex-col items-center justify-center p-4 sm:p-6">
+      <div className="w-full max-w-md space-y-5">
+        <div className="flex items-center justify-between px-1">
+          <div className="flex items-center gap-2.5">
+            <span className="font-serif text-xl font-semibold tracking-tight text-foreground">
+              skandX
+            </span>
+            <span className="h-4 w-px bg-border" />
+            <span className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+              Admin Desk
+            </span>
           </div>
-          <CardTitle className="font-serif text-2xl font-medium text-white">
-            Admin Sign In
-          </CardTitle>
-          <CardDescription className="text-slate-400">
-            Authenticate to review scraped SARFAESI notices, manage buyer leads, and trigger crawlers.
-          </CardDescription>
-        </CardHeader>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
+            <ShieldCheck className="size-3.5" />
+            Verified Portal
+          </span>
+        </div>
 
-        <CardContent className="space-y-4">
-          {error && (
-            <div
-              role="alert"
-              className="rounded-md border border-red-900/60 bg-red-950/60 px-3 py-2 text-xs text-red-200"
-            >
-              {error}
-            </div>
-          )}
+        <Card className="w-full border-border bg-card text-card-foreground shadow-xs rounded-xl">
+          <CardHeader className="space-y-1.5 border-b border-border pb-4">
+            <CardTitle className="font-serif text-2xl font-medium text-foreground">
+              Admin Sign In
+            </CardTitle>
+            <CardDescription className="text-sm text-muted-foreground">
+              Authenticate to review scraped SARFAESI notices, manage buyer leads, and trigger crawlers.
+            </CardDescription>
+          </CardHeader>
 
-          <form onSubmit={handleSubmit} className="space-y-3.5">
-            <div className="space-y-1.5">
-              <Label htmlFor="admin-email" className="text-slate-300">
-                Admin Email
-              </Label>
-              <Input
-                id="admin-email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@skandx.com"
-                required
-                className="border-slate-700 bg-slate-950 text-white placeholder:text-slate-500"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="admin-password" className="text-slate-300">
-                Password
-              </Label>
-              <Input
-                id="admin-password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                className="border-slate-700 bg-slate-950 text-white placeholder:text-slate-500"
-              />
-            </div>
-
-            <Button
-              type="submit"
-              disabled={isLoading}
-              className="w-full bg-white text-slate-950 hover:bg-slate-200"
-            >
-              {isLoading ? 'Authenticating...' : 'Sign in to Admin Desk'}
-            </Button>
-
-            {import.meta.env.DEV && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handleUseDemoCreds}
-                className="w-full text-xs text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+          <CardContent className="pt-5 space-y-4">
+            {error && (
+              <div
+                role="alert"
+                className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700"
               >
-                <KeyRound className="size-3.5" />
-                Autofill demo credentials (dev)
-              </Button>
+                {error}
+              </div>
             )}
-          </form>
 
-          {onReturnToCustomer && (
-            <div className="border-t border-slate-800 pt-3">
-              <button
-                type="button"
-                onClick={onReturnToCustomer}
-                className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-200"
-              >
-                <ArrowLeft className="size-3.5" />
-                Return to customer marketplace
-              </button>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="admin-email">Admin Email</Label>
+                <Input
+                  id="admin-email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="admin@skandx.com"
+                  required
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="admin-password">Password</Label>
+                <Input
+                  id="admin-password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter your password"
+                  required
+                />
+              </div>
+
+              <Button type="submit" disabled={isLoading} className="w-full">
+                {isLoading ? 'Authenticating...' : 'Sign in to Admin Desk'}
+              </Button>
+
+              {import.meta.env.DEV && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleUseDemoCreds}
+                  className="w-full text-xs"
+                >
+                  <KeyRound className="size-3.5" />
+                  Autofill demo credentials (dev)
+                </Button>
+              )}
+            </form>
+
+            {onReturnToCustomer && (
+              <div className="border-t border-border pt-3.5">
+                <button
+                  type="button"
+                  onClick={onReturnToCustomer}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  <ArrowLeft className="size-3.5" />
+                  Return to customer marketplace
+                </button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
