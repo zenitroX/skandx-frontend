@@ -16,13 +16,7 @@ from enum import Enum
 from pathlib import Path
 from typing import List, Optional, Union
 
-try:
-    import pymupdf as fitz
-except ImportError:
-    try:
-        import fitz
-    except ImportError:
-        fitz = None
+import pymupdf as fitz
 
 logger = logging.getLogger("auction_engine.router")
 
@@ -76,9 +70,27 @@ def _extract_pdfplumber_tables(
 
 
 def compress_image_bytes(img_bytes: bytes, max_dim: int = 1280, quality: int = 80) -> Optional[bytes]:
-    """Compress and optionally resize raw image bytes to JPEG using PyMuPDF (no raw bytea bloat)."""
-    if not img_bytes or fitz is None:
-        return img_bytes or None
+    """Compress and optionally resize raw image bytes to JPEG using Pillow/PyMuPDF (no raw bytea bloat)."""
+    if not img_bytes:
+        return None
+    try:
+        from PIL import Image
+
+        with Image.open(io.BytesIO(img_bytes)) as img:
+            if img.width < 80 or img.height < 80:
+                return None  # Skip tiny UI icons / spacer images
+            if img.mode != "RGB":
+                img = img.convert("RGB")
+            if img.width > max_dim or img.height > max_dim:
+                img.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
+            buf = io.BytesIO()
+            img.save(buf, format="JPEG", quality=quality, optimize=True)
+            return buf.getvalue()
+    except ImportError:
+        pass
+    except Exception as exc:
+        logger.debug("Pillow image compression skipped (%s); trying PyMuPDF.", exc)
+
     try:
         pix = fitz.Pixmap(img_bytes)
         if pix.width < 80 or pix.height < 80:
@@ -87,10 +99,6 @@ def compress_image_bytes(img_bytes: bytes, max_dim: int = 1280, quality: int = 8
             pix = fitz.Pixmap(fitz.csRGB, pix)
         elif pix.alpha:
             pix = fitz.Pixmap(pix, 0)  # Drop alpha channel for JPEG
-        if pix.width > max_dim or pix.height > max_dim:
-            scale = min(max_dim / pix.width, max_dim / pix.height)
-            mat = fitz.Matrix(scale, scale)
-            pix = fitz.Pixmap(pix, mat) if hasattr(fitz, "Matrix") else pix
         return pix.tobytes("jpeg", jpg_quality=quality)
     except Exception as exc:
         logger.debug("Image compression skipped (%s); returning original bytes.", exc)
@@ -133,8 +141,10 @@ SARFAESI_KEYWORDS = ("reserve", "emd", "sarfaesi", "survey")
 # Known non-Unicode legacy Tamil font names used in Indian regional newspapers & deeds
 LEGACY_TAMIL_FONTS = (
     "bamini",
-    "tab",
+    "tab_",
+    "tab-",
     "tam_",
+    "tam-",
     "senthamil",
     "vanavil",
     "kamban",
@@ -142,7 +152,6 @@ LEGACY_TAMIL_FONTS = (
     "shree",
     "dinamani",
     "vikatan",
-    "tamil",
 )
 
 
@@ -233,19 +242,6 @@ def route_document(
             extracted_images=[compressed_img] if compressed_img else [],
         )
 
-    # If PyMuPDF is not installed, fallback to vision for PDFs
-    if fitz is None:
-        logger.warning("PyMuPDF (fitz) is not installed. Routing document to Multimodal Vision.")
-        return RoutedDocument(
-            route=RoutePath.MULTIMODAL_VISION,
-            mime_type=resolved_mime or "application/pdf",
-            file_bytes=file_bytes,
-            file_path=file_path_str,
-            page_count=1,
-            reason="PyMuPDF unavailable; falling back to Multimodal Vision",
-            content_sha256=content_sha256,
-        )
-
     # Process PDF with PyMuPDF (Tier-1: Fast digital text + embedded image extraction)
     try:
         if file_bytes:
@@ -319,31 +315,3 @@ def route_document(
             reason=f"PyMuPDF parse error ({e}); falling back to Multimodal Vision",
             content_sha256=content_sha256,
         )
-
-
-def extract_pdf_images(file_source: Union[str, Path, bytes], min_size_bytes: int = 2048) -> List[bytes]:
-    """
-    Extract embedded property photographs, building plans, and scans from PDF pages.
-    Filters out small icons, borders, or watermark graphics smaller than min_size_bytes.
-    """
-    images = []
-    if not fitz:
-        return images
-    try:
-        if isinstance(file_source, bytes):
-            doc = fitz.open(stream=file_source, filetype="pdf")
-        else:
-            doc = fitz.open(str(file_source))
-
-        for page_idx in range(len(doc)):
-            page = doc[page_idx]
-            for img_info in page.get_images(full=True):
-                xref = img_info[0]
-                base_img = doc.extract_image(xref)
-                img_bytes = base_img.get("image")
-                # Filter out tiny bullets, icons, or horizontal rules (< 2KB)
-                if img_bytes and len(img_bytes) >= min_size_bytes:
-                    images.append(img_bytes)
-    except Exception as e:
-        logger.debug("PDF image extraction notice: %s", e)
-    return images

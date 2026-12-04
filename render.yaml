@@ -24,4 +24,6 @@ services:
       - key: ADMIN_PASSWORD
         sync: false
       - key: ALLOWED_ORIGINS
-        value: https://*.vercel.app,http://localhost:5173,http://localhost:3000
+        value: "*.vercel.app"
+      # Configure TRUSTED_PROXY_IPS, GITHUB_DISPATCH_TOKEN, and GITHUB_REPOSITORY
+      # in the Render dashboard for production rate-limiting and GitHub Actions scrape dispatch.

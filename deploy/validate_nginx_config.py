@@ -123,6 +123,20 @@ def validate_skandx_requirements(content: str, filename: str) -> list[str]:
 
     return failures
 
+def resolve_includes(content: str, root: Path) -> str:
+    """Expand local deploy/ includes so modular configs validate against full requirements."""
+    include_map = {
+        "/etc/nginx/snippets/security-headers.conf": root / "snippets" / "security-headers.conf",
+        "/etc/nginx/sites-enabled/*.conf": root / "skandx.site.conf",
+    }
+    for inc_path, local_path in include_map.items():
+        token = f"include {inc_path};"
+        if token in content and local_path.exists():
+            expanded = resolve_includes(local_path.read_text(encoding="utf-8"), root)
+            content = content.replace(token, expanded)
+    return content
+
+
 def main():
     root = Path(__file__).resolve().parent
     nginx_conf = root / "nginx.conf"
@@ -136,7 +150,8 @@ def main():
             all_passed = False
             continue
             
-        content = conf_path.read_text(encoding="utf-8")
+        raw_content = conf_path.read_text(encoding="utf-8")
+        content = resolve_includes(raw_content, root)
         print(f"\n========================================================")
         print(f"Validating {conf_path.name}...")
         print(f"========================================================")

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Heart, LogOut, PhoneCall, ShieldCheck, User } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -27,6 +27,15 @@ export default function DashboardView({
   const [profileCity, setProfileCity] = useState(user?.city || 'Chennai');
   const [preferredAssetType, setPreferredAssetType] = useState(user?.preferredAssetType || 'Residential');
   const [preferredBudget, setPreferredBudget] = useState(user?.preferredBudget || '₹25L – ₹75L');
+
+  useEffect(() => {
+    setProfileName(user?.isLoggedIn ? user.name || '' : '');
+    setProfileEmail(user?.isLoggedIn ? user.email || '' : '');
+    setProfilePhone(user?.isLoggedIn ? user.phone || '' : '');
+    setProfileCity(user?.city || 'Chennai');
+    setPreferredAssetType(user?.preferredAssetType || 'Residential');
+    setPreferredBudget(user?.preferredBudget || '₹25L – ₹75L');
+  }, [user]);
 
   const savedProperties = (properties || []).filter((p) => (wishlist || []).includes(p.id));
   const currentTab = ['overview', 'saved', 'profile', 'support'].includes(activeTab) ? activeTab : 'saved';
@@ -91,7 +100,7 @@ export default function DashboardView({
               ))}
             </div>
           ) : (
-            <Card className="p-10 text-center shadow-none space-y-3">
+            <Card className="p-10 text-center space-y-3">
               <Heart className="mx-auto size-7 text-muted-foreground" />
               <p className="text-sm font-medium text-foreground">No saved properties yet</p>
               <p className="text-xs text-muted-foreground">
@@ -106,17 +115,17 @@ export default function DashboardView({
 
         <TabsContent value="overview" className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-3">
-            <Card className="shadow-none p-5">
+            <Card className="p-5">
               <p className="text-xs uppercase tracking-wider text-muted-foreground">Saved Listings</p>
               <p className="tabular-nums font-serif text-3xl font-semibold mt-1">{savedProperties.length}</p>
             </Card>
-            <Card className="shadow-none p-5">
+            <Card className="p-5">
               <p className="text-xs uppercase tracking-wider text-muted-foreground">Account Status</p>
               <p className="text-base font-semibold mt-1.5">
                 {user?.isLoggedIn ? 'Signed In' : 'Guest Session'}
               </p>
             </Card>
-            <Card className="shadow-none p-5">
+            <Card className="p-5">
               <p className="text-xs uppercase tracking-wider text-muted-foreground">Advisory Hotline</p>
               <p className="tabular-nums text-base font-semibold mt-1.5">1800 - 202 - SKANDX</p>
             </Card>
@@ -124,7 +133,7 @@ export default function DashboardView({
         </TabsContent>
 
         <TabsContent value="profile">
-          <Card className="max-w-2xl shadow-none">
+          <Card className="max-w-2xl">
             <CardHeader className="flex flex-row items-center justify-between gap-3">
               <CardTitle className="font-serif text-lg font-medium flex items-center gap-2">
                 <User className="size-4" />
@@ -185,7 +194,7 @@ export default function DashboardView({
                       id="prof-asset"
                       value={preferredAssetType}
                       onChange={(e) => setPreferredAssetType(e.target.value)}
-                      className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                     >
                       <option value="All">All Asset Types</option>
                       <option value="Residential">Residential (Flats / Villas)</option>
@@ -200,7 +209,7 @@ export default function DashboardView({
                       id="prof-budget"
                       value={preferredBudget}
                       onChange={(e) => setPreferredBudget(e.target.value)}
-                      className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                     >
                       <option value="Under ₹25L">Under ₹25 Lakhs</option>
                       <option value="₹25L – ₹75L">₹25 Lakhs – ₹75 Lakhs</option>
@@ -221,7 +230,7 @@ export default function DashboardView({
         </TabsContent>
 
         <TabsContent value="support">
-          <Card className="max-w-lg shadow-none">
+          <Card className="max-w-lg">
             <CardHeader>
               <CardTitle className="font-serif text-lg font-medium">SKANDX Advisory Desk</CardTitle>
             </CardHeader>

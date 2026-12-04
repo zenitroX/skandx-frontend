@@ -497,7 +497,7 @@ def test_rapidocr_tier2_extraction_without_gemini_key(tmp_path, monkeypatch):
     assert prop.bank_name == "State Bank of India"
     assert prop.reserve_price_inr == 7500000
     assert prop.emd_amount_inr == 750000
-    assert prop.auction_date == "2026-12-15T11:00:00"
+    assert prop.auction_date == "2026-12-15T11:00:00+05:30"
     assert prop.contact_phone == "9876543210"
     assert prop.bidding_portal_url == "https://baanknet.com"
 
@@ -506,8 +506,8 @@ def test_dateparser_natural_indian_formats():
     """Verify dateparser handles textual months and dot-separated dates."""
     from ocr_pipeline.opensource_extractor import _parse_auction_date
 
-    assert _parse_auction_date("Auction Date: 25 Nov 2026 from 11 AM") == "2026-11-25T11:00:00"
-    assert _parse_auction_date("E-Auction Date: 05.01.2027") == "2027-01-05T11:00:00"
+    assert _parse_auction_date("Auction Date: 25 Nov 2026 from 11 AM") == "2026-11-25T11:00:00+05:30"
+    assert _parse_auction_date("E-Auction Date: 05.01.2027") == "2027-01-05T11:00:00+05:30"
     assert _parse_auction_date("Auction Date: [UNREADABLE]") is None
 
 
@@ -524,3 +524,423 @@ def test_admin_schedule_due_logic():
 
     elapsed = (now - timedelta(hours=8)).isoformat()
     assert is_scheduled_run_due({"enabled": True, "interval_hours": 8, "last_scheduled_run_at": elapsed}, now=now)[0] is True
+
+
+def test_comma_formatted_area_conversion():
+    """Verify comma-formatted area strings parse accurately into square feet."""
+    assert convert_area_description_to_sqft("2,400 Sq.ft") == pytest.approx(2400.0, rel=1e-3)
+    assert convert_area_description_to_sqft("1,250.50 sqft") == pytest.approx(1250.5, rel=1e-3)
+    assert convert_area_description_to_sqft("1,000 Acres") == pytest.approx(43560000.0, rel=1e-3)
+    assert convert_area_description_to_sqft("1,00,000") == pytest.approx(100000.0, rel=1e-3)
+
+
+def test_parse_inr_amount_lone_comma_and_non_positive_reserve():
+    """Verify _parse_inr_amount does not crash on lone comma and extractor rejects reserve <= 0."""
+    from ocr_pipeline.opensource_extractor import OpenSourceAuctionExtractor, _parse_inr_amount
+    from ocr_pipeline.pdf_router import RoutedDocument
+
+    assert _parse_inr_amount("Reserve Price: Rs. ,", ("reserve price",)) is None
+    assert _parse_inr_amount("Reserve Price: Rs. 0", ("reserve price",)) == 0
+
+    routed = RoutedDocument(
+        route=RoutePath.DIGITAL_TEXT,
+        mime_type="text/plain",
+        text_content="STATE BANK OF INDIA\nReserve Price: Rs. 0\nEMD: Rs. 0",
+        page_count=1,
+    )
+    batch = OpenSourceAuctionExtractor().extract(routed)
+    assert batch.properties == []
+
+
+def test_is_document_unchanged_empty_recorded_hash():
+    """Verify is_document_unchanged returns False when recorded_hash is empty or None."""
+    from database.supabase_client import AuctionDatabaseClient
+
+    db = AuctionDatabaseClient(dry_run=True)
+    existing = {
+        "https://bank.sbi/empty_hash.pdf": "",
+        "https://bank.sbi/none_hash.pdf": None,
+    }
+    assert db.is_document_unchanged("https://bank.sbi/empty_hash.pdf", "abc123", existing) is False
+    assert db.is_document_unchanged("https://bank.sbi/none_hash.pdf", None, existing) is False
+    assert (
+        db.is_document_unchanged(
+            "https://bank.sbi/empty_hash.pdf",
+            "abc123",
+            existing,
+            existing_sha_set={"abc123"},
+        )
+        is True
+    )
+
+
+def test_compress_image_bytes_resizing():
+    """Verify compress_image_bytes resizes oversized images to fit within max_dim."""
+    import io
+    from PIL import Image
+    from ocr_pipeline.pdf_router import compress_image_bytes
+
+    large = Image.new("RGB", (2000, 1000), color=(20, 100, 180))
+    buf = io.BytesIO()
+    large.save(buf, format="PNG")
+
+    compressed = compress_image_bytes(buf.getvalue(), max_dim=800, quality=80)
+    assert compressed is not None
+    with Image.open(io.BytesIO(compressed)) as out_img:
+        assert max(out_img.size) <= 800
+        assert out_img.size == (800, 400)
+
+
+def test_upsert_property_preserves_existing_review_and_publication_status():
+    """Verify re-scraping an existing auction_event_hash preserves existing review/publication status."""
+    from unittest.mock import MagicMock
+    from database.supabase_client import AuctionDatabaseClient
+
+    db = AuctionDatabaseClient(dry_run=True)
+    db.dry_run = False
+    mock_client = MagicMock()
+    table = mock_client.table.return_value
+
+    existing_exec = MagicMock()
+    existing_exec.data = [{"review_status": "PUBLISHED", "publication_status": "PUBLISHED"}]
+    table.select.return_value.eq.return_value.limit.return_value.execute.return_value = existing_exec
+
+    upsert_exec = MagicMock()
+    upsert_exec.data = [{"review_status": "PUBLISHED", "publication_status": "PUBLISHED"}]
+    table.upsert.return_value.execute.return_value = upsert_exec
+    db.client = mock_client
+
+    prop = ExtractedAuctionProperty(
+        bank_name="Canara Bank",
+        asset_category=AssetCategory.LAND_PLOT,
+        possession_type=PossessionType.PHYSICAL,
+        survey_numbers=["10/1"],
+        village_or_locality="Perur",
+        district="Coimbatore",
+        area_description="5 Cents",
+        reserve_price_inr=2500000,
+        emd_amount_inr=250000,
+        auction_date="2026-12-20T11:00:00+05:30",
+    )
+    res = db.upsert_property(prop, source_portal="Baanknet")
+    upserted_payload = table.upsert.call_args[0][0]
+    assert upserted_payload["review_status"] == "PUBLISHED"
+    assert upserted_payload["publication_status"] == "PUBLISHED"
+    assert res["review_status"] == "PUBLISHED"
+
+
+def test_opensource_extractor_matches_sf_rs_ts_surveys_and_fingerprint_fallback():
+    """Verify S.F. No., R.S. No., T.S. No. extraction and empty-survey fingerprint fallback."""
+    from ocr_pipeline.opensource_extractor import OpenSourceAuctionExtractor
+    from ocr_pipeline.pdf_router import RoutedDocument
+
+    text = (
+        "STATE BANK OF INDIA SARFAESI E-AUCTION NOTICE\n"
+        "Coimbatore District, S.F. No. 124/2A, R.S. No. 78/2B, T.S. No. 42/1\n"
+        "Reserve Price: Rs. 35,00,000\nEMD: Rs. 3,50,000\nAuction Date: 28/12/2026\n"
+    )
+    routed = RoutedDocument(route=RoutePath.DIGITAL_TEXT, mime_type="text/plain", text_content=text)
+    batch = OpenSourceAuctionExtractor().extract(routed)
+    assert len(batch.properties) == 1
+    assert batch.properties[0].survey_numbers == ["124/2A", "78/2B", "42/1"]
+
+    fp_a = generate_asset_fingerprint("State Bank of India", "Coimbatore", [], fallback_id="Patta 101")
+    fp_b = generate_asset_fingerprint("State Bank of India", "Coimbatore", [], fallback_id="Patta 202")
+    assert fp_a != fp_b
+
+
+def test_pdf_router_unicode_tamil_font_stays_tier1():
+    """Verify Unicode Tamil fonts are not misclassified as legacy Bamini/TAB encodings."""
+    from unittest.mock import MagicMock
+    from ocr_pipeline.pdf_router import has_legacy_tamil_encoding
+
+    unicode_doc = MagicMock()
+    unicode_doc.__len__.return_value = 1
+    unicode_doc.get_page_fonts.return_value = [(1, "ttf", "TrueType", "NotoSansTamil-Regular", "F1", "WinAnsi")]
+    assert has_legacy_tamil_encoding(unicode_doc, "SARFAESI notice text") is False
+
+    legacy_doc = MagicMock()
+    legacy_doc.__len__.return_value = 1
+    legacy_doc.get_page_fonts.return_value = [(1, "ttf", "TrueType", "Bamini", "F1", "WinAnsi")]
+    assert has_legacy_tamil_encoding(legacy_doc, "mojibake") is True
+
+
+def test_process_file_skips_pdf_upload_for_png_image(tmp_path):
+    """Verify process_file does not upload PNG/WEBP image bytes as a PDF to auction-notices."""
+    from unittest.mock import MagicMock
+    from PIL import Image
+    from main import process_file
+
+    img_path = tmp_path / "clipping.png"
+    Image.new("RGB", (120, 120), color=(255, 255, 255)).save(img_path, format="PNG")
+
+    prop = ExtractedAuctionProperty(
+        bank_name="Canara Bank",
+        asset_category=AssetCategory.LAND_PLOT,
+        possession_type=PossessionType.PHYSICAL,
+        survey_numbers=["10/1"],
+        village_or_locality="Perur",
+        district="Coimbatore",
+        area_description="5 Cents",
+        reserve_price_inr=2500000,
+        emd_amount_inr=250000,
+        auction_date="2099-12-20T11:00:00+05:30",
+    )
+    extractor = MagicMock()
+    extractor.extract.return_value = NoticeExtractionBatch(properties=[prop])
+
+    db_client = MagicMock()
+    db_client.is_document_unchanged.return_value = False
+    db_client.upload_notice_and_images.return_value = (None, ["https://cdn.example/img.jpg"])
+    db_client.upsert_property.return_value = {"auction_event_hash": "abc123", "review_status": "NEEDS_MANUAL_REVIEW"}
+
+    extracted, _ = process_file(img_path, extractor=extractor, db_client=db_client, dry_run=False)
+    assert len(extracted) == 1
+    assert db_client.upload_notice_and_images.call_args.kwargs["pdf_bytes"] is None
+
+
+def test_baanknet_map_structured_record():
+    """Verify BaanknetScraper._map_structured_record maps Elasticsearch _source fields cleanly."""
+    from scrapers.baanknet_scraper import BaanknetScraper
+
+    item = {
+        "propertyDetailId": 98765,
+        "bankName": "Indian Bank",
+        "assetCategory": "Residential",
+        "propertyType": "Flat",
+        "propertyPossessionType": "Physical",
+        "borrowerAddress": "Flat 2B, S.F. No. 55/2, Velachery",
+        "districtName": "Chennai",
+        "stateName": "Tamil Nadu",
+        "reservePrice": "4500000",
+        "emdAmount": "450000",
+        "auctionStartTime": "2026-12-28T11:00:00",
+        "builtUpArea": 1200,
+        "measurementAbb": "Sq.ft",
+    }
+    mapped = BaanknetScraper._map_structured_record(item, ["https://cdn.baanknet.com/a.jpg"])
+    assert mapped is not None
+    assert mapped["bank_name"] == "Indian Bank"
+    assert mapped["asset_category"] == "FLAT_APARTMENT"
+    assert mapped["survey_numbers"] == ["55/2"]
+    assert mapped["reserve_price_inr"] == 4500000
+    assert mapped["bidding_portal_url"] == "https://baanknet.com/property-detail/98765"
+
+
+@pytest.mark.asyncio
+async def test_base_scraper_download_file_rejects_non_pdf(tmp_path, monkeypatch):
+    """Verify BaseScraper.download_file rejects HTML responses and oversized files, and blocks private IPs."""
+    import httpx
+    from scrapers.bank_notice_crawler import BankNoticeCrawler
+    from scrapers.base_scraper import validate_public_http_url
+
+    with pytest.raises(ValueError):
+        validate_public_http_url("http://127.0.0.1/secret.pdf")
+    with pytest.raises(ValueError):
+        validate_public_http_url("http://169.254.169.254/latest/meta-data/")
+
+    monkeypatch.setattr(
+        "scrapers.base_scraper.socket.getaddrinfo",
+        lambda host, port: [(2, 1, 6, "", ("93.184.216.34", 0))],
+    )
+
+    def handler(request):
+        if "rebind" in str(request.url):
+            fake_stream = type("S", (), {"get_extra_info": lambda self, k: ("127.0.0.1", 443) if k == "server_addr" else None})()
+            return httpx.Response(200, content=b"%PDF-1.4 secret", extensions={"network_stream": fake_stream})
+        if "oversized" in str(request.url):
+            return httpx.Response(200, content=b"%PDF-1.4 " + b"x" * 100)
+        return httpx.Response(200, content=b"<html><body>Access Denied</body></html>")
+
+    crawler = BankNoticeCrawler(tmp_dir=str(tmp_path))
+    crawler._http_client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+
+    assert await crawler.download_file("https://example.com/notice.pdf", source_tag="test") is None
+    assert await crawler.download_file("https://example.com/oversized.pdf", source_tag="test", max_bytes=20) is None
+    assert await crawler.download_file("https://example.com/rebind.pdf", source_tag="test") is None
+    await crawler._http_client.aclose()
+
+
+def test_filter_bank_targets_and_possession_unknown():
+    """Verify single-portal target filtering and PossessionType.UNKNOWN fallback."""
+    from ocr_pipeline.opensource_extractor import OpenSourceAuctionExtractor
+    from ocr_pipeline.pdf_router import RoutedDocument
+    from scrapers.bank_notice_crawler import DEFAULT_BANK_TARGETS, filter_bank_targets
+
+    sbi_only = filter_bank_targets("sbi")
+    assert len(sbi_only) == 1
+    assert sbi_only[0]["bank_name"] == "State Bank of India"
+    assert len(filter_bank_targets("all")) == len(DEFAULT_BANK_TARGETS)
+
+    routed = RoutedDocument(
+        route=RoutePath.DIGITAL_TEXT,
+        mime_type="text/plain",
+        text_content="CANARA BANK SALE NOTICE\nS.F. No. 12/1, Salem\nReserve Price: Rs. 20,00,000\n",
+    )
+    batch = OpenSourceAuctionExtractor().extract(routed)
+    assert len(batch.properties) == 1
+    assert batch.properties[0].possession_type == PossessionType.UNKNOWN
+
+
+@pytest.mark.asyncio
+async def test_bank_notice_crawler_anchor_matching(tmp_path, monkeypatch):
+    """Verify BankNoticeCrawler filters SARFAESI PDF anchors and closes page.context."""
+    from unittest.mock import AsyncMock, MagicMock
+    from scrapers.bank_notice_crawler import BankNoticeCrawler
+
+    monkeypatch.setattr(
+        "scrapers.base_scraper.socket.getaddrinfo",
+        lambda host, port: [(2, 1, 6, "", ("93.184.216.34", 0))],
+    )
+
+    pdf_anchor = MagicMock()
+    pdf_anchor.get_attribute = AsyncMock(return_value="/docs/sarfaesi_notice_2026.pdf")
+    pdf_anchor.inner_text = AsyncMock(return_value="E-Auction Sale Notice")
+
+    junk_anchor = MagicMock()
+    junk_anchor.get_attribute = AsyncMock(return_value="/about-us.html")
+    junk_anchor.inner_text = AsyncMock(return_value="About Us")
+
+    mock_ctx = MagicMock()
+    mock_ctx.close = AsyncMock()
+    mock_page = MagicMock()
+    mock_page.context = mock_ctx
+    mock_page.goto = AsyncMock()
+    mock_page.query_selector_all = AsyncMock(return_value=[junk_anchor, pdf_anchor])
+    mock_page.close = AsyncMock()
+
+    fake_pdf = tmp_path / "sbi_123.pdf"
+    fake_pdf.write_bytes(b"%PDF-1.4\n")
+
+    crawler = BankNoticeCrawler(
+        targets=[{"key": "sbi", "bank_name": "State Bank of India", "url": "https://sbi.bank.in", "link_pattern": r"sarfaesi.*\.pdf$"}],
+        tmp_dir=str(tmp_path),
+    )
+    crawler.new_page = AsyncMock(return_value=mock_page)
+    crawler.polite_sleep = AsyncMock()
+    crawler.download_file = AsyncMock(return_value=fake_pdf)
+
+    items = [item async for item in crawler.scrape()]
+    assert len(items) == 1
+    assert items[0]["pdf_url"] == "https://sbi.bank.in/docs/sarfaesi_notice_2026.pdf"
+    mock_page.close.assert_awaited_once()
+    mock_ctx.close.assert_awaited_once()
+
+
+def test_scrape_run_tracker_lifecycle():
+    """Verify ScrapeRunTracker start_run, update_progress, and finish_run."""
+    from unittest.mock import MagicMock
+    from database.supabase_client import AuctionDatabaseClient, ScrapeRunTracker
+
+    db = AuctionDatabaseClient(dry_run=True)
+    db.dry_run = False
+    mock_client = MagicMock()
+    insert_exec = MagicMock()
+    insert_exec.data = [{"id": "run-uuid-1"}]
+    mock_client.table.return_value.insert.return_value.execute.return_value = insert_exec
+    db.client = mock_client
+
+    tracker = ScrapeRunTracker(db_client=db, trigger_source="cli", portal="sbi")
+    assert tracker.start_run() == "run-uuid-1"
+    tracker.update_progress(listings_scraped=5, listings_skipped=1, source_results={"bank_crawler": {"scraped": 5}})
+    tracker.finish_run(status="completed", listings_scraped=5, listings_skipped=1)
+
+    update_calls = mock_client.table.return_value.update.call_args_list
+    assert len(update_calls) == 2
+    assert update_calls[1][0][0]["status"] == "completed"
+
+
+@pytest.mark.asyncio
+async def test_site_guard_detects_waf_captcha_and_login_wall():
+    """Verify inspect_page_access detects 403 WAF blocks, CAPTCHA widgets, login walls, and XHR blocks."""
+    from unittest.mock import AsyncMock, MagicMock
+    from scrapers.site_guard import inspect_page_access, inspect_xhr_status
+
+    # 1. Cloudflare 403 block
+    page = MagicMock()
+    page.url = "https://example.bank.in/"
+    page.evaluate = AsyncMock(return_value={"title": "Just a moment...", "textLength": 120, "captcha": [], "passwordField": False})
+    page.context.cookies = AsyncMock(return_value=[])
+    resp = MagicMock()
+    resp.status = 403
+    resp.headers = {"cf-ray": "abc123", "server": "cloudflare"}
+    res = await inspect_page_access(page, resp, requested_url="https://example.bank.in/")
+    assert res["verdict"] == "blocked"
+    assert "Cloudflare" in res["protection"]
+
+    # 2. Login wall redirect
+    page.url = "https://example.bank.in/auth/login"
+    page.evaluate = AsyncMock(return_value={"title": "Sign In", "textLength": 400, "captcha": [], "passwordField": True})
+    resp.status = 200
+    resp.headers = {}
+    res_login = await inspect_page_access(page, resp, requested_url="https://example.bank.in/notices")
+    assert res_login["verdict"] == "login_required"
+
+    # 3. XHR 429 block
+    xhr_block = inspect_xhr_status(429, "https://baanknet.com/api/v1/property/detail/property-filter")
+    assert xhr_block is not None and xhr_block["verdict"] == "blocked"
+
+
+@pytest.mark.asyncio
+async def test_bank_crawler_records_blocked_status_and_baanknet_xhr_block(tmp_path):
+    """Verify BankNoticeCrawler records 'blocked' per target and BaanknetScraper raises on XHR 429."""
+    from unittest.mock import AsyncMock, MagicMock
+    from scrapers.baanknet_scraper import BaanknetScraper
+    from scrapers.bank_notice_crawler import BankNoticeCrawler, get_supported_bank_portals
+    from scrapers.base_scraper import DEFAULT_HEADERS
+    from scrapers.site_guard import PortalAccessError
+
+    assert "Linux" in DEFAULT_HEADERS["User-Agent"]
+    assert DEFAULT_HEADERS["Sec-Ch-Ua-Platform"] == '"Linux"'
+    assert {"canara", "iob", "sbi", "c1"}.issubset(set(get_supported_bank_portals()))
+
+    mock_ctx = MagicMock()
+    mock_ctx.close = AsyncMock()
+    mock_page = MagicMock()
+    mock_page.context = mock_ctx
+    mock_page.url = "https://sbi.bank.in"
+    mock_page.evaluate = AsyncMock(return_value={"title": "Access Denied", "textLength": 100, "captcha": [], "passwordField": False})
+    mock_page.close = AsyncMock()
+    resp = MagicMock()
+    resp.status = 403
+    resp.headers = {"server": "cloudflare", "cf-ray": "123"}
+    mock_page.goto = AsyncMock(return_value=resp)
+
+    crawler = BankNoticeCrawler(
+        targets=[{"key": "sbi", "bank_name": "State Bank of India", "url": "https://sbi.bank.in"}],
+        tmp_dir=str(tmp_path),
+    )
+    crawler.new_page = AsyncMock(return_value=mock_page)
+    items = [item async for item in crawler.scrape()]
+    assert items == []
+    assert crawler.target_results["sbi"]["status"] == "blocked"
+    assert crawler.target_results["sbi"]["http_status"] == 403
+
+    # Baanknet XHR 429
+    scraper = BaanknetScraper(tmp_dir=str(tmp_path))
+    xhr_resp = MagicMock()
+    xhr_resp.url = "https://baanknet.com/api/v1/property/detail/property-filter"
+    xhr_resp.status = 429
+    xhr_resp.headers = {"content-type": "application/json"}
+    await scraper._handle_response(xhr_resp)
+    assert scraper._xhr_block is not None
+    assert scraper._xhr_block["status"] == 429
+
+    ok_page = MagicMock()
+    ok_page.context = mock_ctx
+    ok_page.url = "https://baanknet.com/property-listing"
+    ok_page.evaluate = AsyncMock(return_value={"title": "Baanknet", "textLength": 5000, "captcha": [], "passwordField": False})
+    ok_page.query_selector = AsyncMock(return_value=None)
+    ok_page.close = AsyncMock()
+    ok_resp = MagicMock()
+    ok_resp.status = 200
+    ok_resp.headers = {}
+    ok_page.goto = AsyncMock(return_value=ok_resp)
+    scraper.new_page = AsyncMock(return_value=ok_page)
+    scraper.polite_sleep = AsyncMock()
+
+    with pytest.raises(PortalAccessError) as exc_info:
+        async for _ in scraper.scrape():
+            pass
+    assert exc_info.value.status == "blocked"
+    assert exc_info.value.http_status == 429

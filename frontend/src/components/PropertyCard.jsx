@@ -3,12 +3,7 @@ import { Check, Heart, MapPin, Building2, Calendar, PhoneCall } from 'lucide-rea
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { formatPriceShort, formatLocation, typeLabel } from '../data/propertiesData';
-
-function formatInrExact(n) {
-  if (n == null || Number.isNaN(Number(n))) return 'On request';
-  return `₹${Number(n).toLocaleString('en-IN')}`;
-}
+import { formatPriceShort, formatLocation, typeLabel, formatInrExact } from '../data/propertiesData';
 
 function formatAuctionDate(ts) {
   if (!ts) return 'To be announced';
@@ -44,7 +39,7 @@ export default function PropertyCard({
             onView?.(property.id);
           }
         }}
-        className="group flex flex-col gap-0 py-0 overflow-hidden rounded-lg border border-border bg-card shadow-none transition-colors hover:border-muted-foreground/50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="group flex flex-col gap-0 py-0 overflow-hidden rounded-lg border border-border bg-card transition-colors hover:border-muted-foreground/50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <div className="aspect-[16/10] w-full overflow-hidden bg-secondary flex items-center justify-center">
           {imgSrc && !imgFailed ? (
@@ -85,7 +80,7 @@ export default function PropertyCard({
   }
 
   return (
-    <Card className="group flex flex-col justify-between gap-0 py-0 overflow-hidden rounded-lg border border-border bg-card shadow-none transition-colors hover:border-input">
+    <Card className="group flex flex-col justify-between gap-0 py-0 overflow-hidden rounded-lg border border-border bg-card transition-colors hover:border-input">
       <div
         onClick={() => onView?.(property.id)}
         className="aspect-[16/10] w-full overflow-hidden bg-secondary flex items-center justify-center cursor-pointer"

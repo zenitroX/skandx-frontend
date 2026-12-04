@@ -54,6 +54,19 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onLo
       return;
     }
 
+    const trimmedName = name.trim();
+    const trimmedPhone = phone.trim();
+    if (mode === 'register') {
+      if (!trimmedName) {
+        setError('Please enter your full name.');
+        return;
+      }
+      if (!trimmedPhone || trimmedPhone.replace(/\D/g, '').length < 7) {
+        setError('Please enter a valid mobile number.');
+        return;
+      }
+    }
+
     setLoading(true);
     try {
       if (mode === 'reset') {
@@ -67,11 +80,11 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onLo
         const { data, error: signUpErr } = await supabase.auth.signUp({
           email: email.trim(),
           password,
-          options: { data: { full_name: name.trim(), phone: phone.trim() } },
+          options: { data: { full_name: trimmedName, phone: trimmedPhone } },
         });
         if (signUpErr) throw signUpErr;
         if (data.user && data.session) {
-          onLogin(toAppUser(data.user, name, phone));
+          onLogin(toAppUser(data.user, trimmedName, trimmedPhone));
           onClose();
         } else {
           setInfo('Account created. Please check your email to confirm your address before signing in.');

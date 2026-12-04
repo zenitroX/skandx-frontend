@@ -9,9 +9,9 @@ import json
 import logging
 import os
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 import httpx
 
@@ -83,7 +83,7 @@ def render_properties_table(properties: List[ExtractedAuctionProperty], dry_run:
 
         table.add_row(
             f"{prop.bank_name}\n[dim]{prop.branch_name or ''}[/dim]",
-            f"{prop.district}\n[dim]{prop.village_or_locality}[/dim]",
+            f"{prop.district or 'Unknown'}\n[dim]{prop.village_or_locality}[/dim]",
             survey_display or "[dim]None[/dim]",
             prop.asset_category.value,
             prop.possession_type.value,
@@ -96,31 +96,37 @@ def render_properties_table(properties: List[ExtractedAuctionProperty], dry_run:
     console.print(table)
 
 
+IST = timezone(timedelta(hours=5, minutes=30))
+
+
 def _is_upcoming_or_undated(auction_date_iso: Optional[str]) -> bool:
-    """Keep upcoming auctions (>= today) and undated notices (for manual review); skip expired ones."""
+    """Keep upcoming auctions (>= today in IST) and undated notices (for manual review); skip expired ones."""
     if not auction_date_iso:
         return True
     try:
-        today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        today_str = datetime.now(IST).strftime("%Y-%m-%d")
         return auction_date_iso[:10] >= today_str
     except Exception:
         return True
 
 
 def _download_portal_images(image_urls: List[str], max_images: int = 4) -> List[bytes]:
-    """Download and compress portal property images (JPEG) without storing raw binary in Postgres."""
+    """Download and compress portal property images (JPEG) with SSRF/size guards and pooled client."""
+    from scrapers.base_scraper import MAX_IMAGE_BYTES, safe_download_bytes_sync
+
     compressed: List[bytes] = []
-    for url in image_urls[:max_images]:
-        if not url or not url.startswith("http"):
-            continue
-        try:
-            resp = httpx.get(url, timeout=10.0, follow_redirects=True)
-            if resp.status_code == 200 and resp.content:
-                comp = compress_image_bytes(resp.content)
-                if comp:
-                    compressed.append(comp)
-        except Exception as exc:
-            logger.debug("Skipping portal image %s: %s", url, exc)
+    with httpx.Client(timeout=10.0, follow_redirects=False) as client:
+        for url in image_urls[:max_images]:
+            if not url or not url.startswith("http"):
+                continue
+            try:
+                raw = safe_download_bytes_sync(client, url, max_bytes=MAX_IMAGE_BYTES)
+                if raw:
+                    comp = compress_image_bytes(raw)
+                    if comp:
+                        compressed.append(comp)
+            except Exception as exc:
+                logger.debug("Skipping portal image %s: %s", url, exc)
     return compressed
 
 
@@ -132,6 +138,7 @@ def process_file(
     source_pdf_url: Optional[str] = None,
     portal_image_urls: Optional[List[str]] = None,
     existing_hashes: Optional[Dict[str, str]] = None,
+    existing_sha_set: Optional[Set[str]] = None,
     dry_run: bool = False,
 ) -> Tuple[List[ExtractedAuctionProperty], int]:
     """
@@ -152,7 +159,9 @@ def process_file(
     console.print(f"  Reason: [dim]{routed.reason}[/dim]")
 
     # 2. Check-before-upload deduplication
-    if db_client.is_document_unchanged(canonical_source_url, routed.content_sha256, existing_hashes):
+    if db_client.is_document_unchanged(
+        canonical_source_url, routed.content_sha256, existing_hashes, existing_sha_set
+    ):
         logger.info("Skipping unchanged document %s (sha256=%s)", canonical_source_url, (routed.content_sha256 or "")[:12])
         console.print(f"  [dim]Skipped unchanged notice ({canonical_source_url})[/dim]")
         return [], 1
@@ -177,7 +186,7 @@ def process_file(
         all_image_bytes.extend(_download_portal_images(portal_image_urls))
 
     notice_storage_url, uploaded_image_urls = db_client.upload_notice_and_images(
-        pdf_bytes=routed.file_bytes if routed.mime_type != "image/jpeg" else None,
+        pdf_bytes=None if (routed.mime_type or "").startswith("image/") else routed.file_bytes,
         pdf_sha256=routed.content_sha256,
         image_bytes_list=all_image_bytes,
     )
@@ -201,6 +210,8 @@ def process_file(
 
     if existing_hashes is not None and routed.content_sha256:
         existing_hashes[canonical_source_url] = routed.content_sha256
+    if existing_sha_set is not None and routed.content_sha256:
+        existing_sha_set.add(routed.content_sha256)
 
     return upcoming_props, skipped_past
 
@@ -237,6 +248,7 @@ def run_folder_mode(
     )
 
     existing_hashes = db_client.get_existing_document_hashes()
+    existing_sha_set = {h for h in existing_hashes.values() if h}
     all_extracted: List[ExtractedAuctionProperty] = []
     for file_path in files:
         try:
@@ -246,6 +258,7 @@ def run_folder_mode(
                 db_client=db_client,
                 source_portal=f"Local Folder ({input_dir.name})",
                 existing_hashes=existing_hashes,
+                existing_sha_set=existing_sha_set,
                 dry_run=dry_run,
             )
             all_extracted.extend(extracted)
@@ -272,7 +285,8 @@ async def run_scrape_mode(
 ) -> Dict[str, Any]:
     """Run Playwright scrapers with per-source error isolation and `scrape_runs` status tracking."""
     from scrapers.baanknet_scraper import BaanknetScraper
-    from scrapers.bank_notice_crawler import BankNoticeCrawler
+    from scrapers.bank_notice_crawler import BankNoticeCrawler, filter_bank_targets, get_supported_bank_portals
+    from scrapers.site_guard import PortalAccessError
 
     if trigger_source == "schedule" and not dry_run:
         schedule = get_scrape_schedule_from_client(db_client.client, dry_run=dry_run)
@@ -304,11 +318,21 @@ async def run_scrape_mode(
     )
 
     existing_hashes = db_client.get_existing_document_hashes()
-    existing_urls = set(existing_hashes.keys())
+    existing_sha_set = {h for h in existing_hashes.values() if h}
+    existing_urls = {u for u, h in existing_hashes.items() if h}
     all_extracted: List[ExtractedAuctionProperty] = []
     total_skipped = 0
     source_results: Dict[str, Any] = {}
     errors: List[str] = []
+
+    def _sync_progress(source_key: str, stats: Dict[str, Any], force: bool = False) -> None:
+        if force or (stats["scraped"] + stats["skipped"]) % 5 == 0:
+            source_results[source_key] = dict(stats)
+            tracker.update_progress(
+                listings_scraped=len(all_extracted),
+                listings_skipped=total_skipped,
+                source_results=source_results,
+            )
 
     # 1. Scrape Baanknet if selected (isolated error boundary)
     if portal in ("baanknet", "all"):
@@ -330,18 +354,14 @@ async def run_scrape_mode(
                                 source_pdf_url=source_url,
                                 portal_image_urls=item.get("images") or [],
                                 existing_hashes=existing_hashes,
+                                existing_sha_set=existing_sha_set,
                                 dry_run=dry_run,
                             )
                             all_extracted.extend(extracted)
                             src_stats["scraped"] += len(extracted)
                             src_stats["skipped"] += skipped
                             total_skipped += skipped
-                            source_results["bank_crawler"] = dict(src_stats)
-                            tracker.update_progress(
-                                listings_scraped=len(all_extracted),
-                                listings_skipped=total_skipped,
-                                source_results=source_results,
-                            )
+                            _sync_progress("baanknet", src_stats)
                         except Exception as item_exc:
                             logger.warning("Baanknet item failed (%s): %s", source_url, item_exc)
                     elif structured:
@@ -351,7 +371,12 @@ async def run_scrape_mode(
                                 src_stats["skipped"] += 1
                                 total_skipped += 1
                                 continue
-                            if source_url and source_url in existing_hashes:
+                            dedup_url = (
+                                source_url
+                                if source_url and source_url != "https://baanknet.com/property-listing"
+                                else f"baanknet://{prop.bank_name}/{prop.district or 'unknown'}/{'-'.join(prop.survey_numbers)}/{prop.reserve_price_inr}"
+                            )
+                            if dedup_url in existing_hashes:
                                 src_stats["skipped"] += 1
                                 total_skipped += 1
                                 continue
@@ -362,41 +387,39 @@ async def run_scrape_mode(
                             db_client.upsert_property(
                                 property_data=prop,
                                 source_portal="Baanknet",
-                                source_pdf_url=source_url,
+                                source_pdf_url=dedup_url,
                                 image_urls=uploaded_imgs or item.get("images") or [],
                             )
-                            if source_url:
-                                existing_hashes[source_url] = ""
+                            existing_hashes[dedup_url] = ""
                             all_extracted.append(prop)
                             src_stats["scraped"] += 1
-                            if src_stats["scraped"] % 2 == 1:
-                                source_results["baanknet"] = dict(src_stats)
-                                tracker.update_progress(
-                                    listings_scraped=len(all_extracted),
-                                    listings_skipped=total_skipped,
-                                    source_results=source_results,
-                                )
+                            _sync_progress("baanknet", src_stats)
                         except Exception as item_exc:
                             logger.warning("Baanknet structured item failed (%s): %s", source_url, item_exc)
+        except PortalAccessError as e:
+            src_stats["status"] = e.status
+            src_stats["http_status"] = e.http_status
+            src_stats["protection"] = e.protection
+            src_stats["error"] = e.reason
+            errors.append(f"baanknet ({e.status}): {e.reason}")
+            logger.warning("Baanknet blocked (%s): %s", e.status, e.reason)
         except Exception as e:
             src_stats["status"] = "failed"
             src_stats["error"] = str(e)
             errors.append(f"baanknet: {e}")
             logger.exception("Baanknet scraper error")
             console.print(f"[bold red]Baanknet scraper error:[/bold red] {e}")
-        source_results["baanknet"] = src_stats
-        tracker.update_progress(
-            listings_scraped=len(all_extracted),
-            listings_skipped=total_skipped,
-            source_results=source_results,
-        )
+        _sync_progress("baanknet", src_stats, force=True)
 
     # 2. Scrape Bank Notice Foreclosure Tables if selected (isolated error boundary)
-    if portal in ("canara", "iob", "sbi", "c1", "banks", "all"):
+    if portal in (*get_supported_bank_portals(), "banks", "all"):
         console.print("\n[bold cyan]=== Scraping Bank Foreclosure Tables ===[/bold cyan]")
         src_stats = {"status": "completed", "scraped": 0, "skipped": 0, "error": None}
         try:
-            async with BankNoticeCrawler(existing_pdf_urls=existing_urls) as crawler:
+            async with BankNoticeCrawler(
+                targets=filter_bank_targets(portal),
+                existing_pdf_urls=existing_urls,
+            ) as crawler:
                 async for item in crawler.scrape():
                     pdf_path = item.get("pdf_path")
                     if pdf_path and Path(pdf_path).exists():
@@ -408,29 +431,36 @@ async def run_scrape_mode(
                                 source_portal=item.get("source", "Bank Table"),
                                 source_pdf_url=item.get("pdf_url"),
                                 existing_hashes=existing_hashes,
+                                existing_sha_set=existing_sha_set,
                                 dry_run=dry_run,
                             )
                             all_extracted.extend(extracted)
                             src_stats["scraped"] += len(extracted)
                             src_stats["skipped"] += skipped
                             total_skipped += skipped
-                            source_results["bank_crawler"] = dict(src_stats)
-                            tracker.update_progress(
-                                listings_scraped=len(all_extracted),
-                                listings_skipped=total_skipped,
-                                source_results=source_results,
-                            )
+                            _sync_progress("bank_crawler", src_stats)
                         except Exception as item_exc:
                             logger.warning("Bank notice item failed (%s): %s", item.get("pdf_url"), item_exc)
+                if crawler.target_results:
+                    src_stats["targets"] = crawler.target_results
+                    target_statuses = [t.get("status") for t in crawler.target_results.values()]
+                    if target_statuses and all(s in ("blocked", "login_required", "failed") for s in target_statuses):
+                        src_stats["status"] = target_statuses[0] if len(set(target_statuses)) == 1 else "blocked"
+                        target_errs = [f"{k}: {v.get('error')}" for k, v in crawler.target_results.items() if v.get("error")]
+                        src_stats["error"] = "; ".join(target_errs) or None
+                        if src_stats["error"]:
+                            errors.append(f"bank_crawler: {src_stats['error']}")
         except Exception as e:
             src_stats["status"] = "failed"
             src_stats["error"] = str(e)
             errors.append(f"bank_crawler: {e}")
             logger.exception("Bank crawler error")
             console.print(f"[bold red]Bank crawler error:[/bold red] {e}")
-        source_results["bank_crawler"] = src_stats
+        _sync_progress("bank_crawler", src_stats, force=True)
 
-    all_failed = bool(source_results) and all(s.get("status") == "failed" for s in source_results.values())
+    all_failed = bool(source_results) and all(
+        s.get("status") in ("failed", "blocked", "login_required") for s in source_results.values()
+    )
     final_status = "failed" if all_failed else "completed"
     error_summary = "; ".join(errors) if errors else None
 
@@ -479,11 +509,13 @@ def main():
         action="store_true",
         help="Trigger scraping across all supported bank auction portals",
     )
+    from scrapers.bank_notice_crawler import get_supported_bank_portals
+
     parser.add_argument(
         "--portal",
         type=str,
         default="all",
-        choices=["all", "baanknet", "canara", "iob", "sbi", "c1", "banks"],
+        choices=["all", "baanknet", "banks", *get_supported_bank_portals()],
         help="Target auction portal to scrape",
     )
     parser.add_argument(

@@ -1,11 +1,12 @@
 import React from 'react';
 import { COMMON_CONTENT } from '../content/common';
+import { scrollMainToTop } from '../data/propertiesData';
 
 export default function Footer({ setActivePage }) {
   const { brand, footer } = COMMON_CONTENT;
   const navigate = (page) => {
     setActivePage(page);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollMainToTop();
   };
 
   return (

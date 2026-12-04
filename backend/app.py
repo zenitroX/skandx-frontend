@@ -21,6 +21,7 @@ import os
 import sys
 import threading
 import time
+import uuid
 import urllib.request
 import urllib.parse
 import urllib.error
@@ -30,9 +31,13 @@ import hashlib
 import socket
 import ipaddress
 from collections import deque
-from collections import deque
 from pathlib import Path
 from dotenv import load_dotenv
+
+try:
+    from hybrid_crypto import HYBRID_ALG, decrypt_hybrid_envelope, get_public_key_pem
+except ImportError:
+    from backend.hybrid_crypto import HYBRID_ALG, decrypt_hybrid_envelope, get_public_key_pem
 
 BASE_DIR = Path(__file__).resolve().parent
 # Load .env from backend folder or project root
@@ -82,6 +87,13 @@ PUBLIC_AUCTION_COLUMNS = (
     "slug",
     "last_source_confirmed_at",
     "created_at",
+)
+
+RAW_AUCTION_COLUMNS = PUBLIC_AUCTION_COLUMNS + (
+    "raw_extracted_json",
+    "review_notes",
+    "authorized_officer_name",
+    "contact_phone",
 )
 
 ADMIN_EDITABLE_PROPERTY_FIELDS = {
@@ -144,18 +156,31 @@ ADMIN_EDITABLE_PROPERTY_FIELDS = {
     "project_name": "project_name",
     "builtUpArea": "built_up_area",
     "built_up_area": "built_up_area",
+    "officer": "authorized_officer_name",
+    "authorized_officer_name": "authorized_officer_name",
+    "contact": "contact_phone",
+    "contact_phone": "contact_phone",
+    "address": "village_or_locality",
+    "desc": "desc",
+    "docs": "docs",
 }
 
 PUBLIC_VERIFICATION_KEYS = ("status", "reviewed_at", "review_period")
 
 VALID_LEAD_STATUSES = {
-    "NEW",
-    "IN_REVIEW",
-    "SCHEDULED",
     "REQUEST_RECEIVED",
     "CONTACTED",
     "IN_PROGRESS",
     "CLOSED",
+}
+
+VALID_PROPERTY_STATUSES = {
+    "PUBLISHED",
+    "PENDING_ADMIN_APPROVAL",
+    "PENDING_REVIEW",
+    "HIDDEN",
+    "ARCHIVED",
+    "REJECTED",
 }
 
 INQUIRY_TYPE_MAP = {
@@ -317,11 +342,27 @@ def _filter_and_paginate_auctions(data: list, query_params: dict):
         "total_pages": total_pages,
     }
 
-# In-memory auction cache
+# In-memory auction & stats caches
 _cache = {
     "data": None,
     "timestamp": 0
 }
+_cache_lock = threading.Lock()
+_auctions_refresh_lock = threading.Lock()
+_stats_cache = {
+    "data": None,
+    "timestamp": 0.0,
+}
+_stats_cache_lock = threading.Lock()
+_schedule_lock = threading.Lock()
+
+
+def _invalidate_auctions_cache():
+    """Clear in-memory auction and stats caches after admin mutations."""
+    with _cache_lock:
+        _cache["data"] = None
+    with _stats_cache_lock:
+        _stats_cache["data"] = None
 
 class CircuitBreaker:
     """
@@ -560,99 +601,71 @@ def verify_admin_token(token: str) -> bool:
     except Exception:
         return False
 
-def load_leads(limit=None, offset=0):
+def load_leads(limit=None, offset=0, user_id=None):
     """Thread-safe lead retrieval from Supabase (with in-memory fallback when offline/unconfigured)."""
-    with _leads_lock:
-        leads = []
-
-        # 1. Authoritative fetch from Supabase if configured and breaker allows
-        if SUPABASE_URL and SUPABASE_KEY and circuit_breaker.allow_request():
-            try:
-                fetch_limit = min(1000, max(200, (limit or 200) + offset))
-                url = f"{SUPABASE_URL}/rest/v1/customer_leads?select=*&order=created_at.desc&limit={fetch_limit}"
-                req = urllib.request.Request(
-                    url,
-                    headers={
-                        "apikey": SUPABASE_KEY,
-                        "Authorization": f"Bearer {SUPABASE_KEY}",
-                        "Accept": "application/json"
-                    }
-                )
-                with urllib.request.urlopen(req, timeout=3) as response:
-                    sb_leads = json.loads(response.read().decode("utf-8"))
-                    circuit_breaker.record_success()
-                    if isinstance(sb_leads, list):
-                        leads = [
-                            {
-                                "id": item.get("id"),
-                                "customerName": item.get("customer_name"),
-                                "phone": item.get("phone"),
-                                "email": item.get("email"),
-                                "propertyId": item.get("property_id"),
-                                "propertyTitle": item.get("property_title"),
-                                "inquiryType": item.get("inquiry_type"),
-                                "message": item.get("notes"),
-                                "createdAt": item.get("created_at"),
-                                "status": item.get("status", "NEW")
-                            }
-                            for item in sb_leads
-                        ]
-            except Exception:
-                circuit_breaker.record_failure()
-
-        # 2. In-memory fallback only when Supabase is unconfigured or offline
-        if not leads and _in_memory_leads:
-            leads = list(reversed(_in_memory_leads))
-
-        total = len(leads)
-        if offset > 0:
-            leads = leads[offset:]
-        if limit is not None and limit > 0:
-            leads = leads[:limit]
-        return leads, total
-
-def save_lead(lead_data):
-    """Thread-safe save for customer inquiries to Supabase (with in-memory fallback when offline/unconfigured)."""
-    with _leads_lock:
-        lead_data["id"] = f"lead-{int(time.time() * 1000)}"
-        lead_data["createdAt"] = int(time.time())
-        lead_data["status"] = lead_data.get("status", "NEW")
-
-        if SUPABASE_URL and SUPABASE_KEY and circuit_breaker.allow_request():
-            try:
-                supabase_headers = {
+    # 1. Authoritative fetch from Supabase outside _leads_lock
+    if SUPABASE_URL and SUPABASE_KEY and circuit_breaker.allow_request():
+        try:
+            url = f"{SUPABASE_URL}/rest/v1/customer_leads?select=*&order=created_at.desc"
+            if user_id:
+                url += f"&user_id=eq.{urllib.parse.quote(str(user_id), safe='')}"
+            if limit is not None and limit > 0:
+                url += f"&limit={int(limit)}"
+            if offset > 0:
+                url += f"&offset={int(offset)}"
+            req = urllib.request.Request(
+                url,
+                headers={
                     "apikey": SUPABASE_KEY,
                     "Authorization": f"Bearer {SUPABASE_KEY}",
-                    "Content-Type": "application/json",
-                    "Prefer": "return=representation"
+                    "Accept": "application/json",
+                    "Prefer": "count=exact",
                 }
-                lead_row = {
-                    "customer_name": lead_data.get("customerName", "Interested Bidder"),
-                    "phone": lead_data.get("phone", ""),
-                    "email": lead_data.get("email", ""),
-                    "property_id": str(lead_data.get("propertyId", "")),
-                    "property_title": lead_data.get("propertyTitle", ""),
-                    "inquiry_type": lead_data.get("inquiryType", "General Inquiry"),
-                    "notes": lead_data.get("message", ""),
-                    "status": lead_data["status"],
-                }
-                req = urllib.request.Request(
-                    f"{SUPABASE_URL}/rest/v1/customer_leads",
-                    data=json.dumps(lead_row).encode("utf-8"),
-                    headers=supabase_headers,
-                    method="POST"
-                )
-                with urllib.request.urlopen(req, timeout=4) as resp:
-                    inserted = json.loads(resp.read().decode("utf-8"))
-                    if isinstance(inserted, list) and inserted:
-                        lead_data["id"] = inserted[0].get("id", lead_data["id"])
+            )
+            with urllib.request.urlopen(req, timeout=3) as response:
+                sb_leads = json.loads(response.read().decode("utf-8"))
+                resp_headers = getattr(response, "headers", None)
+                content_range = resp_headers.get("Content-Range", "") if resp_headers else ""
                 circuit_breaker.record_success()
-                return lead_data
-            except Exception:
-                circuit_breaker.record_failure()
+                if isinstance(sb_leads, list):
+                    leads = [
+                        {
+                            "id": item.get("id"),
+                            "customerName": item.get("customer_name"),
+                            "phone": item.get("phone"),
+                            "email": item.get("email"),
+                            "propertyId": item.get("property_id"),
+                            "propertyTitle": item.get("property_title"),
+                            "inquiryType": item.get("inquiry_type"),
+                            "message": item.get("notes"),
+                            "createdAt": item.get("created_at"),
+                            "status": item.get("status", "REQUEST_RECEIVED"),
+                            "userId": item.get("user_id"),
+                            "leadCode": item.get("lead_code"),
+                        }
+                        for item in sb_leads
+                    ]
+                    total = len(leads)
+                    if "/" in content_range:
+                        tail = content_range.rsplit("/", 1)[-1].strip()
+                        if tail.isdigit():
+                            total = int(tail)
+                    return leads, total
+        except Exception:
+            circuit_breaker.record_failure()
 
-        _in_memory_leads.append(dict(lead_data))
-        return lead_data
+    # 2. In-memory fallback only when Supabase is unconfigured or offline
+    with _leads_lock:
+        leads = list(reversed(_in_memory_leads)) if _in_memory_leads else []
+
+    if user_id:
+        leads = [l for l in leads if l.get("userId") == user_id]
+    total = len(leads)
+    if offset > 0:
+        leads = leads[offset:]
+    if limit is not None and limit > 0:
+        leads = leads[:limit]
+    return leads, total
 
 def verify_customer_jwt(auth_header: str):
     """Verify Supabase customer JWT against {SUPABASE_URL}/auth/v1/user and return user_id or None."""
@@ -678,6 +691,8 @@ def verify_customer_jwt(auth_header: str):
 def create_lead_and_agreement(user_id: str, body: dict, client_ip: str, user_agent: str):
     """Create lead (and service agreement when required) atomically, enforcing active-lead dedup."""
     prop_id = str(body.get("propertyId") or "").strip()
+    if not prop_id:
+        return {"error": "Validation failed", "message": "A valid propertyId is required."}, 400
     raw_type = str(body.get("inquiryType") or "General Auction Guidance").strip()
     canonical_type = INQUIRY_TYPE_MAP.get(raw_type)
     if not canonical_type:
@@ -700,54 +715,65 @@ def create_lead_and_agreement(user_id: str, body: dict, client_ip: str, user_age
             ):
                 return {"error": "Duplicate lead", "message": "An active request already exists for this property."}, 409
 
-        if SUPABASE_URL and SUPABASE_KEY and circuit_breaker.allow_request():
-            try:
-                rpc_payload = {
-                    "p_user_id": user_id,
-                    "p_property_id": prop_id,
-                    "p_property_title": body.get("propertyTitle", "Property Auction"),
-                    "p_customer_name": body.get("customerName", "SKANDX Buyer"),
-                    "p_phone": body.get("phone", ""),
-                    "p_email": body.get("email", ""),
-                    "p_preferred_contact": body.get("preferredContact", "PHONE"),
-                    "p_inquiry_type": canonical_type,
-                    "p_notes": body.get("message", ""),
-                    "p_require_agreement": require_agreement,
-                    "p_commission_rate": AGREEMENT_COMMISSION_RATE,
-                    "p_calculation_basis": AGREEMENT_CALCULATION_BASIS,
-                    "p_agreement_version": AGREEMENT_VERSION,
-                    "p_accepted_name": accepted_name,
-                    "p_ip": client_ip,
-                    "p_ua": user_agent[:250],
-                }
-                req = urllib.request.Request(
-                    f"{SUPABASE_URL}/rest/v1/rpc/create_lead_with_agreement",
-                    data=json.dumps(rpc_payload).encode("utf-8"),
-                    headers={
-                        "apikey": SUPABASE_KEY,
-                        "Authorization": f"Bearer {SUPABASE_KEY}",
-                        "Content-Type": "application/json",
-                    },
-                    method="POST",
-                )
-                with urllib.request.urlopen(req, timeout=3) as resp:
-                    rpc_res = json.loads(resp.read().decode("utf-8"))
-                circuit_breaker.record_success()
-                return {
-                    "status": "success",
-                    "leadId": rpc_res.get("lead_id"),
-                    "leadCode": rpc_res.get("lead_code"),
-                    "agreementId": rpc_res.get("agreement_id"),
-                    "leadStatus": "REQUEST_RECEIVED",
-                }, 201
-            except urllib.error.HTTPError as he:
-                if he.code == 409 or "23505" in he.read().decode("utf-8", errors="ignore"):
-                    return {"error": "Duplicate lead", "message": "An active request already exists for this property."}, 409
-                circuit_breaker.record_failure()
-            except Exception:
-                circuit_breaker.record_failure()
+    if SUPABASE_URL and SUPABASE_KEY and circuit_breaker.allow_request():
+        try:
+            rpc_payload = {
+                "p_user_id": user_id,
+                "p_property_id": prop_id,
+                "p_property_title": body.get("propertyTitle", "Property Auction"),
+                "p_customer_name": body.get("customerName", "SKANDX Buyer"),
+                "p_phone": body.get("phone", ""),
+                "p_email": body.get("email", ""),
+                "p_preferred_contact": body.get("preferredContact", "PHONE"),
+                "p_inquiry_type": canonical_type,
+                "p_notes": body.get("message", ""),
+                "p_require_agreement": require_agreement,
+                "p_commission_rate": AGREEMENT_COMMISSION_RATE,
+                "p_calculation_basis": AGREEMENT_CALCULATION_BASIS,
+                "p_agreement_version": AGREEMENT_VERSION,
+                "p_accepted_name": accepted_name,
+                "p_ip": client_ip,
+                "p_ua": user_agent[:250],
+            }
+            req = urllib.request.Request(
+                f"{SUPABASE_URL}/rest/v1/rpc/create_lead_with_agreement",
+                data=json.dumps(rpc_payload).encode("utf-8"),
+                headers={
+                    "apikey": SUPABASE_KEY,
+                    "Authorization": f"Bearer {SUPABASE_KEY}",
+                    "Content-Type": "application/json",
+                },
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=3) as resp:
+                rpc_res = json.loads(resp.read().decode("utf-8"))
+            circuit_breaker.record_success()
+            return {
+                "status": "success",
+                "leadId": rpc_res.get("lead_id"),
+                "leadCode": rpc_res.get("lead_code"),
+                "agreementId": rpc_res.get("agreement_id"),
+                "leadStatus": "REQUEST_RECEIVED",
+            }, 201
+        except urllib.error.HTTPError as he:
+            err_text = he.read().decode("utf-8", errors="ignore")
+            if he.code == 409 or "23505" in err_text:
+                return {"error": "Duplicate lead", "message": "An active request already exists for this property."}, 409
+            if 400 <= he.code < 500:
+                return {"error": "Validation failed", "message": "Invalid lead or property reference."}, 422 if he.code == 422 else 400
+            circuit_breaker.record_failure()
+        except Exception:
+            circuit_breaker.record_failure()
 
-        lead_id = f"lead-{int(time.time() * 1000)}"
+    with _leads_lock:
+        for existing in _in_memory_leads:
+            if (
+                existing.get("userId") == user_id
+                and str(existing.get("propertyId")) == prop_id
+                and existing.get("status") != "CLOSED"
+            ):
+                return {"error": "Duplicate lead", "message": "An active request already exists for this property."}, 409
+        lead_id = f"lead-{uuid.uuid4().hex[:12]}"
         lead_code = f"SK-{int(time.time()) % 1000000:06d}"
         record = {
             "id": lead_id,
@@ -766,7 +792,7 @@ def create_lead_and_agreement(user_id: str, body: dict, client_ip: str, user_age
         _in_memory_leads.append(record)
         agreement_id = None
         if require_agreement:
-            agreement_id = f"agr-{int(time.time() * 1000)}"
+            agreement_id = f"agr-{uuid.uuid4().hex[:12]}"
             _in_memory_agreements.append({
                 "id": agreement_id,
                 "userId": user_id,
@@ -786,16 +812,9 @@ def create_lead_and_agreement(user_id: str, body: dict, client_ip: str, user_age
 
 def persist_lead_update(lead_id, new_status, notes=None, assigned_advisor_id=None):
     """Persist admin lead status, advisor assignment, and optional notes."""
-    with _leads_lock:
-        for item in _in_memory_leads:
-            if str(item.get("id")) == str(lead_id):
-                item["status"] = new_status
-                if notes is not None:
-                    item["message"] = notes
-                if assigned_advisor_id is not None:
-                    item["assignedAdvisorId"] = assigned_advisor_id
-
-    if SUPABASE_URL and SUPABASE_KEY and lead_id and circuit_breaker.allow_request():
+    if SUPABASE_URL and SUPABASE_KEY and lead_id:
+        if not circuit_breaker.allow_request():
+            return False, 503
         try:
             encoded_id = urllib.parse.quote(str(lead_id), safe="")
             url = f"{SUPABASE_URL}/rest/v1/customer_leads?id=eq.{encoded_id}"
@@ -814,94 +833,68 @@ def persist_lead_update(lead_id, new_status, notes=None, assigned_advisor_id=Non
             with urllib.request.urlopen(req, timeout=3):
                 pass
             circuit_breaker.record_success()
+        except urllib.error.HTTPError as he:
+            if 400 <= he.code < 500:
+                return False, he.code
+            circuit_breaker.record_failure()
+            print(f"[Supabase Lead PATCH Notice]: {he}")
+            return False, 502
         except Exception as e:
             circuit_breaker.record_failure()
             print(f"[Supabase Lead PATCH Notice]: {e}")
+            return False, 502
+
+    with _leads_lock:
+        for item in _in_memory_leads:
+            if str(item.get("id")) == str(lead_id):
+                item["status"] = new_status
+                if notes is not None:
+                    item["message"] = notes
+                if assigned_advisor_id is not None:
+                    item["assignedAdvisorId"] = assigned_advisor_id
+    return True, None
+
+def _write_local_auctions(local_file: Path, items: list):
+    """Atomically write auctions snapshot to local_file (caller must hold _auctions_lock)."""
+    tmp_prop = local_file.with_suffix(".tmp")
+    tmp_prop.write_text(json.dumps(items, indent=2), encoding="utf-8")
+    os.replace(tmp_prop, local_file)
 
 def persist_property_update(prop_id, new_status, updated_fields=None):
-    """Persist verified status and edited details to local storage and Supabase."""
+    """Persist verified status and edited details to Supabase (if configured) and local storage."""
+    if not isinstance(new_status, str) or new_status not in VALID_PROPERTY_STATUSES:
+        return False, 400
     updated_fields = updated_fields or {}
-    local_file = DATA_DIR / "auctions_data.json"
-    
-    # 1. Update local snapshot file if present (thread-safe and atomic)
-    with _auctions_lock:
-        if local_file.exists():
-            try:
-                items = json.loads(local_file.read_text(encoding="utf-8"))
-                matched = False
-                for item in items:
-                    # Match by string ID or asset_id
-                    item_id = str(item.get("id") or item.get("asset_id") or "")
-                    if item_id == str(prop_id) or str(prop_id).endswith(item_id):
-                        item["review_status"] = new_status
-                        item["status"] = new_status
-                        item["verified"] = (new_status == "PUBLISHED")
-                        # Merge updated fields using canonical mapping
-                        field_aliases = {
-                            "title": ("title", "property_title"),
-                            "property_title": ("title", "property_title"),
-                            "reserve": ("reserve", "reserve_price"),
-                            "reserve_price": ("reserve", "reserve_price"),
-                            "bank": ("bank", "bank_name"),
-                            "bank_name": ("bank", "bank_name"),
-                            "address": ("address", "locality"),
-                            "locality": ("address", "locality"),
-                        }
-                        for k, v in updated_fields.items():
-                            targets = field_aliases.get(k, (k,))
-                            for t in targets:
-                                item[t] = v
-                        if "images" in updated_fields:
-                            item["images"] = updated_fields["images"]
-                        if "video_url" in updated_fields:
-                            item["video_url"] = updated_fields["video_url"]
-                        elif "videoUrl" in updated_fields:
-                            item["video_url"] = updated_fields["videoUrl"]
-                        elif "video" in updated_fields:
-                            item["video_url"] = updated_fields["video"]
-                        matched = True
-                        break
-                
-                if matched:
-                    tmp_prop = local_file.with_suffix(".tmp")
-                    tmp_prop.write_text(json.dumps(items, indent=2), encoding="utf-8")
-                    tmp_prop.replace(local_file)
-            except Exception as e:
-                print(f"[Persistence Error local_file]: {e}")
 
-    # Circuit breaker fast bypass: if OPEN, update local file and bypass blocking PATCH request
-    if circuit_breaker.state == CircuitBreaker.OPEN:
-        return
-
-            # 2. Update Supabase table if credentials configured
-    if SUPABASE_URL and SUPABASE_KEY and prop_id and circuit_breaker.allow_request():
+    # 1. Update Supabase table first if credentials configured
+    if SUPABASE_URL and SUPABASE_KEY and prop_id:
+        if not circuit_breaker.allow_request():
+            return False, 503
         try:
             headers = {
                 "apikey": SUPABASE_KEY,
                 "Authorization": f"Bearer {SUPABASE_KEY}",
                 "Content-Type": "application/json",
-                "Prefer": "return=minimal"
+                "Prefer": "return=representation"
             }
             body = {"review_status": new_status, "publication_status": new_status}
+            raw_only_cols = ("images", "video_url", "furnishing", "project_name", "built_up_area", "desc", "docs")
             for k, v in updated_fields.items():
                 db_col = ADMIN_EDITABLE_PROPERTY_FIELDS.get(k)
-                if db_col and v is not None and db_col not in ("images", "video_url", "furnishing", "project_name", "built_up_area"):
+                if db_col and v is not None and db_col not in raw_only_cols:
                     body[db_col] = v
             encoded_id = urllib.parse.quote(str(prop_id), safe="")
 
             # Merge media and extended specs into raw_extracted_json
-            media_keys = ("images", "video_url", "video", "videoUrl", "furnishing", "project_name", "projectName", "built_up_area", "builtUpArea", "beds", "baths")
+            media_keys = ("images", "video_url", "video", "videoUrl", "furnishing", "project_name", "projectName", "built_up_area", "builtUpArea", "beds", "baths", "desc", "docs")
             if any(k in updated_fields for k in media_keys):
                 existing_raw = {}
-                try:
-                    fetch_url = f"{SUPABASE_URL}/rest/v1/auction_properties?id=eq.{encoded_id}&select=raw_extracted_json"
-                    fetch_req = urllib.request.Request(fetch_url, headers=headers)
-                    with urllib.request.urlopen(fetch_req, timeout=4) as f_resp:
-                        raw_data = json.loads(f_resp.read().decode())
-                        if raw_data and isinstance(raw_data, list):
-                            existing_raw = raw_data[0].get("raw_extracted_json") or {}
-                except Exception:
-                    pass
+                fetch_url = f"{SUPABASE_URL}/rest/v1/auction_properties?id=eq.{encoded_id}&select=raw_extracted_json"
+                fetch_req = urllib.request.Request(fetch_url, headers=headers)
+                with urllib.request.urlopen(fetch_req, timeout=4) as f_resp:
+                    raw_data = json.loads(f_resp.read().decode())
+                    if raw_data and isinstance(raw_data, list):
+                        existing_raw = raw_data[0].get("raw_extracted_json") or {}
 
                 if "images" in updated_fields and isinstance(updated_fields["images"], list):
                     existing_raw["images"] = updated_fields["images"]
@@ -920,17 +913,88 @@ def persist_property_update(prop_id, new_status, updated_fields=None):
                     existing_raw["beds"] = updated_fields["beds"]
                 if "baths" in updated_fields:
                     existing_raw["baths"] = updated_fields["baths"]
+                if "desc" in updated_fields:
+                    existing_raw["desc"] = updated_fields["desc"]
+                if "docs" in updated_fields:
+                    existing_raw["docs"] = updated_fields["docs"]
 
                 body["raw_extracted_json"] = existing_raw
 
             url = f"{SUPABASE_URL}/rest/v1/auction_properties?id=eq.{encoded_id}"
             req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers=headers, method="PATCH")
-            with urllib.request.urlopen(req, timeout=3):
-                pass
+            with urllib.request.urlopen(req, timeout=3) as resp:
+                resp_body = resp.read().decode("utf-8", errors="ignore").strip()
             circuit_breaker.record_success()
+            if resp_body:
+                updated_rows = json.loads(resp_body)
+                if isinstance(updated_rows, list) and len(updated_rows) == 0:
+                    return False, 404
+        except urllib.error.HTTPError as he:
+            if 400 <= he.code < 500:
+                return False, he.code
+            circuit_breaker.record_failure()
+            print(f"[Supabase PATCH Notice]: {he}")
+            return False, 502
         except Exception as e:
             circuit_breaker.record_failure()
             print(f"[Supabase PATCH Notice]: {e}")
+            return False, 502
+
+    # 2. Update local snapshot file if present (thread-safe and atomic)
+    local_file = DATA_DIR / "auctions_data.json"
+    with _auctions_lock:
+        if local_file.exists():
+            try:
+                items = json.loads(local_file.read_text(encoding="utf-8"))
+                matched = False
+                for item in items:
+                    # Match strictly by string ID or asset_id
+                    item_id = str(item.get("id") or item.get("asset_id") or "")
+                    if item_id != "" and item_id == str(prop_id):
+                        item["review_status"] = new_status
+                        item["publication_status"] = new_status
+                        item["status"] = new_status
+                        item["verified"] = (new_status == "PUBLISHED")
+                        for k, v in updated_fields.items():
+                            db_col = ADMIN_EDITABLE_PROPERTY_FIELDS.get(k)
+                            if db_col and v is not None:
+                                item[db_col] = v
+                        if "images" in updated_fields:
+                            item["images"] = updated_fields["images"]
+                        v_url = updated_fields.get("video_url") or updated_fields.get("videoUrl") or updated_fields.get("video")
+                        if v_url is not None:
+                            item["video_url"] = v_url
+                        elif "video" in updated_fields:
+                            item["video_url"] = updated_fields["video"]
+                        matched = True
+                        break
+                
+                if matched:
+                    _write_local_auctions(local_file, items)
+            except Exception as e:
+                print(f"[Persistence Error local_file]: {e}")
+    return True, None
+
+def _fallback_auctions(now: float, file_source: str, cache_source: str, empty_source: str):
+    """Read auctions from local snapshot or in-memory cache under lock."""
+    fallback_file = DATA_DIR / "auctions_data.json"
+    data = None
+    with _auctions_lock:
+        if fallback_file.exists():
+            try:
+                data = json.loads(fallback_file.read_text(encoding="utf-8"))
+            except Exception:
+                data = None
+    if data is not None:
+        with _cache_lock:
+            _cache["data"] = data
+            _cache["timestamp"] = 0
+        return data, file_source
+    with _cache_lock:
+        cached = _cache["data"]
+    if cached is not None:
+        return cached, cache_source
+    return [], empty_source
 
 def get_raw_auctions():
     """Retrieve raw auctions from in-memory cache, Supabase, or local snapshot."""
@@ -938,89 +1002,71 @@ def get_raw_auctions():
 
     # 1. Fast circuit breaker check: if OPEN, immediately return local snapshot / cache
     if circuit_breaker.state == CircuitBreaker.OPEN:
-        fallback_file = DATA_DIR / "auctions_data.json"
-        if fallback_file.exists():
-            try:
-                data = json.loads(fallback_file.read_text(encoding="utf-8"))
-                _cache["data"] = data
-                _cache["timestamp"] = now
-                return data, "CIRCUIT_BREAKER_FALLBACK"
-            except Exception:
-                pass
-        if _cache["data"] is not None:
-            return _cache["data"], "CIRCUIT_BREAKER_FALLBACK"
-        return [], "CIRCUIT_BREAKER_FALLBACK"
+        return _fallback_auctions(now, "CIRCUIT_BREAKER_FALLBACK", "CIRCUIT_BREAKER_FALLBACK", "CIRCUIT_BREAKER_FALLBACK")
 
     # 2. In CLOSED state, return memory cache if fresh (<60s)
     # (In HALF_OPEN state, we bypass memory cache to allow canary request to probe Supabase)
     if circuit_breaker.state == CircuitBreaker.CLOSED:
-        if _cache["data"] is not None and (now - _cache["timestamp"]) < 60:
-            return _cache["data"], "MEMORY_CACHE"
+        with _cache_lock:
+            cached = _cache["data"]
+            ts = _cache["timestamp"]
+        if cached is not None and (now - ts) < 60:
+            return cached, "MEMORY_CACHE"
 
     # 3. Only attempt live cloud network call when Supabase key is configured and breaker allows it
-    if SUPABASE_URL and SUPABASE_KEY and circuit_breaker.allow_request():
-        headers = {
-            "apikey": SUPABASE_KEY,
-            "Authorization": f"Bearer {SUPABASE_KEY}",
-            "User-Agent": "SKANDX-Backend/2.0"
-        }
-        try:
-            data = []
-            page_size = 500
-            for offset in range(0, 2000, page_size):
-                url = f"{SUPABASE_URL}/rest/v1/auction_properties?select=*&order=auction_date.desc&limit={page_size}&offset={offset}"
-                req = urllib.request.Request(url, headers=headers)
-                with urllib.request.urlopen(req, timeout=3) as resp:
-                    batch = json.loads(resp.read().decode("utf-8"))
-                if not isinstance(batch, list) or not batch:
-                    break
-                data.extend(batch)
-                if len(batch) < page_size:
-                    break
+    if SUPABASE_URL and SUPABASE_KEY:
+        with _auctions_refresh_lock:
+            now = time.time()
+            if circuit_breaker.state == CircuitBreaker.CLOSED:
+                with _cache_lock:
+                    cached = _cache["data"]
+                    ts = _cache["timestamp"]
+                if cached is not None and (now - ts) < 60:
+                    return cached, "MEMORY_CACHE"
+            if circuit_breaker.allow_request():
+                headers = {
+                    "apikey": SUPABASE_KEY,
+                    "Authorization": f"Bearer {SUPABASE_KEY}",
+                    "User-Agent": "SKANDX-Backend/2.0"
+                }
+                try:
+                    data = []
+                    page_size = 1000
+                    offset = 0
+                    select_cols = ",".join(RAW_AUCTION_COLUMNS)
+                    while True:
+                        url = f"{SUPABASE_URL}/rest/v1/auction_properties?select={select_cols}&order=auction_date.desc,id.asc&limit={page_size}&offset={offset}"
+                        req = urllib.request.Request(url, headers=headers)
+                        with urllib.request.urlopen(req, timeout=3) as resp:
+                            batch = json.loads(resp.read().decode("utf-8"))
+                        if not isinstance(batch, list) or not batch:
+                            break
+                        data.extend(batch)
+                        if len(batch) < page_size:
+                            break
+                        offset += page_size
 
-            circuit_breaker.record_success()
-            _cache["data"] = data
-            _cache["timestamp"] = now
-
-            try:
-                DATA_DIR.mkdir(parents=True, exist_ok=True)
-                (DATA_DIR / "auctions_data.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
-            except Exception:
-                pass
-
-            return data, "SUPABASE_LIVE"
-        except Exception as e:
-            circuit_breaker.record_failure()
-            print(f"[{time.strftime('%H:%M:%S')}] [Supabase Error]: {e}")
-            if circuit_breaker.state == CircuitBreaker.OPEN:
-                fallback_file = DATA_DIR / "auctions_data.json"
-                if fallback_file.exists():
-                    try:
-                        data = json.loads(fallback_file.read_text(encoding="utf-8"))
+                    circuit_breaker.record_success()
+                    with _cache_lock:
                         _cache["data"] = data
                         _cache["timestamp"] = now
-                        return data, "CIRCUIT_BREAKER_FALLBACK"
+
+                    try:
+                        with _auctions_lock:
+                            DATA_DIR.mkdir(parents=True, exist_ok=True)
+                            _write_local_auctions(DATA_DIR / "auctions_data.json", data)
                     except Exception:
                         pass
-                if _cache["data"] is not None:
-                    return _cache["data"], "CIRCUIT_BREAKER_FALLBACK"
-                return [], "CIRCUIT_BREAKER_FALLBACK"
+
+                    return data, "SUPABASE_LIVE"
+                except Exception as e:
+                    circuit_breaker.record_failure()
+                    print(f"[{time.strftime('%H:%M:%S')}] [Supabase Error]: {e}")
+                    if circuit_breaker.state == CircuitBreaker.OPEN:
+                        return _fallback_auctions(now, "CIRCUIT_BREAKER_FALLBACK", "CIRCUIT_BREAKER_FALLBACK", "CIRCUIT_BREAKER_FALLBACK")
 
     # Fallback to local snapshot file
-    fallback_file = DATA_DIR / "auctions_data.json"
-    if fallback_file.exists():
-        try:
-            data = json.loads(fallback_file.read_text(encoding="utf-8"))
-            _cache["data"] = data
-            _cache["timestamp"] = now
-            return data, "LOCAL_SNAPSHOT"
-        except Exception:
-            pass
-
-    if _cache["data"] is not None:
-        return _cache["data"], "STALE_CACHE"
-
-    return [], "OFFLINE_EMPTY"
+    return _fallback_auctions(now, "LOCAL_SNAPSHOT", "STALE_CACHE", "OFFLINE_EMPTY")
 
 def _create_queued_scrape_run(portal: str = "all", trigger_source: str = "admin_api"):
     """Insert a 'queued' row in Supabase scrape_runs before dispatching GitHub Actions."""
@@ -1047,9 +1093,42 @@ def _create_queued_scrape_run(portal: str = "all", trigger_source: str = "admin_
             circuit_breaker.record_success()
             if isinstance(rows, list) and rows:
                 return rows[0].get("id")
+    except urllib.error.HTTPError as he:
+        if he.code >= 500:
+            circuit_breaker.record_failure()
     except Exception:
         circuit_breaker.record_failure()
     return None
+
+
+def _update_scrape_run_status(run_id: str, status: str, error_summary: str = None):
+    """Best-effort update of a scrape_runs row status in Supabase."""
+    if not run_id or not SUPABASE_URL or not SUPABASE_KEY or not circuit_breaker.allow_request():
+        return
+    try:
+        encoded_id = urllib.parse.quote(str(run_id), safe="")
+        payload = {"status": status}
+        if error_summary:
+            payload["error_summary"] = error_summary[:500]
+        req = urllib.request.Request(
+            f"{SUPABASE_URL}/rest/v1/scrape_runs?id=eq.{encoded_id}",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                "apikey": SUPABASE_KEY,
+                "Authorization": f"Bearer {SUPABASE_KEY}",
+                "Content-Type": "application/json",
+                "Prefer": "return=minimal",
+            },
+            method="PATCH",
+        )
+        with urllib.request.urlopen(req, timeout=4):
+            pass
+        circuit_breaker.record_success()
+    except urllib.error.HTTPError as he:
+        if he.code >= 500:
+            circuit_breaker.record_failure()
+    except Exception:
+        circuit_breaker.record_failure()
 
 
 def _fetch_scrape_runs(limit: int = 20):
@@ -1075,7 +1154,7 @@ def _fetch_scrape_runs(limit: int = 20):
 
 
 _ALLOWED_SCHEDULE_INTERVALS = (1, 4, 6, 8, 12, 24)
-_ALLOWED_SCRAPE_PORTALS = ("all", "baanknet", "banks", "canara", "iob", "sbi", "c1")
+_ALLOWED_SCRAPE_PORTALS = ("all", "baanknet", "banks", "canara", "iob", "sbi", "c1", "eauctionsindia")
 
 
 def _default_scrape_schedule():
@@ -1121,58 +1200,83 @@ def _fetch_scrape_schedule():
 
 def _save_scrape_schedule(updates: dict):
     """Persist admin-updated scrape schedule to local file and Supabase `scrape_settings`."""
-    current = _fetch_scrape_schedule()
-    enabled = bool(updates.get("enabled", current.get("enabled", True)))
-    interval_hours = int(updates.get("interval_hours", current.get("interval_hours", 8)))
-    if interval_hours not in _ALLOWED_SCHEDULE_INTERVALS:
-        raise ValueError(f"interval_hours must be one of {_ALLOWED_SCHEDULE_INTERVALS}")
-    portal = str(updates.get("portal", current.get("portal", "all")) or "all").strip().lower()
-    if portal not in _ALLOWED_SCRAPE_PORTALS:
-        raise ValueError(f"portal must be one of {_ALLOWED_SCRAPE_PORTALS}")
+    with _schedule_lock:
+        current = _fetch_scrape_schedule()
+        if "enabled" in updates:
+            if not isinstance(updates["enabled"], bool):
+                raise ValueError("enabled must be a boolean")
+            enabled = updates["enabled"]
+        else:
+            enabled = bool(current.get("enabled", True))
 
-    updated_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    record = {
-        "id": "default",
-        "enabled": enabled,
-        "interval_hours": interval_hours,
-        "portal": portal,
-        "last_scheduled_run_at": current.get("last_scheduled_run_at"),
-        "updated_at": updated_at,
-        "updated_by": updates.get("updated_by") or "admin",
-    }
+        if "interval_hours" in updates:
+            raw_interval = updates["interval_hours"]
+            if not isinstance(raw_interval, int) or isinstance(raw_interval, bool):
+                raise ValueError(f"interval_hours must be one of {_ALLOWED_SCHEDULE_INTERVALS}")
+            interval_hours = raw_interval
+        else:
+            interval_hours = int(current.get("interval_hours", 8))
 
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    (DATA_DIR / "scrape_schedule.json").write_text(json.dumps(record, indent=2), encoding="utf-8")
+        if interval_hours not in _ALLOWED_SCHEDULE_INTERVALS:
+            raise ValueError(f"interval_hours must be one of {_ALLOWED_SCHEDULE_INTERVALS}")
+        portal = str(updates.get("portal", current.get("portal", "all")) or "all").strip().lower()
+        if portal not in _ALLOWED_SCRAPE_PORTALS:
+            raise ValueError(f"portal must be one of {_ALLOWED_SCRAPE_PORTALS}")
 
-    if SUPABASE_URL and SUPABASE_KEY and circuit_breaker.allow_request():
-        try:
-            req = urllib.request.Request(
-                f"{SUPABASE_URL}/rest/v1/scrape_settings?on_conflict=id",
-                data=json.dumps({
-                    "id": "default",
-                    "enabled": enabled,
-                    "interval_hours": interval_hours,
-                    "portal": portal,
-                    "updated_at": updated_at,
-                    "updated_by": record["updated_by"],
-                }).encode("utf-8"),
-                headers={
-                    "apikey": SUPABASE_KEY,
-                    "Authorization": f"Bearer {SUPABASE_KEY}",
-                    "Content-Type": "application/json",
-                    "Prefer": "resolution=merge-duplicates,return=representation",
-                },
-                method="POST",
-            )
-            with urllib.request.urlopen(req, timeout=4) as resp:
-                rows = json.loads(resp.read().decode("utf-8"))
-                circuit_breaker.record_success()
-                if isinstance(rows, list) and rows:
-                    return rows[0]
-        except Exception:
-            circuit_breaker.record_failure()
+        updated_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        record = {
+            "id": "default",
+            "enabled": enabled,
+            "interval_hours": interval_hours,
+            "portal": portal,
+            "last_scheduled_run_at": current.get("last_scheduled_run_at"),
+            "updated_at": updated_at,
+            "updated_by": updates.get("updated_by") or "admin",
+        }
 
-    return record
+        if SUPABASE_URL and SUPABASE_KEY:
+            if not circuit_breaker.allow_request():
+                return None, 503
+            try:
+                req = urllib.request.Request(
+                    f"{SUPABASE_URL}/rest/v1/scrape_settings?on_conflict=id",
+                    data=json.dumps({
+                        "id": "default",
+                        "enabled": enabled,
+                        "interval_hours": interval_hours,
+                        "portal": portal,
+                        "updated_at": updated_at,
+                        "updated_by": record["updated_by"],
+                    }).encode("utf-8"),
+                    headers={
+                        "apikey": SUPABASE_KEY,
+                        "Authorization": f"Bearer {SUPABASE_KEY}",
+                        "Content-Type": "application/json",
+                        "Prefer": "resolution=merge-duplicates,return=representation",
+                    },
+                    method="POST",
+                )
+                with urllib.request.urlopen(req, timeout=4) as resp:
+                    rows = json.loads(resp.read().decode("utf-8"))
+                    circuit_breaker.record_success()
+                    if isinstance(rows, list) and rows:
+                        record = rows[0]
+            except urllib.error.HTTPError as he:
+                if 400 <= he.code < 500:
+                    return None, he.code
+                circuit_breaker.record_failure()
+                return None, 502
+            except Exception:
+                circuit_breaker.record_failure()
+                return None, 502
+
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        local_file = DATA_DIR / "scrape_schedule.json"
+        tmp_file = local_file.with_suffix(".tmp")
+        tmp_file.write_text(json.dumps(record, indent=2), encoding="utf-8")
+        os.replace(tmp_file, local_file)
+
+        return record, None
 
 
 def _dispatch_github_scrape_workflow(portal: str = "all", run_id: str = ""):
@@ -1218,10 +1322,28 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
         # Windows reverse-DNS freeze fix (instant 0ms localhost latency)
         return self.client_address[0]
 
+    @staticmethod
+    def _is_trusted_proxy(ip_str: str, trusted_entries: list) -> bool:
+        try:
+            addr = ipaddress.ip_address(ip_str)
+        except ValueError:
+            return ip_str in trusted_entries
+        for entry in trusted_entries:
+            try:
+                if "/" in entry:
+                    if addr in ipaddress.ip_network(entry, strict=False):
+                        return True
+                elif addr == ipaddress.ip_address(entry):
+                    return True
+            except ValueError:
+                if ip_str == entry:
+                    return True
+        return False
+
     def get_client_ip(self) -> str:
         """
         Extract client IP: only trust X-Forwarded-For when the direct peer
-        is in TRUSTED_PROXY_IPS (defaults to loopback 127.0.0.1,::1).
+        is in TRUSTED_PROXY_IPS (supports exact IPs and CIDR ranges; defaults to 127.0.0.1,::1).
         """
         peer_ip = (
             self.client_address[0]
@@ -1229,20 +1351,26 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             else "127.0.0.1"
         )
         trusted_raw = os.getenv("TRUSTED_PROXY_IPS", "127.0.0.1,::1")
-        trusted_proxies = {ip.strip() for ip in trusted_raw.split(",") if ip.strip()}
-        if peer_ip in trusted_proxies:
+        trusted_entries = [ip.strip() for ip in trusted_raw.split(",") if ip.strip()]
+        if ApiRequestHandler._is_trusted_proxy(peer_ip, trusted_entries):
             forwarded_for = self.headers.get("X-Forwarded-For", "")
             if forwarded_for:
-                first_ip = forwarded_for.split(",")[0].strip()
-                if first_ip:
-                    return first_ip
+                ips = [ip.strip() for ip in forwarded_for.split(",") if ip.strip()]
+                for ip in reversed(ips):
+                    if not ApiRequestHandler._is_trusted_proxy(ip, trusted_entries):
+                        return ip
+                if ips:
+                    return ips[-1]
         return peer_ip
 
     def log_message(self, format, *args):
         print(f"[{time.strftime('%H:%M:%S')}] {format % args}")
 
     def send_cors_headers(self):
-        allowed_origins_env = os.getenv("ALLOWED_ORIGINS", "").strip()
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
+        allowed_origins_env = (os.getenv("CORS_ALLOWED_ORIGINS") or os.getenv("ALLOWED_ORIGINS", "")).strip()
         origin = self.headers.get("Origin", "").strip()
         current_env = os.getenv("ENVIRONMENT", ENVIRONMENT).lower()
 
@@ -1253,15 +1381,16 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
                 clean_origin in allowed_origins
                 or "*" in allowed_origins
                 or any(
-                    (pattern.startswith("*.") and clean_origin.endswith(pattern[1:]))
-                    or ("vercel.app" in pattern and clean_origin.endswith(".vercel.app"))
+                    pattern.startswith("*.")
+                    and clean_origin.startswith("https://")
+                    and clean_origin.endswith(pattern[1:])
                     for pattern in allowed_origins
                 )
             )
             if origin and is_allowed:
                 self.send_header("Access-Control-Allow-Origin", origin)
                 self.send_header("Vary", "Origin")
-            elif not origin and allowed_origins:
+            elif not origin and allowed_origins and "*" not in allowed_origins[0]:
                 self.send_header("Access-Control-Allow-Origin", allowed_origins[0])
         elif current_env not in ("staging", "production"):
             if origin:
@@ -1274,7 +1403,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             else:
                 self.send_header("Access-Control-Allow-Origin", "*")
 
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, PATCH, OPTIONS")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, Accept, X-Requested-With, X-Admin-Token")
         self.send_header("Access-Control-Max-Age", "86400")
 
@@ -1290,16 +1419,10 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
         return verify_admin_token(token)
 
     def send_unauthorized(self):
-        err = json.dumps({
+        self._send_json(401, {
             "error": "Unauthorized",
-            "message": "Valid admin authentication token required."
-        }).encode("utf-8")
-        self.send_response(401)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(err)))
-        self.send_cors_headers()
-        self.end_headers()
-        self.wfile.write(err)
+            "message": "Valid admin authentication token required.",
+        }, cache_private=False)
 
     def do_OPTIONS(self):
         """Handle CORS preflight requests from separately hosted frontend."""
@@ -1318,23 +1441,14 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             data, source = get_raw_auctions()
             filtered, pagination = _filter_and_paginate_auctions(data, query_params)
             latency_ms = round((time.time() - t0) * 1000, 2)
-
-            payload = json.dumps({
+            self._send_json(200, {
                 "status": "success",
                 "source": source,
                 "count": len(filtered),
                 "latency_ms": latency_ms,
                 "data": filtered,
                 "pagination": pagination,
-            }).encode("utf-8")
-
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Length", str(len(payload)))
-            self.send_header("Cache-Control", "public, max-age=30")
-            self.send_cors_headers()
-            self.end_headers()
-            self.wfile.write(payload)
+            }, cache_private=False, cache_control="public, max-age=30")
             return
 
         # Route 1b: Public /api/v1/auctions/<idOrSlug>
@@ -1367,8 +1481,16 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self._send_json(200, {"status": "success", "data": districts}, cache_private=False)
             return
 
-        # Route 1e: Public /api/stats (Read-only database-computed platform stats)
+        # Route 1e: Public /api/stats (Read-only database-computed platform stats, 30s cached)
         elif path in ("/api/stats", "/api/v1/stats"):
+            now = time.time()
+            with _stats_cache_lock:
+                cached_stats = _stats_cache["data"]
+                stats_ts = _stats_cache["timestamp"]
+            if cached_stats is not None and (now - stats_ts) < 30:
+                self._send_json(200, cached_stats, cache_private=False, cache_control="public, max-age=30")
+                return
+
             data, source = get_raw_auctions()
             published = [p for p in data if _is_published_auction(p)]
             assets_listed = len(published) if published else None
@@ -1379,27 +1501,54 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
                 if p.get("reserve_price_inr") is not None
             )
             auctioned_asset_value = reserve_sum if reserve_sum > 0 else None
-            leads_list, _ = load_leads(limit=1000)
-            distinct_buyers = {
-                str(l.get("userId") or l.get("email") or l.get("phone") or "").strip().lower()
-                for l in leads_list
-                if (l.get("userId") or l.get("email") or l.get("phone"))
-            }
-            registered_buyers = len(distinct_buyers) if distinct_buyers else None
-            self._send_json(
-                200,
-                {
-                    "status": "success",
-                    "source": source,
-                    "data": {
-                        "assets_listed": assets_listed,
-                        "auctions_tracked": auctions_tracked,
-                        "auctioned_asset_value": auctioned_asset_value,
-                        "registered_buyers": registered_buyers,
-                    },
+            registered_buyers = None
+            fetched_live_count = False
+            if SUPABASE_URL and SUPABASE_KEY and circuit_breaker.allow_request():
+                try:
+                    req = urllib.request.Request(
+                        f"{SUPABASE_URL}/rest/v1/customer_leads?select=id&limit=1",
+                        headers={
+                            "apikey": SUPABASE_KEY,
+                            "Authorization": f"Bearer {SUPABASE_KEY}",
+                            "Accept": "application/json",
+                            "Prefer": "count=exact",
+                        },
+                    )
+                    with urllib.request.urlopen(req, timeout=3) as resp:
+                        resp_headers = getattr(resp, "headers", None)
+                        content_range = resp_headers.get("Content-Range", "") if resp_headers else ""
+                    circuit_breaker.record_success()
+                    if "/" in content_range:
+                        tail = content_range.rsplit("/", 1)[-1].strip()
+                        if tail.isdigit():
+                            count_val = int(tail)
+                            registered_buyers = count_val if count_val > 0 else None
+                            fetched_live_count = True
+                except Exception:
+                    circuit_breaker.record_failure()
+
+            if not fetched_live_count:
+                leads_list, _ = load_leads(limit=1000)
+                distinct_buyers = {
+                    str(l.get("userId") or l.get("email") or l.get("phone") or "").strip().lower()
+                    for l in leads_list
+                    if (l.get("userId") or l.get("email") or l.get("phone"))
+                }
+                registered_buyers = len(distinct_buyers) if distinct_buyers else None
+            stats_payload = {
+                "status": "success",
+                "source": source,
+                "data": {
+                    "assets_listed": assets_listed,
+                    "auctions_tracked": auctions_tracked,
+                    "auctioned_asset_value": auctioned_asset_value,
+                    "registered_buyers": registered_buyers,
                 },
-                cache_private=False,
-            )
+            }
+            with _stats_cache_lock:
+                _stats_cache["data"] = stats_payload
+                _stats_cache["timestamp"] = now
+            self._send_json(200, stats_payload, cache_private=False, cache_control="public, max-age=30")
             return
 
         # Route 1d: Public /sitemap.xml
@@ -1431,23 +1580,13 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             t0 = time.time()
             data, source = get_raw_auctions()
             latency_ms = round((time.time() - t0) * 1000, 2)
-
-            payload = json.dumps({
+            self._send_json(200, {
                 "status": "success",
                 "source": source,
                 "count": len(data),
                 "latency_ms": latency_ms,
-                "data": data
-            }).encode("utf-8")
-
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Length", str(len(payload)))
-            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, private")
-            self.send_header("Pragma", "no-cache")
-            self.send_cors_headers()
-            self.end_headers()
-            self.wfile.write(payload)
+                "data": data,
+            })
             return
 
         # Route 3b: Admin /api/scrape/runs (Protected: Recent ingestion job runs from Supabase scrape_runs)
@@ -1484,7 +1623,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             if not user_id:
                 self._send_json(401, {"error": "Unauthorized", "message": "Valid customer session required."})
                 return
-            all_leads, _ = load_leads(limit=200)
+            all_leads, _ = load_leads(limit=200, user_id=user_id)
             mine = [
                 {
                     "id": l.get("id"),
@@ -1537,23 +1676,14 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             offset = max(0, offset)
 
             leads_slice, total = load_leads(limit=limit, offset=offset)
-            payload = json.dumps({
+            self._send_json(200, {
                 "status": "success",
                 "total": total,
                 "count": len(leads_slice),
                 "limit": limit,
                 "offset": offset,
-                "leads": leads_slice
-            }).encode("utf-8")
-
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Length", str(len(payload)))
-            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, private")
-            self.send_header("Pragma", "no-cache")
-            self.send_cors_headers()
-            self.end_headers()
-            self.wfile.write(payload)
+                "leads": leads_slice,
+            })
             return
 
         # Route 4: Admin /api/admin/pdf-proxy (Protected: Streaming Notice PDF Proxy Endpoint)
@@ -1564,39 +1694,17 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
 
             target_url = query_params.get("url", [""])[0].strip()
             if not target_url:
-                err = json.dumps({"error": "Missing 'url' query parameter."}).encode("utf-8")
-                self.send_response(400)
-                self.send_header("Content-Type", "application/json; charset=utf-8")
-                self.send_header("Content-Length", str(len(err)))
-                self.send_cors_headers()
-                self.end_headers()
-                self.wfile.write(err)
+                self._send_json(400, {"error": "Missing 'url' query parameter."}, cache_private=False)
                 return
 
             parsed_target = urllib.parse.urlparse(target_url)
             if parsed_target.scheme.lower() not in ("http", "https") or not parsed_target.netloc:
-                err = json.dumps({
-                    "error": "Invalid URL scheme or format. Only http and https URLs are permitted."
-                }).encode("utf-8")
-                self.send_response(400)
-                self.send_header("Content-Type", "application/json; charset=utf-8")
-                self.send_header("Content-Length", str(len(err)))
-                self.send_cors_headers()
-                self.end_headers()
-                self.wfile.write(err)
+                self._send_json(400, {"error": "Invalid URL scheme or format. Only http and https URLs are permitted."}, cache_private=False)
                 return
 
             pinned_ip = _resolve_safe_ip(target_url)
             if not pinned_ip:
-                err = json.dumps({
-                    "error": "Access to local or private network addresses is forbidden."
-                }).encode("utf-8")
-                self.send_response(400)
-                self.send_header("Content-Type", "application/json; charset=utf-8")
-                self.send_header("Content-Length", str(len(err)))
-                self.send_cors_headers()
-                self.end_headers()
-                self.wfile.write(err)
+                self._send_json(400, {"error": "Access to local or private network addresses is forbidden."}, cache_private=False)
                 return
 
             req = urllib.request.Request(
@@ -1611,151 +1719,121 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             opener = _make_pinned_opener(pinned_ip)
             try:
                 with opener.open(req, timeout=10) as resp:
-                    chunks = []
                     total_bytes = 0
                     max_bytes = 25 * 1024 * 1024  # 25 MB safety ceiling
+                    headers_sent = False
+                    initial_buf = bytearray()
                     while True:
                         chunk = resp.read(65536)
                         if not chunk:
                             break
                         total_bytes += len(chunk)
                         if total_bytes > max_bytes:
-                            err = json.dumps({"error": "Remote PDF exceeded 25MB safety ceiling."}).encode("utf-8")
-                            self.send_response(413)
-                            self.send_header("Content-Type", "application/json; charset=utf-8")
-                            self.send_header("Content-Length", str(len(err)))
+                            if not headers_sent:
+                                self._send_json(413, {"error": "Remote PDF exceeded 25MB safety ceiling."}, cache_private=False)
+                            return
+                        if not headers_sent:
+                            initial_buf.extend(chunk)
+                            stripped = bytes(initial_buf).lstrip()
+                            if len(stripped) < 5 and len(initial_buf) < 1024:
+                                continue
+                            if not stripped.startswith(b"%PDF-"):
+                                self._send_json(415, {"error": "Remote resource is not a valid PDF."}, cache_private=False)
+                                return
+                            self.send_response(200)
+                            self.send_header("Content-Type", "application/pdf")
+                            self.send_header("Content-Disposition", "inline; filename=\"auction_notice.pdf\"")
+                            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, private")
+                            self.send_header("Pragma", "no-cache")
                             self.send_cors_headers()
                             self.end_headers()
-                            self.wfile.write(err)
-                            return
-                        chunks.append(chunk)
-
-                    pdf_bytes = b"".join(chunks)
-                    self.send_response(200)
-                    self.send_header("Content-Type", "application/pdf")
-                    self.send_header("Content-Disposition", "inline; filename=\"auction_notice.pdf\"")
-                    self.send_header("Content-Length", str(len(pdf_bytes)))
-                    self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, private")
-                    self.send_header("Pragma", "no-cache")
-                    self.send_cors_headers()
-                    self.end_headers()
-                    self.wfile.write(pdf_bytes)
+                            headers_sent = True
+                            self.wfile.write(initial_buf)
+                            initial_buf.clear()
+                        else:
+                            self.wfile.write(chunk)
+                    if not headers_sent:
+                        if initial_buf:
+                            self._send_json(415, {"error": "Remote resource is not a valid PDF."}, cache_private=False)
+                        else:
+                            self._send_json(502, {"error": "Remote PDF response was empty."}, cache_private=False)
                     return
             except urllib.error.HTTPError as e:
                 status_code = e.code if e.code in (400, 401, 403, 404, 410, 500, 502, 503) else 502
-                err = json.dumps({
-                    "error": f"Remote server returned HTTP {e.code}: {e.reason}",
-                    "status_code": e.code
-                }).encode("utf-8")
-                self.send_response(status_code)
-                self.send_header("Content-Type", "application/json; charset=utf-8")
-                self.send_header("Content-Length", str(len(err)))
-                self.send_cors_headers()
-                self.end_headers()
-                self.wfile.write(err)
+                self._send_json(status_code, {"error": f"Remote server returned HTTP {e.code}: {e.reason}", "status_code": e.code}, cache_private=False)
                 return
             except (urllib.error.URLError, TimeoutError, socket.timeout) as e:
                 is_timeout = isinstance(e, (TimeoutError, socket.timeout)) or "timed out" in str(e).lower()
                 status_code = 504 if is_timeout else 502
-                err = json.dumps({
-                    "error": "Remote PDF fetch timed out after 10 seconds." if is_timeout else f"Failed to connect to remote PDF host: {e}"
-                }).encode("utf-8")
-                self.send_response(status_code)
-                self.send_header("Content-Type", "application/json; charset=utf-8")
-                self.send_header("Content-Length", str(len(err)))
-                self.send_cors_headers()
-                self.end_headers()
-                self.wfile.write(err)
+                msg = "Remote PDF fetch timed out after 10 seconds." if is_timeout else f"Failed to connect to remote PDF host: {e}"
+                self._send_json(status_code, {"error": msg}, cache_private=False)
                 return
             except Exception as e:
-                err = json.dumps({
-                    "error": f"Unexpected error streaming PDF: {str(e)}"
-                }).encode("utf-8")
-                self.send_response(500)
-                self.send_header("Content-Type", "application/json; charset=utf-8")
-                self.send_header("Content-Length", str(len(err)))
-                self.send_cors_headers()
-                self.end_headers()
-                self.wfile.write(err)
+                self._send_json(500, {"error": f"Unexpected error streaming PDF: {str(e)}"}, cache_private=False)
                 return
+
+        # Route 4b: Public /api/auth/public-key (RSA-OAEP-256 public key for Hybrid encryption)
+        elif path == "/api/auth/public-key":
+            try:
+                pem = get_public_key_pem()
+            except RuntimeError as e:
+                self._send_json(503, {"status": "error", "message": str(e)})
+                return
+            self._send_json(200, {
+                "status": "success",
+                "algorithm": HYBRID_ALG,
+                "publicKey": pem,
+            })
+            return
 
         # Route 5: Health Check /api/health or /health
         elif path == "/api/health" or path == "/health" or path == "/":
             with _crawler_lock:
                 crawling = _crawler_running
-
-            payload = json.dumps({
+            self._send_json(200, {
                 "status": "healthy",
                 "service": "skandx-auction-backend-api",
                 "version": "2.2.0",
                 "crawler_active": crawling,
                 "supabase_connected": bool(SUPABASE_URL and SUPABASE_KEY),
                 "circuit_breaker": circuit_breaker.state,
-                "timestamp": int(time.time())
-            }).encode("utf-8")
-
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Length", str(len(payload)))
-            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, private")
-            self.send_header("Pragma", "no-cache")
-            self.send_cors_headers()
-            self.end_headers()
-            self.wfile.write(payload)
+                "timestamp": int(time.time()),
+            })
             return
 
         # 404 Not Found
-        err_body = b'{"error":"Not Found","message":"Endpoint does not exist."}'
-        self.send_response(404)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(err_body)))
-        self.send_cors_headers()
-        self.end_headers()
-        self.wfile.write(err_body)
+        self._send_json(404, {"error": "Not Found", "message": "Endpoint does not exist."}, cache_private=False)
 
     def do_POST(self):
-        try:
-            content_length = int(self.headers.get("Content-Length", 0))
-        except ValueError:
-            self._send_json(400, {"error": "Bad Request", "message": "Invalid Content-Length header."})
+        post_data = self._read_json_body(max_bytes=10 * 1024 * 1024)
+        if post_data is None:
             return
-        if content_length < 0:
-            self._send_json(400, {"error": "Bad Request", "message": "Invalid Content-Length header."})
-            return
-        
-        # Max payload ceiling: 10 MB to prevent unbounded memory allocation
-        if content_length > 10 * 1024 * 1024:
-            err = b'{"error":"Payload Too Large","message":"Request body exceeds 10MB limit."}'
-            self.send_response(413)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(err)))
-            self.send_cors_headers()
-            self.end_headers()
-            self.wfile.write(err)
-            return
-
-        post_data = self.rfile.read(content_length) if content_length > 0 else b"{}"
+        path = urllib.parse.urlparse(self.path).path
 
         # Route: POST /api/admin/login (Admin authentication for admin.skandx.com)
-        if self.path == "/api/admin/login":
+        if path == "/api/admin/login":
             client_ip = self.get_client_ip()
             if not check_login_rate_limit(client_ip, limit=5, window_seconds=60, prune_seconds=120):
-                err_payload = json.dumps({
-                    "error": "Too many login attempts. Please wait 60 seconds."
-                }).encode("utf-8")
-                self.send_response(429)
-                self.send_header("Content-Type", "application/json; charset=utf-8")
-                self.send_header("Content-Length", str(len(err_payload)))
-                self.send_header("Retry-After", "60")
-                self.send_cors_headers()
-                self.end_headers()
-                self.wfile.write(err_payload)
+                self._send_json(429, {"error": "Too many login attempts. Please wait 60 seconds."}, cache_private=False, extra_headers={"Retry-After": "60"})
                 return
 
             try:
                 body = json.loads(post_data.decode("utf-8")) if post_data else {}
             except Exception:
                 body = {}
+
+            if isinstance(body, dict) and "encryptedPayload" in body:
+                try:
+                    decrypted = decrypt_hybrid_envelope(body["encryptedPayload"])
+                    if not isinstance(decrypted, dict):
+                        raise ValueError("Decrypted payload must be a JSON object.")
+                    body = decrypted
+                except Exception as exc:
+                    self._send_json(400, {
+                        "status": "error",
+                        "message": f"Invalid encrypted login payload: {exc}",
+                    })
+                    return
 
             email = str(body.get("email", "")).strip().lower()
             password = str(body.get("password", ""))
@@ -1766,18 +1844,10 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
 
             # Strict security gate: in staging & production, default credentials are strictly forbidden
             if (not admin_password or not admin_email) and current_env in ("staging", "production"):
-                payload = json.dumps({
+                self._send_json(503, {
                     "status": "error",
-                    "message": "Admin authentication is disabled: ADMIN_EMAIL and ADMIN_PASSWORD must be explicitly configured in staging and production."
-                }).encode("utf-8")
-                self.send_response(503)
-                self.send_header("Content-Type", "application/json; charset=utf-8")
-                self.send_header("Content-Length", str(len(payload)))
-                self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, private")
-                self.send_header("Pragma", "no-cache")
-                self.send_cors_headers()
-                self.end_headers()
-                self.wfile.write(payload)
+                    "message": "Admin authentication is disabled: ADMIN_EMAIL and ADMIN_PASSWORD must be explicitly configured in staging and production.",
+                })
                 return
 
             # Development fallback
@@ -1789,35 +1859,26 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             is_valid_password = hmac.compare_digest(password.encode("utf-8"), admin_password.encode("utf-8"))
 
             if is_valid_email and is_valid_password:
-                token = generate_admin_token()
-                payload = json.dumps({
+                try:
+                    token = generate_admin_token()
+                except RuntimeError as e:
+                    self._send_json(503, {"status": "error", "message": str(e)})
+                    return
+                self._send_json(200, {
                     "status": "success",
                     "token": token,
                     "admin": {
                         "name": "Chief Auction Officer",
                         "email": admin_email,
-                        "role": "SUPER_ADMIN"
-                    }
-                }).encode("utf-8")
-                self.send_response(200)
+                        "role": "SUPER_ADMIN",
+                    },
+                })
             else:
-                payload = json.dumps({
-                    "status": "error",
-                    "message": "Invalid admin credentials."
-                }).encode("utf-8")
-                self.send_response(401)
-
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Length", str(len(payload)))
-            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, private")
-            self.send_header("Pragma", "no-cache")
-            self.send_cors_headers()
-            self.end_headers()
-            self.wfile.write(payload)
+                self._send_json(401, {"status": "error", "message": "Invalid admin credentials."})
             return
 
         # Route: POST /api/contact (Retired in Phase 3 in favor of POST /api/v1/leads)
-        elif self.path == "/api/contact":
+        elif path == "/api/contact":
             self._send_json(410, {
                 "error": "Gone",
                 "message": "POST /api/contact has been retired. Use POST /api/v1/leads with customer authentication.",
@@ -1825,19 +1886,10 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             return
 
         # Route: POST /api/v1/leads (Authenticated customer lead + optional 5% service agreement)
-        elif self.path == "/api/v1/leads":
+        elif path == "/api/v1/leads":
             client_ip = self.get_client_ip()
             if not check_contact_rate_limit(client_ip, limit=15, window_seconds=60, prune_seconds=120):
-                err_payload = json.dumps({
-                    "error": "Rate limit exceeded. Please wait 60 seconds."
-                }).encode("utf-8")
-                self.send_response(429)
-                self.send_header("Content-Type", "application/json; charset=utf-8")
-                self.send_header("Content-Length", str(len(err_payload)))
-                self.send_header("Retry-After", "60")
-                self.send_cors_headers()
-                self.end_headers()
-                self.wfile.write(err_payload)
+                self._send_json(429, {"error": "Rate limit exceeded. Please wait 60 seconds."}, cache_private=False, extra_headers={"Retry-After": "60"})
                 return
 
             user_id = verify_customer_jwt(self.headers.get("Authorization", ""))
@@ -1868,12 +1920,12 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             return
 
         # Route: POST /api/admin/properties/verify (Protected: Admin verifies & persists scraped property)
-        elif self.path == "/api/admin/properties/verify":
+        elif path == "/api/admin/properties/verify":
             self._handle_admin_property_update(post_data)
             return
 
         # Route: POST /api/scrape/trigger (Protected: Dispatches GitHub Actions scrape.yml or local fallback)
-        elif self.path == "/api/scrape/trigger":
+        elif path == "/api/scrape/trigger":
             if not self.check_admin_auth():
                 self.send_unauthorized()
                 return
@@ -1883,7 +1935,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             except Exception:
                 body = {}
             portal = str(body.get("portal", "all") or "all").strip().lower()
-            if portal not in ("all", "baanknet", "banks", "canara", "iob", "sbi", "c1"):
+            if portal not in _ALLOWED_SCRAPE_PORTALS:
                 portal = "all"
 
             gh_token = os.getenv("GITHUB_DISPATCH_TOKEN") or os.getenv("GITHUB_TOKEN", "")
@@ -1893,6 +1945,8 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
                 run_id = _create_queued_scrape_run(portal=portal, trigger_source="admin_api") or ""
                 ok, detail = _dispatch_github_scrape_workflow(portal=portal, run_id=run_id)
                 if not ok:
+                    if run_id:
+                        _update_scrape_run_status(run_id, "failed", error_summary=detail)
                     self._send_json(502, {
                         "status": "error",
                         "message": f"Failed to dispatch GitHub Actions scraper: {detail}",
@@ -1913,16 +1967,10 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             global _crawler_running
             with _crawler_lock:
                 if _crawler_running:
-                    conflict_body = json.dumps({
+                    self._send_json(409, {
                         "status": "already_running",
-                        "message": "Crawler microservice is already actively executing."
-                    }).encode("utf-8")
-                    self.send_response(409)
-                    self.send_header("Content-Type", "application/json")
-                    self.send_header("Content-Length", str(len(conflict_body)))
-                    self.send_cors_headers()
-                    self.end_headers()
-                    self.wfile.write(conflict_body)
+                        "message": "Crawler microservice is already actively executing.",
+                    }, cache_private=False)
                     return
                 _crawler_running = True
                 _crawler_logs.clear()
@@ -1971,22 +2019,35 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             return
 
         # 404 Not Found
-        err_body = b'{"error":"Not Found","message":"Invalid POST endpoint."}'
-        self.send_response(404)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(err_body)))
-        self.send_cors_headers()
-        self.end_headers()
-        self.wfile.write(err_body)
+        self._send_json(404, {"error": "Not Found", "message": "Invalid POST endpoint."}, cache_private=False)
 
-    def _send_json(self, status_code: int, body_obj: dict, cache_private: bool = True):
+    def _read_json_body(self, max_bytes: int):
+        try:
+            content_length = int(self.headers.get("Content-Length", 0))
+        except ValueError:
+            self._send_json(400, {"error": "Bad Request", "message": "Invalid Content-Length header."})
+            return None
+        if content_length < 0:
+            self._send_json(400, {"error": "Bad Request", "message": "Invalid Content-Length header."})
+            return None
+        if content_length > max_bytes:
+            self._send_json(413, {"error": "Payload Too Large", "message": f"Request body exceeds {max_bytes} byte limit."}, cache_private=False)
+            return None
+        return self.rfile.read(content_length) if content_length > 0 else b"{}"
+
+    def _send_json(self, status_code: int, body_obj: dict, cache_private: bool = True, cache_control: str = None, extra_headers: dict = None):
         payload = json.dumps(body_obj).encode("utf-8")
         self.send_response(status_code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(payload)))
-        if cache_private:
+        if cache_control:
+            self.send_header("Cache-Control", cache_control)
+        elif cache_private:
             self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, private")
             self.send_header("Pragma", "no-cache")
+        if extra_headers:
+            for k, v in extra_headers.items():
+                self.send_header(k, v)
         self.send_cors_headers()
         self.end_headers()
         self.wfile.write(payload)
@@ -2006,9 +2067,17 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self._send_json(400, {"error": "Missing required field 'id'."})
             return
 
-        new_status = body.get("publication_status") or body.get("status", "PUBLISHED")
-        if new_status == "PUBLISHED" and isinstance(body.get("verification_dimensions"), dict):
-            dims = body["verification_dimensions"]
+        new_status = body.get("publication_status") or body.get("publicationStatus") or body.get("status", "PUBLISHED")
+        if not isinstance(new_status, str) or new_status not in VALID_PROPERTY_STATUSES:
+            self._send_json(400, {
+                "error": "Validation failed",
+                "message": f"Invalid publication_status. Must be one of: {', '.join(sorted(VALID_PROPERTY_STATUSES))}.",
+            })
+            return
+        if new_status == "PUBLISHED":
+            dims = body.get("verification_dimensions")
+            if not isinstance(dims, dict):
+                dims = {}
             src_ok = (dims.get("source_checked") or {}).get("status") == "COMPLETED"
             auc_ok = (dims.get("auction_details_checked") or {}).get("status") == "COMPLETED"
             if not (src_ok and auc_ok):
@@ -2017,8 +2086,19 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
                     "message": "source_checked and auction_details_checked must be COMPLETED before publishing.",
                 })
                 return
-        persist_property_update(prop_id, new_status, updated_fields=body)
-        _cache["data"] = None
+        result = persist_property_update(prop_id, new_status, updated_fields=body)
+        if isinstance(result, tuple) and not result[0]:
+            status_code = result[1]
+            if status_code == 503:
+                msg = "Database temporarily unavailable (circuit breaker open)."
+            elif status_code == 404:
+                msg = f"Property {prop_id} not found."
+            else:
+                msg = "Failed to persist property update to Supabase."
+            err_title = "Not Found" if status_code == 404 else "Upstream Error"
+            self._send_json(status_code, {"error": err_title, "message": msg})
+            return
+        _invalidate_auctions_cache()
         self._send_json(200, {
             "status": "success",
             "message": f"Property {prop_id} successfully persisted as {new_status}.",
@@ -2027,19 +2107,9 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
 
     def do_PATCH(self):
         """Handle PATCH requests for admin property and lead updates."""
-        try:
-            content_length = int(self.headers.get("Content-Length", 0))
-        except ValueError:
-            self._send_json(400, {"error": "Bad Request", "message": "Invalid Content-Length header."})
+        raw_body = self._read_json_body(max_bytes=1048576)
+        if raw_body is None:
             return
-        if content_length < 0:
-            self._send_json(400, {"error": "Bad Request", "message": "Invalid Content-Length header."})
-            return
-        if content_length > 1048576:
-            self._send_json(413, {"error": "Payload Too Large"})
-            return
-
-        raw_body = self.rfile.read(content_length) if content_length > 0 else b"{}"
         path = urllib.parse.urlparse(self.path).path
 
         if path == "/api/admin/properties":
@@ -2052,12 +2122,20 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
                 return
             try:
                 body = json.loads(raw_body.decode("utf-8")) if raw_body else {}
-                saved = _save_scrape_schedule(body)
+                saved, err_code = _save_scrape_schedule(body)
             except ValueError as ve:
                 self._send_json(400, {"error": "Validation failed", "message": str(ve)})
                 return
             except Exception as e:
                 self._send_json(400, {"error": "Invalid request", "message": str(e)})
+                return
+            if err_code:
+                msg = (
+                    "Database temporarily unavailable (circuit breaker open)."
+                    if err_code == 503
+                    else "Failed to persist scrape schedule to Supabase."
+                )
+                self._send_json(err_code, {"error": "Upstream Error", "message": msg})
                 return
             self._send_json(200, {"status": "success", "schedule": saved})
             return
@@ -2083,7 +2161,15 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
 
             notes = body.get("notes")
             assigned_advisor_id = body.get("assigned_advisor_id")
-            persist_lead_update(lead_id, new_status, notes=notes, assigned_advisor_id=assigned_advisor_id)
+            ok, err_code = persist_lead_update(lead_id, new_status, notes=notes, assigned_advisor_id=assigned_advisor_id)
+            if not ok:
+                msg = (
+                    "Database temporarily unavailable (circuit breaker open)."
+                    if err_code == 503
+                    else "Failed to persist lead update to Supabase."
+                )
+                self._send_json(err_code, {"error": "Upstream Error", "message": msg})
+                return
             self._send_json(200, {
                 "status": "success",
                 "id": lead_id,
@@ -2093,6 +2179,94 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             return
 
         self._send_json(404, {"error": "Not Found", "message": "Invalid PATCH endpoint."})
+
+    def do_DELETE(self):
+        """Handle DELETE requests for admin property removal."""
+        parsed = urllib.parse.urlparse(self.path)
+        if parsed.path != "/api/admin/properties":
+            self._send_json(404, {"error": "Not Found", "message": "Invalid DELETE endpoint."})
+            return
+
+        if not self.check_admin_auth():
+            self.send_unauthorized()
+            return
+
+        query_params = urllib.parse.parse_qs(parsed.query)
+        prop_id = (query_params.get("id", [None])[0] or "").strip()
+        if not prop_id:
+            self._send_json(400, {"error": "Bad Request", "message": "Missing required query parameter 'id'."})
+            return
+
+        if SUPABASE_URL and SUPABASE_KEY:
+            if not circuit_breaker.allow_request():
+                self._send_json(503, {
+                    "error": "Service Unavailable",
+                    "message": "Database temporarily unavailable (circuit breaker open).",
+                })
+                return
+            try:
+                encoded_id = urllib.parse.quote(prop_id, safe="")
+                req = urllib.request.Request(
+                    f"{SUPABASE_URL}/rest/v1/auction_properties?id=eq.{encoded_id}",
+                    headers={
+                        "apikey": SUPABASE_KEY,
+                        "Authorization": f"Bearer {SUPABASE_KEY}",
+                        "Prefer": "return=representation",
+                    },
+                    method="DELETE",
+                )
+                with urllib.request.urlopen(req, timeout=4) as resp:
+                    resp_body = resp.read().decode("utf-8", errors="ignore").strip()
+                circuit_breaker.record_success()
+                if resp_body:
+                    deleted_rows = json.loads(resp_body)
+                    if isinstance(deleted_rows, list) and len(deleted_rows) == 0:
+                        self._send_json(404, {
+                            "error": "Not Found",
+                            "message": f"Property {prop_id} not found.",
+                        })
+                        return
+            except urllib.error.HTTPError as he:
+                if 400 <= he.code < 500:
+                    self._send_json(he.code, {
+                        "error": "Bad Request",
+                        "message": f"Supabase rejected property delete (HTTP {he.code}).",
+                    })
+                    return
+                circuit_breaker.record_failure()
+                self._send_json(502, {
+                    "error": "Bad Gateway",
+                    "message": "Failed to delete property from Supabase.",
+                })
+                return
+            except Exception:
+                circuit_breaker.record_failure()
+                self._send_json(502, {
+                    "error": "Bad Gateway",
+                    "message": "Failed to delete property from Supabase.",
+                })
+                return
+
+        local_file = DATA_DIR / "auctions_data.json"
+        with _auctions_lock:
+            if local_file.exists():
+                try:
+                    items = json.loads(local_file.read_text(encoding="utf-8"))
+                    filtered_items = [
+                        item for item in items
+                        if str(item.get("id") or item.get("asset_id") or "") != prop_id
+                    ]
+                    if len(filtered_items) != len(items):
+                        _write_local_auctions(local_file, filtered_items)
+                except Exception as e:
+                    print(f"[Delete Error local_file]: {e}")
+
+        _invalidate_auctions_cache()
+        self._send_json(200, {
+            "status": "success",
+            "message": f"Property {prop_id} deleted.",
+            "id": prop_id,
+        })
 
 def main():
     server_address = ("0.0.0.0", PORT)

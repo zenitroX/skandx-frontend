@@ -64,7 +64,7 @@ export default function PlatformStatsBand() {
     const candidates = [
       API_BASE ? `${API_BASE}/api/stats` : null,
       '/api/stats',
-      'http://localhost:8000/api/stats',
+      import.meta.env.DEV ? 'http://localhost:8000/api/stats' : null,
     ].filter(Boolean);
 
     (async () => {
@@ -120,7 +120,7 @@ export default function PlatformStatsBand() {
           {items.map((item) => (
             <div
               key={item.label}
-              className="rounded-md border border-glass-border bg-glass-surface px-4 py-3.5 shadow-xs backdrop-blur-md backdrop-saturate-150"
+              className="rounded-md border border-glass-border bg-glass-surface px-4 py-3.5 backdrop-blur-md backdrop-saturate-150"
             >
               <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 {item.label}

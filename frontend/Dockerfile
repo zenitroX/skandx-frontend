@@ -23,7 +23,7 @@ RUN npm run build
 # Stage 2: Hardened Unprivileged Nginx Alpine Runtime
 # Runs as non-root 'nginx' user (UID 101) on port 8080
 # ==============================================================================
-FROM nginxinc/nginx-unprivileged:alpine
+FROM nginxinc/nginx-unprivileged:1.27-alpine
 
 # Copy custom Nginx configuration
 COPY nginx.conf /etc/nginx/conf.d/default.conf

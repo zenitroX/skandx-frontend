@@ -70,8 +70,6 @@
   --liquid-glass-highlight-hover: rgba(255, 255, 255, 0.85);
   --liquid-glass-inner: rgba(255, 255, 255, 0.25);
   --liquid-glass-inner-hover: rgba(255, 255, 255, 0.35);
-  --liquid-glass-shadow: rgba(15, 23, 42, 0.08);
-  --liquid-glass-shadow-hover: rgba(15, 23, 42, 0.12);
 
   --liquid-glass-primary-bg: rgba(15, 23, 42, 0.86);
   --liquid-glass-primary-bg-hover: rgba(15, 23, 42, 0.94);
@@ -80,6 +78,4 @@
   --liquid-glass-primary-highlight-hover: rgba(255, 255, 255, 0.35);
   --liquid-glass-primary-inner: rgba(0, 0, 0, 0.35);
   --liquid-glass-primary-inner-hover: rgba(0, 0, 0, 0.4);
-  --liquid-glass-primary-shadow: rgba(15, 23, 42, 0.22);
-  --liquid-glass-primary-shadow-hover: rgba(15, 23, 42, 0.28);
 }

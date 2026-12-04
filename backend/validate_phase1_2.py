@@ -104,9 +104,9 @@ def validate_http_endpoints():
     thread.start()
     base_url = f"http://127.0.0.1:{port}"
 
-    # Mock save_lead to bypass remote Supabase network call
+    # Mock create_lead_and_agreement to bypass remote Supabase network call
     import backend.app
-    backend.app.save_lead = lambda data: {"id": "lead-mock", **data}
+    backend.app.create_lead_and_agreement = lambda **kw: ({"status": "success", "leadId": "lead-mock"}, 201)
 
     # 1. Test POST /api/contact burst and 429 response
     client_ip = "172.16.0.44"

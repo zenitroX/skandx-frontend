@@ -4,7 +4,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 export default function PropertyCardSkeleton() {
   return (
-    <Card className="overflow-hidden shadow-none py-0 gap-0">
+    <Card className="overflow-hidden py-0 gap-0">
       <Skeleton className="h-48 w-full rounded-none" />
       <div className="p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">

@@ -86,3 +86,32 @@ export function formatLocation(loc) {
     })
     .join(', ');
 }
+
+export function safeHttpUrl(url) {
+  if (!url || typeof url !== 'string') return null;
+  try {
+    const parsed = new URL(url.trim());
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
+
+export function formatInrExact(n, fallback = 'On request') {
+  if (n == null || Number.isNaN(Number(n))) return fallback;
+  return `₹${Number(n).toLocaleString('en-IN')}`;
+}
+
+export function getYoutubeEmbedUrl(url) {
+  const safe = safeHttpUrl(url);
+  if (!safe) return null;
+  const ytMatch = safe.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/);
+  if (ytMatch) return `https://www.youtube.com/embed/${ytMatch[1]}`;
+  const vimeoMatch = safe.match(/vimeo\.com\/(\d+)/);
+  if (vimeoMatch) return `https://player.vimeo.com/video/${vimeoMatch[1]}`;
+  return null;
+}
+
+export function scrollMainToTop() {
+  document.getElementById('main')?.scrollTo({ top: 0, behavior: 'smooth' });
+}

@@ -6,11 +6,13 @@ structured property records + CDN photos + notice PDF URLs, and yields items for
 ingestion into Supabase Storage and Postgres.
 """
 
+import hashlib
 import json
 import logging
 import re
 from typing import Any, AsyncGenerator, Dict, List, Optional
 from scrapers.base_scraper import BaseScraper
+from scrapers.site_guard import PortalAccessError, inspect_xhr_status
 
 logger = logging.getLogger("auction_engine.scrapers.baanknet")
 
@@ -36,11 +38,20 @@ class BaanknetScraper(BaseScraper):
         self.intercepted_records: List[Dict[str, Any]] = []
         self._seen_ids: set = set()
         self._filter_event = None
+        self._xhr_block: Optional[Dict[str, Any]] = None
 
     async def _handle_response(self, response):
         """Intercept and parse `property-filter` JSON responses containing `_source` hits."""
         try:
             url = response.url
+            if any(term in url.lower() for term in ("property-filter", "property/detail", "property/list")):
+                xhr_block = inspect_xhr_status(getattr(response, "status", None), url)
+                if xhr_block:
+                    self._xhr_block = xhr_block
+                    if self._filter_event is not None:
+                        self._filter_event.set()
+                    return
+
             content_type = response.headers.get("content-type", "")
 
             if "application/json" in content_type and any(
@@ -109,13 +120,41 @@ class BaanknetScraper(BaseScraper):
         return [img for img in images if not (img in seen or seen.add(img))]
 
     @staticmethod
-    def _map_structured_record(item: Dict[str, Any], images: List[str]) -> Optional[Dict[str, Any]]:
+    def _parse_int_amount(val: Any) -> Optional[int]:
+        if val is None or val == "":
+            return None
+        try:
+            return int(float(str(val).replace(",", "").strip()))
+        except (ValueError, TypeError):
+            return None
+
+    @staticmethod
+    def _to_ist_iso(dt_val: Any) -> Optional[str]:
+        if not dt_val or not isinstance(dt_val, str) or len(dt_val.strip()) < 10:
+            return None
+        s = dt_val.strip()
+        if s.endswith("Z") or "+" in s[10:] or (len(s) > 19 and "-" in s[19:]):
+            return s
+        return f"{s[:19]}+05:30"
+
+    @staticmethod
+    def _item_detail_url(item: Dict[str, Any]) -> str:
+        detail_id = item.get("propertyDetailId")
+        if detail_id:
+            return f"https://baanknet.com/property-detail/{detail_id}"
+        fallback_id = item.get("propertyUniqueId") or item.get("id") or hashlib.sha256(
+            json.dumps(item, sort_keys=True, default=str).encode("utf-8")
+        ).hexdigest()[:12]
+        return f"{BAANKNET_LISTING_URL}#{fallback_id}"
+
+    @classmethod
+    def _map_structured_record(cls, item: Dict[str, Any], images: List[str]) -> Optional[Dict[str, Any]]:
         """Map a Baanknet Elasticsearch `_source` hit into ExtractedAuctionProperty-compatible fields."""
         price = item.get("auctionPrice") or item.get("propertyPrice") or item.get("reservePrice")
-        if not price or int(float(price)) <= 0:
+        reserve_inr = cls._parse_int_amount(price)
+        if not reserve_inr or reserve_inr <= 0:
             return None
-        reserve_inr = int(float(price))
-        emd_inr = int(float(item.get("emdAmount") or round(reserve_inr * 0.1)))
+        emd_inr = cls._parse_int_amount(item.get("emdAmount")) or round(reserve_inr * 0.1)
 
         prop_type_raw = str(item.get("propertyType") or "").lower()
         sub_type_raw = str(item.get("propertySubType") or "").lower()
@@ -149,14 +188,10 @@ class BaanknetScraper(BaseScraper):
         area_unit = item.get("measurementAbb") or "sq feet"
         area_desc = f"{area_val} {area_unit}" if area_val else (item.get("propertyHeading") or "See Baanknet listing")
 
-        auction_dt = item.get("auctionStartTime")
-        if auction_dt and isinstance(auction_dt, str) and len(auction_dt) >= 10:
-            auction_dt = auction_dt[:19]
-        else:
-            auction_dt = None
-
-        detail_id = item.get("propertyDetailId")
-        detail_url = f"https://baanknet.com/property-detail/{detail_id}" if detail_id else BAANKNET_LISTING_URL
+        auction_dt = cls._to_ist_iso(item.get("auctionStartTime"))
+        detail_url = cls._item_detail_url(item)
+        raw_district = item.get("districtName") or item.get("cityName")
+        district = str(raw_district).strip() if raw_district and str(raw_district).strip() else None
 
         return {
             "bank_name": str(item.get("bankName") or "Public Sector Bank").strip(),
@@ -166,13 +201,13 @@ class BaanknetScraper(BaseScraper):
             "possession_type": possession,
             "survey_numbers": surveys,
             "village_or_locality": str(item.get("locality") or item.get("cityName") or item.get("districtName") or "Unknown").strip(),
-            "district": str(item.get("districtName") or item.get("cityName") or "Chennai").strip(),
+            "district": district,
             "state": str(item.get("stateName") or "Tamil Nadu").strip(),
             "pincode": str(item.get("pincode") or "") or None,
             "area_description": area_desc,
             "reserve_price_inr": reserve_inr,
             "emd_amount_inr": emd_inr,
-            "emd_last_date": str(item.get("emdEndTime"))[:19] if item.get("emdEndTime") else None,
+            "emd_last_date": cls._to_ist_iso(item.get("emdEndTime")),
             "auction_date": auction_dt,
             "authorized_officer_name": item.get("inspectionName"),
             "contact_phone": str(item.get("inspectionMobileNo") or "") or None,
@@ -197,7 +232,13 @@ class BaanknetScraper(BaseScraper):
             page.on("response", self._handle_response)
 
             logger.info("Navigating to %s", BAANKNET_LISTING_URL)
-            await page.goto(BAANKNET_LISTING_URL, wait_until="domcontentloaded", timeout=45000)
+            await self.goto_checked(
+                page,
+                BAANKNET_LISTING_URL,
+                portal_key="baanknet",
+                wait_until="domcontentloaded",
+                timeout=45000,
+            )
             await self.polite_sleep(3.0, 4.5)
 
             # Select target state in Baanknet's custom dropdown (`button[name="state"]`)
@@ -237,16 +278,27 @@ class BaanknetScraper(BaseScraper):
                 except asyncio.TimeoutError:
                     break
 
+        except PortalAccessError:
+            raise
         except Exception as e:
             logger.warning("Baanknet navigation encountered an error: %s", e)
         finally:
+            ctx = page.context
             await page.close()
+            await ctx.close()
+
+        if not self.intercepted_records and self._xhr_block:
+            raise PortalAccessError(
+                portal_key="baanknet",
+                status="blocked",
+                reason=self._xhr_block["reason"],
+                http_status=self._xhr_block["status"],
+            )
 
         logger.info("Total Baanknet property records intercepted: %d", len(self.intercepted_records))
         for item in self.intercepted_records:
             clean_images = self._extract_images(item)
-            detail_id = item.get("propertyDetailId")
-            detail_url = f"https://baanknet.com/property-detail/{detail_id}" if detail_id else BAANKNET_LISTING_URL
+            detail_url = self._item_detail_url(item)
 
             pdf_url = (
                 item.get("noticeUrl")

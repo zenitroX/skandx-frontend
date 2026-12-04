@@ -3,19 +3,16 @@ import { Routes, Route, Navigate, useNavigate, useLocation, useParams } from 're
 import { PhoneCall, Loader2 } from 'lucide-react';
 import Header from './components/Header';
 import Footer from './components/Footer';
-import SearchOverlay from './components/SearchOverlay';
 import ToastContainer from './components/Toast';
 import ContactModal from './components/Modals/ContactModal';
 import AuthModal from './components/Modals/AuthModal';
-import SiteVisitModal from './components/Modals/SiteVisitModal';
 import ShareModal from './components/Modals/ShareModal';
 
 import HomeView from './views/HomeView';
-import PropertiesView from './views/PropertiesView';
-import PropertyDetailsView from './views/PropertyDetailsView';
-import AuctionsView from './views/AuctionsView';
 import { supabase } from './lib/supabaseClient';
 
+const PropertiesView = React.lazy(() => import('./views/PropertiesView'));
+const PropertyDetailsView = React.lazy(() => import('./views/PropertyDetailsView'));
 const ServicesView = React.lazy(() => import('./views/ServicesView'));
 const AboutView = React.lazy(() => import('./views/AboutView'));
 const DashboardView = React.lazy(() => import('./views/DashboardView'));
@@ -26,8 +23,8 @@ const AdminLoginView = React.lazy(() => import('./views/AdminLoginView'));
 import {
   INITIAL_USER,
   INITIAL_WISHLIST,
-  INITIAL_NOTIFICATIONS,
 } from './data/initialUserData';
+import { scrollMainToTop } from './data/propertiesData';
 import {
   fetchLiveAuctions,
   submitLeadApi,
@@ -62,9 +59,44 @@ function getActivePageFromPath(pathname) {
   return 'home';
 }
 
-function PropertyDetailRoute({ properties, ...props }) {
+function PropertyDetailRoute({ properties, loading, apiError, onRetry, ...props }) {
   const { idOrSlug } = useParams();
   const property = properties.find((p) => String(p.id) === idOrSlug || (p.slug && p.slug === idOrSlug));
+
+  if (!property && loading) {
+    return (
+      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 space-y-6 animate-pulse">
+        <div className="h-5 w-40 rounded bg-muted" />
+        <div className="h-80 w-full rounded-xl bg-muted" />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <div className="lg:col-span-2 space-y-4">
+            <div className="h-8 w-3/4 rounded bg-muted" />
+            <div className="h-4 w-1/2 rounded bg-muted" />
+            <div className="h-40 w-full rounded-xl bg-muted" />
+          </div>
+          <div className="h-64 rounded-xl bg-muted" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!property && apiError && properties.length === 0) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-20 text-center space-y-3">
+        <h1 className="font-serif text-2xl font-medium text-foreground">Unable to load listings</h1>
+        <p className="text-sm text-muted-foreground">{apiError}</p>
+        {onRetry && (
+          <button
+            type="button"
+            className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+            onClick={onRetry}
+          >
+            Retry
+          </button>
+        )}
+      </div>
+    );
+  }
 
   if (!property) {
     return (
@@ -87,6 +119,17 @@ function PropertyDetailRoute({ properties, ...props }) {
   return <PropertyDetailsView property={property} allProperties={properties} {...props} />;
 }
 
+const PROFILE_STORAGE_KEY = 'skandx_user_profile';
+
+function loadSavedProfile() {
+  try {
+    const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function App() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -96,14 +139,18 @@ export default function App() {
   const [adminActiveTab, setAdminActiveTab] = useState('dashboard');
 
   const [isSubdomainMode, setIsSubdomainMode] = useState(() => isSubdomainAdmin());
-  const [viewMode, setViewMode] = useState(() => (isSubdomainAdmin() ? 'admin' : 'customer'));
+  const [viewMode, setViewMode] = useState(() =>
+    isSubdomainAdmin() || location.pathname.startsWith('/admin') || window.location.hash === '#admin'
+      ? 'admin'
+      : 'customer'
+  );
 
   const [adminSession, setAdminSession] = useState(() => {
     try {
       const saved = sessionStorage.getItem('skandx_admin_session');
       if (!saved) return null;
       const parsed = JSON.parse(saved);
-      if (parsed?.token && parsed.token.startsWith('skandx-adm-')) {
+      if (Boolean(parsed?.token)) {
         return parsed;
       }
       sessionStorage.removeItem('skandx_admin_session');
@@ -119,9 +166,12 @@ export default function App() {
   const [apiError, setApiError] = useState(null);
   const [leads, setLeads] = useState([]);
 
-  const [user, setUser] = useState(INITIAL_USER);
+  const [user, setUser] = useState(() => {
+    const saved = loadSavedProfile();
+    return saved ? { ...INITIAL_USER, ...saved } : INITIAL_USER;
+  });
   const [wishlist, setWishlist] = useState(INITIAL_WISHLIST);
-  const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
+  const [notifications, setNotifications] = useState([]);
 
   const [filters, setFilters] = useState({
     location: '',
@@ -152,11 +202,9 @@ export default function App() {
     }
   }, [location.pathname]);
 
-  const [searchOpen, setSearchOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState(null);
   const [contactTarget, setContactTarget] = useState(null);
-  const [contactInitialType, setContactInitialType] = useState('Site Inspection');
-  const [siteVisitTarget, setSiteVisitTarget] = useState(null);
+  const [contactInitialType, setContactInitialType] = useState('General Auction Guidance');
   const [shareTarget, setShareTarget] = useState(null);
   const [toasts, setToasts] = useState([]);
 
@@ -173,6 +221,7 @@ export default function App() {
   };
 
   const loadAuctions = useCallback(async () => {
+    setApiSource('LOADING');
     setApiError(null);
     const res = await fetchLiveAuctions();
     if (res.error) {
@@ -194,17 +243,24 @@ export default function App() {
     if (!supabase) return undefined;
 
     const syncUser = async (sbUser) => {
+      const saved = loadSavedProfile() || {};
       if (!sbUser) {
-        setUser({ ...INITIAL_USER, isLoggedIn: false });
+        setUser({ ...INITIAL_USER, ...saved, isLoggedIn: false });
+        setWishlist([]);
         return;
       }
-      const fullName = sbUser.user_metadata?.full_name || sbUser.email || 'SKANDX Buyer';
+      const meta = sbUser.user_metadata || {};
+      const fullName = meta.name || meta.full_name || saved.name || sbUser.email || 'SKANDX Buyer';
       setUser({
+        ...saved,
         id: sbUser.id,
         name: fullName,
-        email: sbUser.email || '',
-        phone: sbUser.user_metadata?.phone || '',
-        initials: fullName.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase(),
+        email: meta.email || sbUser.email || saved.email || '',
+        phone: meta.phone || saved.phone || '',
+        city: meta.city || saved.city || '',
+        preferredAssetType: meta.preferredAssetType || saved.preferredAssetType || '',
+        preferredBudget: meta.preferredBudget || saved.preferredBudget || '',
+        initials: fullName.split(' ').filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase(),
         isLoggedIn: true,
       });
       const { data: savedRows } = await supabase
@@ -244,6 +300,12 @@ export default function App() {
       });
   }, [adminSession]);
 
+  // Sync viewMode with /admin route and #admin hash so browser Back exits Admin Portal
+  useEffect(() => {
+    const isAdminRoute = location.pathname.startsWith('/admin') || location.hash === '#admin';
+    setViewMode(isSubdomainMode || isAdminRoute ? 'admin' : 'customer');
+  }, [location.pathname, location.hash, isSubdomainMode]);
+
   // Legacy hash URL redirect (#property/:id -> /properties/:id, #admin -> admin mode)
   useEffect(() => {
     const hash = window.location.hash.replace('#', '');
@@ -264,7 +326,7 @@ export default function App() {
       } else {
         navigate(PAGE_TO_PATH[page] || '/');
       }
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      scrollMainToTop();
     },
     [navigate]
   );
@@ -278,12 +340,17 @@ export default function App() {
           .then(() => {});
       }
       navigate(`/properties/${encodeURIComponent(id)}`);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      scrollMainToTop();
     },
     [navigate, user]
   );
 
-  const handleOpenContact = (property, inquiryType = 'Site Inspection') => {
+  const handleOpenContact = (property, inquiryType = 'General Auction Guidance') => {
+    if (!user?.isLoggedIn) {
+      addToast('Sign In Required', 'Please sign in to contact an auction advisor.', 'info');
+      setAuthModalMode('login');
+      return;
+    }
     setContactTarget(property);
     setContactInitialType(inquiryType);
   };
@@ -363,28 +430,6 @@ export default function App() {
     }
   };
 
-  const handleRejectProperty = async (id) => {
-    const previousProperties = properties;
-    const previousAdminProperties = adminProperties;
-    setProperties((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, verified: false, status: 'REJECTED' } : p))
-    );
-    setAdminProperties((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, verified: false, status: 'REJECTED' } : p))
-    );
-
-    try {
-      await verifyPropertyApi(id, 'REJECTED');
-      addToast('Listing Rejected', 'The property notice has been removed from public view.', 'info');
-    } catch (err) {
-      setProperties(previousProperties);
-      setAdminProperties(previousAdminProperties);
-      if (!handleAdminAuthError(err)) {
-        addToast('Update Failed', err.message || 'Could not reject property.', 'error');
-      }
-    }
-  };
-
   const handleDeleteProperty = async (id) => {
     const prevProps = properties;
     const prevAdminProps = adminProperties;
@@ -402,18 +447,20 @@ export default function App() {
     }
   };
 
-  const handleTriggerScrape = async () => {
+  const handleTriggerScrape = async (portal = 'all') => {
     try {
-      await triggerScrapeApi();
+      const res = await triggerScrapeApi(portal);
       addToast(
         'Scraper Pipeline Triggered',
         'Bank portal crawlers and RapidOCR / PyMuPDF are processing raw notices.',
         'info'
       );
+      return res;
     } catch (err) {
       if (!handleAdminAuthError(err)) {
         addToast('Scraper Error', err.message || 'Could not trigger scraper.', 'error');
       }
+      throw err;
     }
   };
 
@@ -437,6 +484,24 @@ export default function App() {
     addToast('Admin Logged Out', 'Your back-office session has been safely closed.', 'info');
   };
 
+  const handleCustomerLogout = async () => {
+    try {
+      if (supabase) await supabase.auth.signOut();
+    } catch {
+      // ignore remote signOut failure
+    } finally {
+      try {
+        localStorage.removeItem(PROFILE_STORAGE_KEY);
+      } catch {
+        // ignore storage errors
+      }
+      setUser(INITIAL_USER);
+      setWishlist([]);
+      addToast('Logged Out', 'You have been safely logged out.', 'info');
+      navigateTo('home');
+    }
+  };
+
   const handleToggleWishlist = async (id) => {
     const isSaved = wishlist.includes(id);
     const target = properties.find((p) => p.id === id);
@@ -445,10 +510,13 @@ export default function App() {
     setWishlist((prev) => (isSaved ? prev.filter((item) => item !== id) : [...prev, id]));
 
     if (supabase && user?.isLoggedIn && user?.id) {
-      if (isSaved) {
-        await supabase.from('saved_properties').delete().eq('user_id', user.id).eq('property_id', String(id));
-      } else {
-        await supabase.from('saved_properties').upsert({ user_id: user.id, property_id: String(id) }, { onConflict: 'user_id,property_id' });
+      const { error } = isSaved
+        ? await supabase.from('saved_properties').delete().eq('user_id', user.id).eq('property_id', String(id))
+        : await supabase.from('saved_properties').upsert({ user_id: user.id, property_id: String(id) }, { onConflict: 'user_id,property_id' });
+      if (error) {
+        setWishlist((prev) => (isSaved ? (prev.includes(id) ? prev : [...prev, id]) : prev.filter((item) => item !== id)));
+        addToast('Watchlist Update Failed', error.message || 'Could not update your watchlist.', 'error');
+        return;
       }
     }
 
@@ -459,45 +527,23 @@ export default function App() {
     }
   };
 
-  const handleGlobalSearch = (query) => {
-    setFilters((prev) => ({ ...prev, location: query }));
-    setViewMode('customer');
-    navigateTo('auctions');
-  };
-
-  const handleApplyQuickSearch = ({ locality, type, budget }) => {
-    let minBudget = 0;
-    let maxBudget = 100000000;
-    if (budget === 'under50') {
-      maxBudget = 5000000;
-    } else if (budget === '50to1cr') {
-      minBudget = 5000000;
-      maxBudget = 10000000;
-    } else if (budget === '1crto2cr') {
-      minBudget = 10000000;
-      maxBudget = 20000000;
-    } else if (budget === 'above2cr') {
-      minBudget = 20000000;
-      maxBudget = 1000000000;
-    }
-
-    setFilters((prev) => ({
-      ...prev,
-      location: locality,
-      types: type === 'all' ? ['residential', 'commercial', 'land', 'industrial'] : [type],
-      minBudget,
-      maxBudget,
-    }));
-  };
-
-  const pendingCount = properties.filter(
-    (p) => p.status === 'PENDING_REVIEW' || p.status === 'NEEDS_MANUAL_REVIEW' || !p.verified
-  ).length;
-  const isAdminPortal = isSubdomainMode || viewMode === 'admin';
+  const pendingCount =
+    adminProperties.length > 0
+      ? adminProperties.filter(
+          (p) => p.status === 'PENDING_REVIEW' || p.status === 'NEEDS_MANUAL_REVIEW' || !p.verified
+        ).length
+      : 0;
+  const isAdminPortal =
+    isSubdomainMode ||
+    viewMode === 'admin' ||
+    location.pathname.startsWith('/admin') ||
+    location.hash === '#admin';
+  const isLoadingListings = apiSource === 'LOADING';
+  const listingsError = apiSource === 'ERROR' && properties.length === 0 ? apiError : null;
 
   if (isAdminPortal && !adminSession) {
     return (
-      <div className="app-root">
+      <div className="app-root h-dvh overflow-y-auto">
         <React.Suspense
           fallback={
             <div className="view-loading" style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94A3B8' }}>
@@ -538,26 +584,27 @@ export default function App() {
       <Header
         activePage={activePage}
         setActivePage={(page) => navigateTo(page)}
-        onOpenSearch={() => setSearchOpen(true)}
         user={user}
         onOpenAuth={(mode) => setAuthModalMode(mode)}
         onOpenProfile={() => {
           setDashTab('profile');
           navigateTo('dashboard');
         }}
-        onLogout={async () => {
-          if (supabase) await supabase.auth.signOut();
-          setUser((prev) => ({ ...prev, isLoggedIn: false }));
-          addToast('Logged Out', 'You have been safely logged out.', 'info');
-          navigateTo('home');
-        }}
+        onLogout={handleCustomerLogout}
         notifications={notifications}
         onMarkAllRead={() => {
           setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
           addToast('Notifications Updated', 'All alerts marked as read.', 'info');
         }}
         viewMode={viewMode}
-        onSetViewMode={(mode) => setViewMode(mode)}
+        onSetViewMode={(mode) => {
+          setViewMode(mode);
+          if (mode === 'admin' && !location.pathname.startsWith('/admin')) {
+            navigate('/admin');
+          } else if (mode === 'customer' && location.pathname.startsWith('/admin')) {
+            navigate('/');
+          }
+        }}
         pendingCount={pendingCount}
         isAdminPortal={isAdminPortal}
         adminSession={adminSession}
@@ -581,7 +628,6 @@ export default function App() {
               properties={adminProperties.length > 0 ? adminProperties : properties}
               leads={leads}
               onVerifyProperty={handleVerifyProperty}
-              onRejectProperty={handleRejectProperty}
               onDeleteProperty={handleDeleteProperty}
               onTriggerScrape={handleTriggerScrape}
               onViewProperty={(id) => {
@@ -615,13 +661,11 @@ export default function App() {
               element={
                 <HomeView
                   properties={properties}
-                  loading={apiSource === 'LOADING' || (apiSource === 'ERROR' && properties.length === 0)}
+                  loading={isLoadingListings}
+                  apiError={listingsError}
+                  onRetry={loadAuctions}
                   onNavigate={navigateTo}
                   onViewProperty={handleViewProperty}
-                  onContact={handleOpenContact}
-                  wishlist={wishlist}
-                  onToggleWishlist={handleToggleWishlist}
-                  onApplySearchFilters={handleApplyQuickSearch}
                 />
               }
             />
@@ -636,7 +680,9 @@ export default function App() {
                   onToggleWishlist={handleToggleWishlist}
                   filters={filters}
                   setFilters={setFilters}
-                  loading={apiSource === 'LOADING' || (apiSource === 'ERROR' && properties.length === 0)}
+                  loading={isLoadingListings}
+                  apiError={listingsError}
+                  onRetry={loadAuctions}
                 />
               }
             />
@@ -651,7 +697,9 @@ export default function App() {
                   onToggleWishlist={handleToggleWishlist}
                   filters={filters}
                   setFilters={setFilters}
-                  loading={apiSource === 'LOADING' || (apiSource === 'ERROR' && properties.length === 0)}
+                  loading={isLoadingListings}
+                  apiError={listingsError}
+                  onRetry={loadAuctions}
                 />
               }
             />
@@ -660,15 +708,17 @@ export default function App() {
               element={
                 <PropertyDetailRoute
                   properties={properties}
+                  loading={isLoadingListings}
+                  apiError={listingsError}
+                  onRetry={loadAuctions}
                   onNavigate={navigateTo}
                   onViewProperty={handleViewProperty}
                   onContact={handleOpenContact}
                   wishlist={wishlist}
                   onToggleWishlist={handleToggleWishlist}
                   onOpenShare={(p) => setShareTarget(p)}
-                  onOpenSiteVisit={(p) => handleOpenContact(p, 'Site Inspection')}
-                  onDownloadBrochure={(p) => handleOpenContact(p, 'Download Notice')}
-                  onViewDocuments={(p) => handleOpenContact(p, 'Legal Title Search Report')}
+                  onOpenSiteVisit={(p) => handleOpenContact(p, 'Physical Property Inspection')}
+                  onDownloadBrochure={(p) => handleOpenContact(p, 'General Auction Guidance')}
                 />
               }
             />
@@ -694,7 +744,6 @@ export default function App() {
                 <DashboardView
                   user={user}
                   wishlist={wishlist}
-                  notifications={notifications}
                   properties={properties}
                   onNavigate={navigateTo}
                   onViewProperty={handleViewProperty}
@@ -704,19 +753,26 @@ export default function App() {
                     setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
                     addToast('Notifications Updated', 'All alerts marked as read.', 'info');
                   }}
-                  onUpdateProfile={(updated) => {
+                  onUpdateProfile={async (updated) => {
                     setUser((prev) => ({ ...prev, ...updated }));
+                    try {
+                      localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(updated));
+                    } catch {
+                      // ignore storage quota errors
+                    }
+                    if (supabase && user?.isLoggedIn) {
+                      try {
+                        await supabase.auth.updateUser({ data: updated });
+                      } catch {
+                        // ignore auth metadata sync failure when offline
+                      }
+                    }
                     addToast('Profile Updated', 'Your bidder contact profile has been saved.', 'success');
                   }}
                   onUploadKyc={() => {
                     addToast('KYC Document Submitted', 'Bank verification proof submitted for compliance approval.', 'success');
                   }}
-                  onLogout={async () => {
-                    if (supabase) await supabase.auth.signOut();
-                    setUser((prev) => ({ ...prev, isLoggedIn: false }));
-                    addToast('Logged Out', 'You have been safely logged out.', 'info');
-                    navigateTo('home');
-                  }}
+                  onLogout={handleCustomerLogout}
                   activeTab={dashTab}
                   setActiveTab={setDashTab}
                 />
@@ -745,7 +801,11 @@ export default function App() {
           </React.Suspense>
         )}
         </div>
-        {!isAdminPortal && <Footer setActivePage={navigateTo} />}
+        {!isAdminPortal && (
+          <div className="pb-16">
+            <Footer setActivePage={navigateTo} />
+          </div>
+        )}
       </main>
 
       {!isAdminPortal && (
@@ -755,7 +815,7 @@ export default function App() {
               type="button"
               onClick={loadAuctions}
               title={apiError}
-              className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50/95 px-3.5 py-2 text-xs font-medium text-amber-900 shadow-md backdrop-blur-sm transition-colors hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50/95 px-3.5 py-2 text-xs font-medium text-amber-900 backdrop-blur-sm transition-colors hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Loader2 className="size-3.5 animate-spin text-amber-700" />
               <span>{COMMON_CONTENT.floating.connectingBackend}</span>
@@ -783,8 +843,6 @@ export default function App() {
         </div>
       )}
 
-      <SearchOverlay isOpen={searchOpen} onClose={() => setSearchOpen(false)} onSearch={handleGlobalSearch} />
-
       <ContactModal
         isOpen={Boolean(contactTarget)}
         onClose={() => setContactTarget(null)}
@@ -802,13 +860,6 @@ export default function App() {
           setUser(loggedInUser);
           addToast('Welcome Back!', `Logged in as ${loggedInUser.name}.`, 'success');
         }}
-      />
-
-      <SiteVisitModal
-        isOpen={Boolean(siteVisitTarget)}
-        onClose={() => setSiteVisitTarget(null)}
-        property={siteVisitTarget}
-        onSubmitVisit={(p) => handleOpenContact(p, 'Site Inspection')}
       />
 
       <ShareModal

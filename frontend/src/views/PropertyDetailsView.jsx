@@ -29,21 +29,11 @@ import {
   formatSqft,
   typeLabel,
   formatLocation,
+  formatInrExact,
+  getYoutubeEmbedUrl,
+  safeHttpUrl,
+  scrollMainToTop,
 } from '../data/propertiesData';
-
-function formatInrExact(n) {
-  if (n == null || Number.isNaN(Number(n))) return 'Not available';
-  return `₹${Number(n).toLocaleString('en-IN')}`;
-}
-
-function getYoutubeEmbedUrl(url) {
-  if (!url || typeof url !== 'string') return null;
-  const ytMatch = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/);
-  if (ytMatch) return `https://www.youtube.com/embed/${ytMatch[1]}`;
-  const vimeoMatch = url.match(/vimeo\.com\/(\d+)/);
-  if (vimeoMatch) return `https://player.vimeo.com/video/${vimeoMatch[1]}`;
-  return null;
-}
 
 const PROCESS_STEPS = [
   { step: '01', title: 'Inquire', desc: 'Connect with our advisory desk for notice summary.' },
@@ -61,8 +51,8 @@ export default function PropertyDetailsView({
   wishlist = [],
   onToggleWishlist,
   onOpenShare,
+  onOpenSiteVisit,
   onDownloadBrochure,
-  onViewDocuments,
 }) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [galleryPaused, setGalleryPaused] = useState(false);
@@ -70,17 +60,19 @@ export default function PropertyDetailsView({
   useEffect(() => {
     if (!property?.id) return;
     setActiveIndex(0);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollMainToTop();
 
     const cleanLocality = formatLocation(property.locality) || 'Tamil Nadu';
     document.title = `${property.title} — Bank Auction in ${cleanLocality} | SKANDX`;
   }, [property]);
 
-  const images =
-    property?.images && property.images.length > 0 ? property.images : ['./placeholder.svg'];
+  const rawImages = Array.isArray(property?.images) ? property.images : [];
+  const safeImages = rawImages.map((u) => safeHttpUrl(u)).filter(Boolean);
+  const images = safeImages.length > 0 ? safeImages : ['/placeholder.svg'];
+  const safeVideoUrl = safeHttpUrl(property?.videoUrl);
   const slides = [
     ...images.map((src) => ({ type: 'image', src })),
-    ...(property?.videoUrl ? [{ type: 'video', src: property.videoUrl }] : []),
+    ...(safeVideoUrl ? [{ type: 'video', src: safeVideoUrl }] : []),
   ];
   const currentSlide = slides[activeIndex] || slides[0];
 
@@ -97,16 +89,20 @@ export default function PropertyDetailsView({
 
   const isWishlisted = wishlist.includes(property.id);
   const cleanLocation = formatLocation(property.address || property.locality) || 'Tamil Nadu';
-  const emdAmount = property.emd || (property.reserve ? Math.round(property.reserve * 0.1) : null);
-  const auctionDateStr = property.auctionEnd
-    ? new Date(property.auctionEnd).toLocaleString('en-IN', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      })
-    : 'To be announced';
+  const reserveNum = Number(property.reserve);
+  const hasValidReserve = property.reserve != null && property.reserve !== '' && Number.isFinite(reserveNum);
+  const emdAmount = property.emd || (hasValidReserve ? Math.round(reserveNum * 0.1) : null);
+  const auctionEndDate = property.auctionEnd ? new Date(property.auctionEnd) : null;
+  const auctionDateStr =
+    auctionEndDate && !Number.isNaN(auctionEndDate.getTime())
+      ? auctionEndDate.toLocaleString('en-IN', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      : 'To be announced';
 
   const similarProperties = allProperties
     .filter((p) => p.id !== property.id && p.verified && (p.type === property.type || p.bank === property.bank))
@@ -114,7 +110,7 @@ export default function PropertyDetailsView({
 
   const whatsappMsg = encodeURIComponent(
     `Hello SKANDX Desk, I am inquiring about verified auction listing: ${property.title} in ${cleanLocation} (Reserve: ${
-      property.reserve ? formatPriceShort(property.reserve) : 'On request'
+      hasValidReserve ? formatPriceShort(reserveNum) : 'On request'
     }).`
   );
 
@@ -237,7 +233,7 @@ export default function PropertyDetailsView({
                         className="h-64 w-full object-cover sm:h-96"
                         onError={(e) => {
                           e.currentTarget.onerror = null;
-                          e.currentTarget.src = './placeholder.svg';
+                          e.currentTarget.src = '/placeholder.svg';
                         }}
                       />
                     )}
@@ -302,7 +298,7 @@ export default function PropertyDetailsView({
           </div>
 
           {/* Key Facts Table */}
-          <Card className="shadow-none rounded-lg">
+          <Card className="rounded-lg">
             <CardHeader className="pb-3">
               <CardTitle className="font-serif text-lg font-medium">Key Auction Facts</CardTitle>
             </CardHeader>
@@ -312,22 +308,22 @@ export default function PropertyDetailsView({
                   <TableRow>
                     <TableCell className="text-muted-foreground font-medium w-44">Reserve Price</TableCell>
                     <TableCell className="tabular-nums font-semibold text-foreground">
-                      {formatInrExact(property.reserve)}
-                      {property.reserve != null && (
+                      {formatInrExact(property.reserve, 'Not available')}
+                      {hasValidReserve && (
                         <span className="ml-2 text-xs font-normal text-muted-foreground">
-                          ({formatPriceShort(property.reserve)})
+                          ({formatPriceShort(reserveNum)})
                         </span>
                       )}
                     </TableCell>
                   </TableRow>
                   <TableRow>
                     <TableCell className="text-muted-foreground font-medium">EMD Amount (10%)</TableCell>
-                    <TableCell className="tabular-nums font-medium">{formatInrExact(emdAmount)}</TableCell>
+                    <TableCell className="tabular-nums font-medium">{formatInrExact(emdAmount, 'Not available')}</TableCell>
                   </TableRow>
                   <TableRow>
                     <TableCell className="text-muted-foreground font-medium">Bid Increment</TableCell>
                     <TableCell className="tabular-nums font-medium">
-                      {property.increment ? formatInrExact(property.increment) : 'As per bank notice'}
+                      {property.increment ? formatInrExact(property.increment, 'Not available') : 'As per bank notice'}
                     </TableCell>
                   </TableRow>
                   <TableRow>
@@ -357,7 +353,7 @@ export default function PropertyDetailsView({
           </Card>
 
           {/* What Happens Next Process Strip */}
-          <Card className="shadow-none rounded-lg">
+          <Card className="rounded-lg">
             <CardHeader className="pb-3">
               <CardTitle className="font-serif text-lg font-medium">What Happens Next</CardTitle>
             </CardHeader>
@@ -381,7 +377,7 @@ export default function PropertyDetailsView({
           </Card>
 
           {/* Property Description & Verification */}
-          <Card className="shadow-none rounded-lg">
+          <Card className="rounded-lg">
             <CardHeader className="pb-3">
               <CardTitle className="font-serif text-lg font-medium flex items-center gap-2">
                 <ShieldCheck className="size-4 text-verified" />
@@ -426,17 +422,17 @@ export default function PropertyDetailsView({
 
         {/* RIGHT STICKY SIDEBAR */}
         <aside className="lg:sticky lg:top-24 space-y-4">
-          <Card className="shadow-none rounded-lg">
+          <Card className="rounded-lg">
             <CardHeader className="pb-3 border-b border-border">
               <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                 Bank Reserve Price
               </p>
               <p className="tabular-nums font-serif text-3xl font-semibold text-foreground">
-                {formatInrExact(property.reserve)}
+                {formatInrExact(property.reserve, 'Not available')}
               </p>
-              {property.reserve != null && (
+              {hasValidReserve && (
                 <p className="tabular-nums text-xs text-muted-foreground">
-                  {formatPriceShort(property.reserve)} · EMD: {formatInrExact(emdAmount)}
+                  {formatPriceShort(reserveNum)} · EMD: {formatInrExact(emdAmount, 'Not available')}
                 </p>
               )}
             </CardHeader>
@@ -476,7 +472,7 @@ export default function PropertyDetailsView({
                   <FileText className="size-3.5" />
                   Sale Notice
                 </Button>
-                <Button variant="ghost" size="sm" onClick={() => onViewDocuments?.(property)} className="text-xs">
+                <Button variant="ghost" size="sm" onClick={() => onOpenSiteVisit?.(property)} className="text-xs">
                   <Calendar className="size-3.5" />
                   Site Visit
                 </Button>
@@ -489,7 +485,7 @@ export default function PropertyDetailsView({
             </CardContent>
           </Card>
 
-          <Card className="shadow-none rounded-lg overflow-hidden py-0 gap-0">
+          <Card className="rounded-lg overflow-hidden py-0 gap-0">
             <div className="bg-secondary">
               <iframe
                 title={`Map of ${property.title}`}
@@ -518,7 +514,7 @@ export default function PropertyDetailsView({
         <div>
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Reserve Price</p>
           <p className="tabular-nums text-base font-semibold text-foreground">
-            {formatInrExact(property.reserve)}
+            {formatInrExact(property.reserve, 'Not available')}
           </p>
         </div>
         <Button onClick={() => onContact?.(property)} size="sm">

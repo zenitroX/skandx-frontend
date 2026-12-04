@@ -25,6 +25,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { COMMON_CONTENT } from '../content/common';
+import { scrollMainToTop } from '../data/propertiesData';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -40,6 +41,22 @@ function formatHeaderClock(date) {
   return `${dd}-${mmm}-${yyyy} ${hh}:${min}:${ss} ${period}`;
 }
 
+function HeaderClock() {
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  return (
+    <span className="inline-flex items-center gap-1.5 tabular-nums font-medium text-foreground/85">
+      <Clock className="size-3.5 text-muted-foreground" />
+      {formatHeaderClock(now)}
+    </span>
+  );
+}
+
 export default function Header({
   activePage,
   setActivePage,
@@ -49,17 +66,11 @@ export default function Header({
   onLogout,
   viewMode,
   onSetViewMode,
-  pendingCount = 0,
   isAdminPortal = false,
-  adminSession = null,
-  onAdminLogout,
   showDevSwitcher = true,
-  adminActiveTab = 'verification',
-  onSetAdminTab,
 }) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [now, setNow] = useState(() => new Date());
   const [language, setLanguage] = useState('English');
 
   useEffect(() => {
@@ -76,33 +87,22 @@ export default function Header({
     };
   }, []);
 
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(id);
-  }, []);
-
   const customerNavItems = COMMON_CONTENT.nav.customerLinks;
 
-  const adminNavItems = COMMON_CONTENT.nav.adminLinks.map((item) =>
-    item.id === 'verification' ? { ...item, count: pendingCount } : item
-  );
-
   const go = (id) => {
-    if (isAdminPortal) {
-      onSetAdminTab?.(id);
-    } else {
+    if (!isAdminPortal) {
       onSetViewMode('customer');
       setActivePage(id);
     }
     setMobileOpen(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollMainToTop();
   };
 
   if (isAdminPortal) {
     return (
       <header
         className={`absolute top-0 inset-x-0 z-40 bg-glass-surface backdrop-blur-md backdrop-saturate-150 transition-all ${
-          scrolled ? 'border-b border-border/80 shadow-xs' : 'border-b border-border/40'
+          scrolled ? 'border-b border-border/80' : 'border-b border-border/40'
         }`}
       >
         <div className="flex h-12 w-full items-center justify-between gap-4 px-4 sm:px-6">
@@ -120,10 +120,7 @@ export default function Header({
           </button>
 
           <div className="hidden sm:flex items-center gap-3 ml-auto text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5 tabular-nums font-medium text-foreground/85">
-              <Clock className="size-3.5 text-muted-foreground" />
-              {formatHeaderClock(now)}
-            </span>
+            <HeaderClock />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button
@@ -151,7 +148,7 @@ export default function Header({
   return (
     <header
       className={`absolute top-0 inset-x-0 z-40 bg-glass-surface backdrop-blur-md backdrop-saturate-150 transition-all ${
-        scrolled ? 'border-b border-border/80 shadow-xs' : 'border-b border-border/40'
+        scrolled ? 'border-b border-border/80' : 'border-b border-border/40'
       }`}
     >
       <div className="flex h-12 w-full items-center justify-between gap-4 px-4 sm:px-6">
@@ -276,10 +273,7 @@ export default function Header({
 
           {/* Live Clock & Language */}
           <div className="hidden xl:flex items-center gap-3 border-l border-border/70 pl-3 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5 tabular-nums font-medium text-foreground/85">
-              <Clock className="size-3.5 text-muted-foreground" />
-              {formatHeaderClock(now)}
-            </span>
+            <HeaderClock />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button

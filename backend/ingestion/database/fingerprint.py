@@ -57,20 +57,30 @@ def extract_and_normalize_surveys(survey_inputs: Union[List[str], str]) -> List[
 
 
 def generate_asset_fingerprint(
-    bank_name: str, district: str, survey_numbers: Union[List[str], str]
+    bank_name: str,
+    district: Optional[str],
+    survey_numbers: Union[List[str], str],
+    fallback_id: Optional[str] = None,
 ) -> str:
     """
     Generate deterministic SHA-256 hash identifying the physical real estate asset.
     Rule:
       1. Lowercase and strip all non-alphanumeric characters from bank_name, district.
-      2. Normalize, deduplicate, and sort survey numbers alphabetically.
+      2. Normalize, deduplicate, and sort survey numbers alphabetically (falling back to
+         patta/door/locality when survey numbers are empty to prevent cross-property collisions).
       3. Return sha256(f"{clean_bank}|{clean_district}|{clean_surveys}").
     """
     clean_bank = re.sub(r"[^a-z0-9]", "", bank_name.lower())
-    clean_district = re.sub(r"[^a-z0-9]", "", district.lower())
+    clean_district = re.sub(r"[^a-z0-9]", "", (district or "").lower())
 
     normalized_surveys = extract_and_normalize_surveys(survey_numbers)
-    clean_surveys = ",".join(normalized_surveys)
+    if normalized_surveys:
+        clean_surveys = ",".join(normalized_surveys)
+    elif fallback_id:
+        clean_fallback = re.sub(r"[^a-z0-9]", "", fallback_id.lower())
+        clean_surveys = f"fallback:{clean_fallback}" if clean_fallback else ""
+    else:
+        clean_surveys = ""
 
     payload = f"{clean_bank}|{clean_district}|{clean_surveys}"
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()

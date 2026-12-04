@@ -61,32 +61,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { formatPriceShort, formatLocation } from '../data/propertiesData';
+import {
+  formatPriceShort,
+  formatLocation,
+  safeHttpUrl,
+  getYoutubeEmbedUrl,
+} from '../data/propertiesData';
 import {
   API_BASE,
+  fetchAdminPdfBlobApi,
   fetchScrapeRunsStatusApi,
   fetchScrapeScheduleApi,
   getAdminAuthHeader,
   updateScrapeScheduleApi,
 } from '../data/api';
-
-function getYoutubeEmbedUrl(url) {
-  if (!url) return null;
-  try {
-    const u = new URL(url);
-    if (u.hostname.includes('youtu.be')) {
-      return `https://www.youtube.com/embed/${u.pathname.replace('/', '')}`;
-    }
-    if (u.hostname.includes('youtube.com')) {
-      const v = u.searchParams.get('v');
-      if (v) return `https://www.youtube.com/embed/${v}`;
-      if (u.pathname.startsWith('/embed/')) return url;
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
 
 function formatScrapedAt(prop) {
   const raw = prop?.createdAt || prop?.created_at || prop?.lastSourceConfirmedAt;
@@ -104,13 +92,12 @@ function formatScrapedAt(prop) {
   });
 }
 
-const LEAD_STATUSES = ['NEW', 'IN_REVIEW', 'CONTACTED', 'SITE_VISIT_BOOKED', 'CLOSED'];
+const LEAD_STATUSES = ['REQUEST_RECEIVED', 'CONTACTED', 'IN_PROGRESS', 'CLOSED'];
 
 const LEAD_STATUS_STYLE = {
-  NEW: 'border-info-border bg-info-soft text-info-foreground',
-  IN_REVIEW: 'border-pending-border bg-pending-soft text-pending-foreground',
+  REQUEST_RECEIVED: 'border-info-border bg-info-soft text-info-foreground',
   CONTACTED: 'border-indigo-border bg-indigo-soft text-indigo-foreground',
-  SITE_VISIT_BOOKED: 'border-verified-border bg-verified-soft text-verified-foreground',
+  IN_PROGRESS: 'border-pending-border bg-pending-soft text-pending-foreground',
   CLOSED: 'border-border bg-secondary text-muted-foreground',
 };
 
@@ -124,11 +111,19 @@ const PROPERTY_STATUS_BADGE = {
   REJECTED: 'border-destructive-border bg-destructive-soft text-destructive',
 };
 
+const SCRAPE_RUN_STATUS_BADGE = {
+  completed: 'border-verified-border bg-verified-soft text-verified-foreground',
+  running: 'border-info-border bg-info-soft text-info-foreground',
+  queued: 'border-info-border bg-info-soft text-info-foreground',
+  blocked: 'border-pending-border bg-pending-soft text-pending-foreground',
+  login_required: 'border-pending-border bg-pending-soft text-pending-foreground',
+  failed: 'border-destructive-border bg-destructive-soft text-destructive',
+};
+
 export default function AdminView({
   properties = [],
   leads = [],
   onVerifyProperty,
-  onRejectProperty,
   onDeleteProperty,
   onTriggerScrape,
   onViewProperty,
@@ -147,7 +142,13 @@ export default function AdminView({
   const [previewTab, setPreviewTab] = useState('photos');
   const [previewImgIdx, setPreviewImgIdx] = useState(0);
   const [confirmVerifyTarget, setConfirmVerifyTarget] = useState(null);
-  const [confirmRejectTarget, setConfirmRejectTarget] = useState(null);
+  const [confirmDeleteTarget, setConfirmDeleteTarget] = useState(null);
+  const [editPdfPreview, setEditPdfPreview] = useState({
+    url: null,
+    blobUrl: null,
+    isLoading: false,
+    error: null,
+  });
   const [searchQuery, setSearchQuery] = useState('');
   const [filterOpen, setFilterOpen] = useState(false);
   const [adminFilters, setAdminFilters] = useState({
@@ -182,6 +183,11 @@ export default function AdminView({
       setScrapeRuns(runs);
       setLiveBackendLogs(logs);
       setLocalCrawlerActive(localCrawlerRunning);
+    } catch (err) {
+      setScrapeLogs((prev) => [
+        ...prev,
+        `[${new Date().toLocaleTimeString()}] Failed to load scrape runs: ${err instanceof Error ? err.message : 'Unknown error'}`,
+      ]);
     } finally {
       setLoadingRuns(false);
     }
@@ -242,15 +248,14 @@ export default function AdminView({
   }, [activeTab]);
 
   // Auto-poll every 2.5s while on the Crawler tab and a run is active/queued
+  const hasActiveRun = localCrawlerActive || scrapeRuns.some((r) => r.status === 'running' || r.status === 'queued');
   useEffect(() => {
-    if (activeTab !== 'scrapers') return undefined;
-    const hasActiveRun = localCrawlerActive || scrapeRuns.some((r) => r.status === 'running' || r.status === 'queued');
-    if (!hasActiveRun) return undefined;
+    if (activeTab !== 'scrapers' || !hasActiveRun) return undefined;
     const timer = setInterval(() => {
       loadScrapeRuns();
     }, 2500);
     return () => clearInterval(timer);
-  }, [activeTab, localCrawlerActive, scrapeRuns]);
+  }, [activeTab, hasActiveRun]);
 
   const pendingProperties = useMemo(
     () => properties.filter((p) => p.status !== 'PUBLISHED' || !p.verified),
@@ -296,7 +301,8 @@ export default function AdminView({
         if (!d.includes(adminFilters.district.toLowerCase())) return false;
       }
       if (adminFilters.budget !== 'ALL') {
-        const res = Number(p.reserve || 0);
+        const rawRes = Number(p.reserve);
+        const res = Number.isFinite(rawRes) ? rawRes : 0;
         if (adminFilters.budget === 'under25' && res >= 2500000) return false;
         if (adminFilters.budget === '25to75' && (res < 2500000 || res > 7500000)) return false;
         if (adminFilters.budget === '75to2cr' && (res <= 7500000 || res > 20000000)) return false;
@@ -305,11 +311,15 @@ export default function AdminView({
       return true;
     });
 
+    const safeReserve = (p) => {
+      const n = Number(p.reserve);
+      return Number.isFinite(n) ? n : 0;
+    };
     if (adminFilters.sort === 'price-asc') {
-      return [...filtered].sort((a, b) => Number(a.reserve || 0) - Number(b.reserve || 0));
+      return [...filtered].sort((a, b) => safeReserve(a) - safeReserve(b));
     }
     if (adminFilters.sort === 'price-desc') {
-      return [...filtered].sort((a, b) => Number(b.reserve || 0) - Number(a.reserve || 0));
+      return [...filtered].sort((a, b) => safeReserve(b) - safeReserve(a));
     }
     if (adminFilters.sort === 'scraped-desc') {
       return [...filtered].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
@@ -330,22 +340,80 @@ export default function AdminView({
     () =>
       leadStatusFilter === 'ALL'
         ? leads
-        : leads.filter((l) => (l.status || 'NEW') === leadStatusFilter),
+        : leads.filter((l) => (l.status || 'REQUEST_RECEIVED') === leadStatusFilter),
     [leads, leadStatusFilter]
   );
 
+  const getRawPdfUrl = (prop) =>
+    safeHttpUrl(
+      prop?.source_pdf_url || prop?.sourcePdfUrl || prop?.source_url || prop?.sourceUrl || ''
+    );
+
+  const editPdfRawUrl = editingProperty ? getRawPdfUrl(editingProperty) : null;
+
+  useEffect(() => {
+    if (previewTab !== 'pdf' || !editPdfRawUrl) {
+      setEditPdfPreview((prev) => {
+        if (prev.blobUrl) URL.revokeObjectURL(prev.blobUrl);
+        return { url: null, blobUrl: null, isLoading: false, error: null };
+      });
+      return;
+    }
+
+    let cancelled = false;
+    let createdBlobUrl = null;
+    setEditPdfPreview((prev) => {
+      if (prev.blobUrl) URL.revokeObjectURL(prev.blobUrl);
+      return { url: editPdfRawUrl, blobUrl: null, isLoading: true, error: null };
+    });
+
+    const proxyUrl = `${API_BASE}/api/admin/pdf-proxy?url=${encodeURIComponent(editPdfRawUrl)}`;
+    fetch(proxyUrl, { headers: { ...getAdminAuthHeader() } })
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.blob();
+      })
+      .then((blob) => {
+        if (cancelled) return;
+        createdBlobUrl = URL.createObjectURL(blob);
+        setEditPdfPreview({
+          url: editPdfRawUrl,
+          blobUrl: createdBlobUrl,
+          isLoading: false,
+          error: null,
+        });
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setEditPdfPreview({
+          url: editPdfRawUrl,
+          blobUrl: null,
+          isLoading: false,
+          error: err instanceof Error ? err.message : 'Unable to stream PDF notice',
+        });
+      });
+
+    return () => {
+      cancelled = true;
+      if (createdBlobUrl) URL.revokeObjectURL(createdBlobUrl);
+    };
+  }, [previewTab, editPdfRawUrl]);
+
   const handleOpenPdfViewer = async (prop) => {
-    const rawUrl = prop?.source_pdf_url || prop?.sourcePdfUrl || prop?.source_url || prop?.sourceUrl || '';
+    const rawUrl = getRawPdfUrl(prop);
     if (!rawUrl) return;
-    const proxyUrl = `${API_BASE}/api/admin/pdf-proxy?url=${encodeURIComponent(rawUrl)}`;
     setPdfModalData({ property: prop, blobUrl: null, isLoading: true, error: null });
 
     try {
-      const res = await fetch(proxyUrl, { headers: { ...getAdminAuthHeader() } });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const blob = await res.blob();
+      const blob = await fetchAdminPdfBlobApi(rawUrl);
       const blobUrl = URL.createObjectURL(blob);
-      setPdfModalData((prev) => (prev ? { ...prev, blobUrl, isLoading: false } : null));
+      setPdfModalData((prev) => {
+        if (!prev) {
+          URL.revokeObjectURL(blobUrl);
+          return null;
+        }
+        return { ...prev, blobUrl, isLoading: false };
+      });
     } catch (err) {
       setPdfModalData((prev) =>
         prev
@@ -360,10 +428,22 @@ export default function AdminView({
     }
   };
 
+  useEffect(() => {
+    const url = pdfModalData?.blobUrl;
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [pdfModalData?.blobUrl]);
+
   const handleClosePdfViewer = () => {
-    if (pdfModalData?.blobUrl) URL.revokeObjectURL(pdfModalData.blobUrl);
     setPdfModalData(null);
   };
+
+  const buildPublishedDimensions = (prop) => ({
+    ...(prop?.verificationDimensions || {}),
+    source_checked: { status: 'COMPLETED' },
+    auction_details_checked: { status: 'COMPLETED' },
+  });
 
   const handleSaveEdit = (e) => {
     e.preventDefault();
@@ -372,9 +452,11 @@ export default function AdminView({
       typeof editingProperty.imagesText === 'string'
         ? editingProperty.imagesText
             .split(/[\n,]+/)
-            .map((s) => s.trim())
+            .map((s) => safeHttpUrl(s))
             .filter(Boolean)
-        : editingProperty.images;
+        : Array.isArray(editingProperty.images)
+          ? editingProperty.images.map((s) => safeHttpUrl(s)).filter(Boolean)
+          : editingProperty.images;
 
     const parsedDocs =
       typeof editingProperty.docsText === 'string'
@@ -399,7 +481,7 @@ export default function AdminView({
       district: editingProperty.district,
       pincode: editingProperty.pincode,
       address: editingProperty.address,
-      reserve: editingProperty.reserve !== '' && editingProperty.reserve != null ? Number(editingProperty.reserve) : undefined,
+      reserve: editingProperty.reserve !== '' && editingProperty.reserve != null && Number.isFinite(Number(editingProperty.reserve)) ? Number(editingProperty.reserve) : undefined,
       emd: editingProperty.emd !== '' && editingProperty.emd != null ? Number(editingProperty.emd) : undefined,
       increment: editingProperty.increment !== '' && editingProperty.increment != null ? Number(editingProperty.increment) : undefined,
       area: editingProperty.area !== '' && editingProperty.area != null ? Number(editingProperty.area) : undefined,
@@ -414,6 +496,9 @@ export default function AdminView({
       sourceUrl: editingProperty.sourceUrl || '',
       biddingPortalUrl: editingProperty.biddingPortalUrl || '',
       desc: editingProperty.desc || '',
+      ...(nextStatus === 'PUBLISHED'
+        ? { verification_dimensions: buildPublishedDimensions(editingProperty) }
+        : {}),
     });
     setEditingProperty(null);
     if (nextStatus === 'PUBLISHED' && activeTab === 'verification') {
@@ -428,7 +513,7 @@ export default function AdminView({
       `[${new Date().toLocaleTimeString()}] Dispatching scraper workflow across partner portals...`,
     ]);
     try {
-      const res = await onTriggerScrape?.();
+      const res = await onTriggerScrape?.(scrapeSchedule.portal);
       setScrapeLogs((prev) => [
         ...prev,
         `[${new Date().toLocaleTimeString()}] Job accepted (mode: ${res?.dispatch_mode || 'async'}, status: ${res?.status || 'queued'}).`,
@@ -478,6 +563,7 @@ export default function AdminView({
                   key={item.id}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
+                  aria-current={active ? 'page' : undefined}
                   className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors ${
                     active
                       ? 'bg-secondary text-foreground font-semibold'
@@ -592,7 +678,7 @@ export default function AdminView({
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                  <Card className="shadow-none rounded-lg py-0 gap-0 overflow-hidden">
+                  <Card className="rounded-lg py-0 gap-0 overflow-hidden">
                     <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
                       <h2 className="font-serif text-lg font-medium text-foreground">
                         Verification Queue Snapshot
@@ -612,7 +698,7 @@ export default function AdminView({
                             <div key={p.id} className="flex items-center justify-between gap-3 py-2.5 text-xs">
                               <div className="min-w-0">
                                 <p className="font-medium text-foreground truncate">{p.title}</p>
-                                <p className="text-muted-foreground truncate">{formatLocation(p)}</p>
+                                <p className="text-muted-foreground truncate">{formatLocation(p.locality)}</p>
                               </div>
                               <span className="shrink-0 font-semibold tabular-nums text-foreground">
                                 {formatPriceShort(p.reserve)}
@@ -624,7 +710,7 @@ export default function AdminView({
                     </CardContent>
                   </Card>
 
-                  <Card className="shadow-none rounded-lg py-0 gap-0 overflow-hidden">
+                  <Card className="rounded-lg py-0 gap-0 overflow-hidden">
                     <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
                       <h2 className="font-serif text-lg font-medium text-foreground">
                         Recent Published Listings
@@ -699,7 +785,7 @@ export default function AdminView({
                   </Button>
 
                   {filterOpen && (
-                    <div className="absolute right-0 top-full mt-2 z-30 w-80 rounded-xl border border-border bg-card p-4 shadow-lg space-y-3.5">
+                    <div className="absolute right-0 top-full mt-2 z-30 w-80 rounded-xl border border-border bg-card p-4 space-y-3.5">
                       <div className="flex items-center justify-between border-b border-border pb-2.5">
                         <p className="text-sm font-semibold text-foreground">Filter Listings</p>
                         <div className="flex items-center gap-2">
@@ -732,8 +818,9 @@ export default function AdminView({
                       </div>
 
                       <div className="space-y-1">
-                        <Label className="text-xs">Bank</Label>
+                        <Label htmlFor="admin-filter-bank" className="text-xs">Bank</Label>
                         <select
+                          id="admin-filter-bank"
                           value={adminFilters.bank}
                           onChange={(e) => setAdminFilters((f) => ({ ...f, bank: e.target.value }))}
                           className="flex h-8 w-full rounded-md border border-input bg-transparent px-2.5 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
@@ -747,8 +834,9 @@ export default function AdminView({
 
                       <div className="grid grid-cols-2 gap-2.5">
                         <div className="space-y-1">
-                          <Label className="text-xs">Asset Type</Label>
+                          <Label htmlFor="admin-filter-type" className="text-xs">Asset Type</Label>
                           <select
+                            id="admin-filter-type"
                             value={adminFilters.type}
                             onChange={(e) => setAdminFilters((f) => ({ ...f, type: e.target.value }))}
                             className="flex h-8 w-full rounded-md border border-input bg-transparent px-2.5 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
@@ -761,8 +849,9 @@ export default function AdminView({
                           </select>
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-xs">District</Label>
+                          <Label htmlFor="admin-filter-district" className="text-xs">District</Label>
                           <select
+                            id="admin-filter-district"
                             value={adminFilters.district}
                             onChange={(e) => setAdminFilters((f) => ({ ...f, district: e.target.value }))}
                             className="flex h-8 w-full rounded-md border border-input bg-transparent px-2.5 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
@@ -777,8 +866,9 @@ export default function AdminView({
 
                       <div className="grid grid-cols-2 gap-2.5">
                         <div className="space-y-1">
-                          <Label className="text-xs">Reserve Price</Label>
+                          <Label htmlFor="admin-filter-budget" className="text-xs">Reserve Price</Label>
                           <select
+                            id="admin-filter-budget"
                             value={adminFilters.budget}
                             onChange={(e) => setAdminFilters((f) => ({ ...f, budget: e.target.value }))}
                             className="flex h-8 w-full rounded-md border border-input bg-transparent px-2.5 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
@@ -791,8 +881,9 @@ export default function AdminView({
                           </select>
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-xs">Sort By</Label>
+                          <Label htmlFor="admin-filter-sort" className="text-xs">Sort By</Label>
                           <select
+                            id="admin-filter-sort"
                             value={adminFilters.sort}
                             onChange={(e) => setAdminFilters((f) => ({ ...f, sort: e.target.value }))}
                             className="flex h-8 w-full rounded-md border border-input bg-transparent px-2.5 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
@@ -812,7 +903,7 @@ export default function AdminView({
 
             {/* TAB 1: VERIFICATION QUEUE */}
             {activeTab === 'verification' && (
-              <Card className="shadow-none rounded-lg py-0 gap-0 overflow-hidden">
+              <Card className="rounded-lg py-0 gap-0 overflow-hidden">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
                   <div>
                     <h2 className="font-serif text-xl font-medium text-foreground">
@@ -906,9 +997,7 @@ export default function AdminView({
                                 <Button
                                   variant="ghost"
                                   size="xs"
-                                  onClick={() =>
-                                    onDeleteProperty ? onDeleteProperty(prop.id) : setConfirmRejectTarget(prop)
-                                  }
+                                  onClick={() => setConfirmDeleteTarget(prop)}
                                   className="text-destructive hover:bg-destructive-soft hover:text-destructive"
                                   aria-label="Delete listing"
                                 >
@@ -927,7 +1016,7 @@ export default function AdminView({
 
             {/* TAB 2: PUBLISHED PROPERTIES */}
             {activeTab === 'published' && (
-              <Card className="shadow-none rounded-lg py-0 gap-0 overflow-hidden">
+              <Card className="rounded-lg py-0 gap-0 overflow-hidden">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
                   <div>
                     <h2 className="font-serif text-xl font-medium text-foreground">
@@ -1019,9 +1108,7 @@ export default function AdminView({
                               <Button
                                 variant="ghost"
                                 size="xs"
-                                onClick={() =>
-                                  onDeleteProperty ? onDeleteProperty(prop.id) : setConfirmRejectTarget(prop)
-                                }
+                                onClick={() => setConfirmDeleteTarget(prop)}
                                 className="text-destructive hover:bg-destructive-soft hover:text-destructive"
                                 title="Delete listing"
                               >
@@ -1039,7 +1126,7 @@ export default function AdminView({
 
             {/* TAB 3: BUYER LEADS */}
             {activeTab === 'leads' && (
-              <Card className="shadow-none rounded-lg py-0 gap-0 overflow-hidden">
+              <Card className="rounded-lg py-0 gap-0 overflow-hidden">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
                   <div>
                     <h2 className="font-serif text-xl font-medium text-foreground">Buyer Leads</h2>
@@ -1082,7 +1169,7 @@ export default function AdminView({
                       </TableRow>
                     ) : (
                       filteredLeads.map((lead, idx) => {
-                        const status = lead.status || 'NEW';
+                        const status = lead.status || 'REQUEST_RECEIVED';
                         return (
                           <TableRow key={lead.id}>
                             <TableCell className="tabular-nums text-xs text-muted-foreground">
@@ -1107,7 +1194,7 @@ export default function AdminView({
                               >
                                 <SelectTrigger
                                   className={`h-8 w-40 text-xs font-medium ${
-                                    LEAD_STATUS_STYLE[status] || LEAD_STATUS_STYLE.NEW
+                                    LEAD_STATUS_STYLE[status] || LEAD_STATUS_STYLE.REQUEST_RECEIVED
                                   }`}
                                 >
                                   <SelectValue />
@@ -1133,7 +1220,7 @@ export default function AdminView({
             {/* TAB 4: CRAWLER */}
             {activeTab === 'scrapers' && (
               <div className="space-y-5">
-                <Card className="shadow-none rounded-lg py-0 gap-0 overflow-hidden">
+                <Card className="rounded-lg py-0 gap-0 overflow-hidden">
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
                     <div>
                       <h2 className="font-serif text-xl font-medium text-foreground">
@@ -1194,7 +1281,12 @@ export default function AdminView({
                         <SelectContent>
                           <SelectItem value="all">All Portals</SelectItem>
                           <SelectItem value="baanknet">Baanknet / IBAPI</SelectItem>
-                          <SelectItem value="banks">Bank Tables</SelectItem>
+                          <SelectItem value="banks">All Bank Tables</SelectItem>
+                          <SelectItem value="canara">Canara Bank</SelectItem>
+                          <SelectItem value="iob">Indian Overseas Bank (IOB)</SelectItem>
+                          <SelectItem value="sbi">State Bank of India (SBI)</SelectItem>
+                          <SelectItem value="c1">C1 India (BankeAuctions)</SelectItem>
+                          <SelectItem value="eauctionsindia">eAuctionsIndia</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -1219,7 +1311,7 @@ export default function AdminView({
                   </CardContent>
                 </Card>
 
-                <Card className="shadow-none rounded-lg py-0 gap-0 overflow-hidden">
+                <Card className="rounded-lg py-0 gap-0 overflow-hidden">
                   <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
                     <h3 className="text-sm font-semibold text-foreground">Recent Scrape Runs (`scrape_runs`)</h3>
                     <Button variant="outline" size="xs" onClick={loadScrapeRuns} disabled={loadingRuns}>
@@ -1259,9 +1351,22 @@ export default function AdminView({
                               ) : null}
                             </TableCell>
                             <TableCell>
-                              <Badge variant="outline" className="text-[11px]">
-                                {run.status || 'UNKNOWN'}
-                              </Badge>
+                              <div className="space-y-1">
+                                <Badge
+                                  variant="outline"
+                                  className={`text-[11px] ${SCRAPE_RUN_STATUS_BADGE[String(run.status || '').toLowerCase()] || ''}`}
+                                >
+                                  {run.status || 'UNKNOWN'}
+                                </Badge>
+                                {run.error_summary ? (
+                                  <p
+                                    className="max-w-xs truncate text-[11px] text-muted-foreground"
+                                    title={run.error_summary}
+                                  >
+                                    {run.error_summary}
+                                  </p>
+                                ) : null}
+                              </div>
                             </TableCell>
                             <TableCell className="tabular-nums text-xs text-muted-foreground">
                               <span className="font-medium text-foreground">{run.listings_scraped ?? 0}</span>
@@ -1303,7 +1408,7 @@ export default function AdminView({
                 </div>
 
                 {/* Officer Identity Banner */}
-                <Card className="shadow-none rounded-lg py-0 gap-0 overflow-hidden">
+                <Card className="rounded-lg py-0 gap-0 overflow-hidden">
                   <CardContent className="p-5 flex flex-wrap items-center justify-between gap-4">
                     <div className="flex items-center gap-4 min-w-0">
                       <div className="flex size-14 shrink-0 items-center justify-center rounded-full border border-border bg-secondary text-base font-semibold text-foreground">
@@ -1336,7 +1441,7 @@ export default function AdminView({
                 </Card>
 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-                  <Card className="lg:col-span-2 shadow-none rounded-lg py-0 gap-0 overflow-hidden">
+                  <Card className="lg:col-span-2 rounded-lg py-0 gap-0 overflow-hidden">
                     <div className="border-b border-border px-5 py-3.5">
                       <h2 className="font-serif text-lg font-medium text-foreground">
                         Desk Credentials &amp; Jurisdiction
@@ -1378,7 +1483,7 @@ export default function AdminView({
                     </CardContent>
                   </Card>
 
-                  <Card className="shadow-none rounded-lg py-0 gap-0 overflow-hidden">
+                  <Card className="rounded-lg py-0 gap-0 overflow-hidden">
                     <div className="border-b border-border px-5 py-3.5">
                       <h3 className="font-serif text-lg font-medium text-foreground">
                         Workload Snapshot
@@ -1421,15 +1526,16 @@ export default function AdminView({
           {editingProperty && (() => {
             const previewImages = String(editingProperty.imagesText || '')
               .split(/[\n,]+/)
-              .map((s) => s.trim())
+              .map((s) => safeHttpUrl(s))
               .filter(Boolean);
             const previewDocs = String(editingProperty.docsText || '')
               .split(/[\n,]+/)
-              .map((s) => s.trim())
+              .map((s) => safeHttpUrl(s))
               .filter(Boolean);
             const safeImgIdx = previewImages.length > 0 ? Math.min(previewImgIdx, previewImages.length - 1) : 0;
-            const ytEmbed = getYoutubeEmbedUrl(editingProperty.videoUrl);
-            const pdfUrl = editingProperty.sourceUrl || editingProperty.source_pdf_url || '';
+            const safeVideoUrl = safeHttpUrl(editingProperty.videoUrl);
+            const ytEmbed = getYoutubeEmbedUrl(safeVideoUrl);
+            const pdfUrl = getRawPdfUrl(editingProperty);
 
             return (
               <div className="mt-3 grid gap-6 lg:grid-cols-[440px_1fr] lg:items-start">
@@ -1439,7 +1545,7 @@ export default function AdminView({
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                       Customer View Preview
                     </span>
-                    <div className="inline-flex rounded-md border border-border bg-card p-0.5 text-[11px]">
+                    <div role="tablist" aria-label="Preview mode" className="inline-flex rounded-md border border-border bg-card p-0.5 text-[11px]">
                       {[
                         { id: 'photos', label: `Photos (${previewImages.length})`, icon: ImageIcon },
                         { id: 'video', label: 'Video', icon: Video },
@@ -1451,6 +1557,8 @@ export default function AdminView({
                           <button
                             key={t.id}
                             type="button"
+                            role="tab"
+                            aria-selected={previewTab === t.id}
                             onClick={() => setPreviewTab(t.id)}
                             className={`inline-flex items-center gap-1 rounded px-2 py-1 font-medium transition-colors ${
                               previewTab === t.id
@@ -1515,6 +1623,7 @@ export default function AdminView({
                                 key={`${src}-${idx}`}
                                 type="button"
                                 onClick={() => setPreviewImgIdx(idx)}
+                                aria-label={`View photo ${idx + 1}`}
                                 className={`shrink-0 overflow-hidden rounded border-2 ${
                                   idx === safeImgIdx ? 'border-foreground' : 'border-transparent opacity-70 hover:opacity-100'
                                 }`}
@@ -1529,7 +1638,7 @@ export default function AdminView({
 
                     {previewTab === 'video' && (
                       <div className="aspect-[16/10] w-full bg-media-surface flex items-center justify-center">
-                        {editingProperty.videoUrl ? (
+                        {safeVideoUrl ? (
                           ytEmbed ? (
                             <iframe
                               src={ytEmbed}
@@ -1539,7 +1648,7 @@ export default function AdminView({
                               allowFullScreen
                             />
                           ) : (
-                            <video src={editingProperty.videoUrl} controls className="h-full w-full object-cover" />
+                            <video src={safeVideoUrl} controls className="h-full w-full object-cover" />
                           )
                         ) : (
                           <span className="text-xs text-media-text/70">No Video URL provided</span>
@@ -1551,11 +1660,21 @@ export default function AdminView({
                       <div className="h-64 w-full bg-secondary flex flex-col">
                         {pdfUrl ? (
                           <>
-                            <iframe
-                              src={`${API_BASE}/api/admin/pdf-proxy?url=${encodeURIComponent(pdfUrl)}`}
-                              title="Notice PDF Preview"
-                              className="flex-1 w-full border-0"
-                            />
+                            {editPdfPreview.isLoading ? (
+                              <div className="flex-1 flex items-center justify-center text-xs text-muted-foreground">
+                                Streaming authenticated PDF notice...
+                              </div>
+                            ) : editPdfPreview.error ? (
+                              <div className="flex-1 flex items-center justify-center text-xs text-destructive px-3 text-center">
+                                {editPdfPreview.error}
+                              </div>
+                            ) : editPdfPreview.blobUrl ? (
+                              <iframe
+                                src={editPdfPreview.blobUrl}
+                                title="Notice PDF Preview"
+                                className="flex-1 w-full border-0"
+                              />
+                            ) : null}
                             <div className="flex items-center justify-between border-t border-border bg-card px-3 py-1.5 text-xs">
                               <span className="truncate text-muted-foreground">{pdfUrl}</span>
                               <a
@@ -1632,7 +1751,9 @@ export default function AdminView({
                         {editingProperty.title || 'Untitled Property'}
                       </h3>
                       <span className="shrink-0 tabular-nums text-sm font-semibold text-foreground">
-                        {editingProperty.reserve ? formatPriceShort(Number(editingProperty.reserve)) : '—'}
+                        {editingProperty.reserve && Number.isFinite(Number(editingProperty.reserve))
+                          ? formatPriceShort(Number(editingProperty.reserve))
+                          : '—'}
                       </span>
                     </div>
 
@@ -1656,7 +1777,9 @@ export default function AdminView({
                       <div>
                         <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">EMD</span>
                         <span className="tabular-nums font-medium text-foreground">
-                          {editingProperty.emd ? formatPriceShort(Number(editingProperty.emd)) : '—'}
+                          {editingProperty.emd && Number.isFinite(Number(editingProperty.emd))
+                            ? formatPriceShort(Number(editingProperty.emd))
+                            : '—'}
                         </span>
                       </div>
                       <div>
@@ -1704,6 +1827,8 @@ export default function AdminView({
                           <SelectContent>
                             <SelectItem value="PUBLISHED">PUBLISHED</SelectItem>
                             <SelectItem value="PENDING_REVIEW">PENDING_REVIEW</SelectItem>
+                            <SelectItem value="PENDING_ADMIN_APPROVAL">PENDING_ADMIN_APPROVAL</SelectItem>
+                            <SelectItem value="NEEDS_MANUAL_REVIEW">NEEDS_MANUAL_REVIEW</SelectItem>
                             <SelectItem value="ARCHIVED">ARCHIVED</SelectItem>
                             <SelectItem value="REJECTED">REJECTED</SelectItem>
                           </SelectContent>
@@ -1967,7 +2092,7 @@ export default function AdminView({
                           rows={2}
                           value={editingProperty.imagesText || ''}
                           onChange={(e) => setEditingProperty({ ...editingProperty, imagesText: e.target.value })}
-                          className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-xs shadow-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                          className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                         />
                       </div>
                       <div className="space-y-1.5">
@@ -1978,7 +2103,7 @@ export default function AdminView({
                           value={editingProperty.docsText || ''}
                           onChange={(e) => setEditingProperty({ ...editingProperty, docsText: e.target.value })}
                           placeholder="https://.../title-deed.docx"
-                          className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-xs shadow-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                          className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                         />
                       </div>
                     </div>
@@ -1990,7 +2115,7 @@ export default function AdminView({
                         rows={2}
                         value={editingProperty.desc || ''}
                         onChange={(e) => setEditingProperty({ ...editingProperty, desc: e.target.value })}
-                        className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                        className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                       />
                     </div>
                   </div>
@@ -2025,7 +2150,10 @@ export default function AdminView({
             </Button>
             <Button
               onClick={() => {
-                onVerifyProperty?.(confirmVerifyTarget.id, { status: 'PUBLISHED' });
+                onVerifyProperty?.(confirmVerifyTarget.id, {
+                  status: 'PUBLISHED',
+                  verification_dimensions: buildPublishedDimensions(confirmVerifyTarget),
+                });
                 setConfirmVerifyTarget(null);
                 setActiveTab('published');
               }}
@@ -2036,28 +2164,28 @@ export default function AdminView({
         </DialogContent>
       </Dialog>
 
-      {/* Reject Confirmation Dialog */}
-      <Dialog open={Boolean(confirmRejectTarget)} onOpenChange={(open) => { if (!open) setConfirmRejectTarget(null); }}>
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={Boolean(confirmDeleteTarget)} onOpenChange={(open) => { if (!open) setConfirmDeleteTarget(null); }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="font-serif text-xl">Reject Listing</DialogTitle>
+            <DialogTitle className="font-serif text-xl">Delete Listing</DialogTitle>
             <DialogDescription>
-              Remove <strong className="text-foreground">{confirmRejectTarget?.title}</strong> from
-              public view and mark it as rejected?
+              Permanently delete <strong className="text-foreground">{confirmDeleteTarget?.title}</strong>?
+              This action cannot be undone.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirmRejectTarget(null)}>
+            <Button variant="outline" onClick={() => setConfirmDeleteTarget(null)}>
               Cancel
             </Button>
             <Button
               variant="destructive"
               onClick={() => {
-                onRejectProperty?.(confirmRejectTarget.id);
-                setConfirmRejectTarget(null);
+                onDeleteProperty?.(confirmDeleteTarget.id);
+                setConfirmDeleteTarget(null);
               }}
             >
-              Reject Listing
+              Delete Listing
             </Button>
           </DialogFooter>
         </DialogContent>

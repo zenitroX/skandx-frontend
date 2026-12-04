@@ -40,14 +40,14 @@ export default function CompareView({ properties, onNavigate, onViewProperty, on
       </div>
 
       {compared.length === 0 ? (
-        <Card className="p-10 text-center shadow-none space-y-3">
+        <Card className="p-10 text-center space-y-3">
           <p className="text-sm text-muted-foreground">No properties selected for comparison.</p>
           <Button size="sm" onClick={() => onNavigate('auctions')}>
             Browse Verified Listings
           </Button>
         </Card>
       ) : (
-        <Card className="shadow-none overflow-hidden rounded-lg">
+        <Card className="overflow-hidden rounded-lg">
           <div className="overflow-x-auto">
             <Table className="min-w-[640px]">
               <TableHeader>
@@ -68,12 +68,26 @@ export default function CompareView({ properties, onNavigate, onViewProperty, on
               </TableHeader>
               <TableBody>
                 {[
-                  ['Reserve Price', (p) => (p.reserve ? `₹${Number(p.reserve).toLocaleString('en-IN')} (${formatPriceShort(p.reserve)})` : 'Not available')],
-                  ['EMD Amount', (p) => (p.emd ? `₹${Number(p.emd).toLocaleString('en-IN')}` : 'Not available')],
+                  ['Reserve Price', (p) => {
+                    const reserve = Number(p.reserve);
+                    return p.reserve && Number.isFinite(reserve)
+                      ? `₹${reserve.toLocaleString('en-IN')} (${formatPriceShort(reserve)})`
+                      : 'Not available';
+                  }],
+                  ['EMD Amount', (p) => {
+                    const emd = Number(p.emd);
+                    return p.emd && Number.isFinite(emd)
+                      ? `₹${emd.toLocaleString('en-IN')}`
+                      : 'Not available';
+                  }],
                   ['Property Type', (p) => typeLabel(p.type)],
                   ['Location', (p) => formatLocation(p.locality) || 'Not available'],
                   ['Area', (p) => (p.area ? formatSqft(p.area) : 'Not available')],
-                  ['Auction Date', (p) => (p.auctionEnd ? new Date(p.auctionEnd).toLocaleDateString('en-IN') : 'To be confirmed')],
+                  ['Auction Date', (p) => {
+                    if (!p.auctionEnd) return 'To be confirmed';
+                    const d = new Date(p.auctionEnd);
+                    return Number.isNaN(d.getTime()) ? 'To be confirmed' : d.toLocaleDateString('en-IN');
+                  }],
                   ['Possession', (p) => p.possessionType || 'To be confirmed'],
                   ['Bank', (p) => p.bank || 'Not available'],
                   ['Verification', (p) => {

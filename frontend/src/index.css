@@ -111,19 +111,11 @@
     backdrop-filter: blur(12px) saturate(160%) url(#liquid-glass-filter);
     -webkit-backdrop-filter: blur(12px) saturate(160%);
     border: 1px solid var(--liquid-glass-border);
-    box-shadow:
-      inset 0 1px 1px var(--liquid-glass-highlight),
-      inset 0 -1px 1px var(--liquid-glass-inner),
-      0 6px 20px var(--liquid-glass-shadow);
-    transition: background-color 220ms ease, box-shadow 220ms ease, transform 220ms ease;
+    transition: background-color 220ms ease, transform 220ms ease;
   }
 
   .liquid-glass:hover {
     background: var(--liquid-glass-bg-hover);
-    box-shadow:
-      inset 0 1px 1px var(--liquid-glass-highlight-hover),
-      inset 0 -1px 1px var(--liquid-glass-inner-hover),
-      0 8px 24px var(--liquid-glass-shadow-hover);
   }
 
   .liquid-glass:active {
@@ -137,19 +129,11 @@
     backdrop-filter: blur(12px) saturate(160%);
     -webkit-backdrop-filter: blur(12px) saturate(160%);
     border: 1px solid var(--liquid-glass-primary-border);
-    box-shadow:
-      inset 0 1px 1px var(--liquid-glass-primary-highlight),
-      inset 0 -1px 1px var(--liquid-glass-primary-inner),
-      0 8px 24px var(--liquid-glass-primary-shadow);
-    transition: background-color 220ms ease, box-shadow 220ms ease, transform 220ms ease;
+    transition: background-color 220ms ease, transform 220ms ease;
   }
 
   .liquid-glass-primary:hover {
     background: var(--liquid-glass-primary-bg-hover);
-    box-shadow:
-      inset 0 1px 1px var(--liquid-glass-primary-highlight-hover),
-      inset 0 -1px 1px var(--liquid-glass-primary-inner-hover),
-      0 10px 26px var(--liquid-glass-primary-shadow-hover);
   }
 
   .liquid-glass-primary:active {

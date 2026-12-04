@@ -61,7 +61,7 @@ function CityTile({ city, tab, onSelectCity }) {
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-media-surface/80 via-media-surface/35 to-transparent"
         />
-        <span className="absolute bottom-3 left-3.5 right-3.5 text-sm font-semibold text-media-text truncate drop-shadow-sm">
+        <span className="absolute bottom-3 left-3.5 right-3.5 text-sm font-semibold text-media-text truncate">
           {city.name}
         </span>
       </div>

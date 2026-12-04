@@ -63,8 +63,9 @@ class ExtractedAuctionProperty(BaseModel):
     patta_or_door_no: Optional[str] = Field(None, description="Patta No, Plot No, Flat No, or Door No if mentioned")
     village_or_locality: str = Field(description="Village, Nagar, or locality name translated to English")
     taluk: Optional[str] = Field(None, description="Taluk name in English")
-    district: str = Field(
-        description="Standardized District name in English (e.g., 'Coimbatore', 'Chennai', 'Madurai')"
+    district: Optional[str] = Field(
+        None,
+        description="Standardized District name in English (e.g., 'Coimbatore', 'Chennai', 'Madurai')",
     )
     state: str = Field(default="Tamil Nadu", description="State name in English")
     pincode: Optional[str] = Field(None, description="6-digit Indian PIN code if present")
@@ -194,6 +195,13 @@ class AuctionPropertyRecord(BaseModel):
     updated_at: Optional[datetime] = None
 
 
+_AREA_NUM = r"([\d,]*\d(?:\.\d+)?)"
+
+
+def _parse_area_num(raw: str) -> float:
+    return float(raw.replace(",", ""))
+
+
 def convert_area_description_to_sqft(area_description: str) -> Optional[float]:
     """
     Convert Indian & regional land area measurements into square feet.
@@ -215,50 +223,50 @@ def convert_area_description_to_sqft(area_description: str) -> Optional[float]:
 
     # Check for combined "X Acre(s) Y Cent(s)" or "X Acre(s) and Y Cent(s)"
     combined_acre_cent = re.search(
-        r"(\d+(?:\.\d+)?)\s*(?:acre|acres|ac)\b.*?(?:and\s*)?(\d+(?:\.\d+)?)\s*(?:cent|cents|cts)\b",
+        rf"{_AREA_NUM}\s*(?:acre|acres|ac)\b.*?(?:and\s*)?{_AREA_NUM}\s*(?:cent|cents|cts)\b",
         clean,
         re.IGNORECASE,
     )
     if combined_acre_cent:
-        acres = float(combined_acre_cent.group(1))
-        cents = float(combined_acre_cent.group(2))
+        acres = _parse_area_num(combined_acre_cent.group(1))
+        cents = _parse_area_num(combined_acre_cent.group(2))
         return round((acres * 43560.0) + (cents * 435.6), 2)
 
     # Check standalone units
-    acre_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:acre|acres|ac)\b", clean, re.IGNORECASE)
-    cent_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:cent|cents|cts)\b", clean, re.IGNORECASE)
-    ground_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:ground|grounds|grd)\b", clean, re.IGNORECASE)
-    sqft_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:sq\.?\s*f(?:ee)?t|sqft|square\s*f(?:ee|oo)?t)\b", clean, re.IGNORECASE)
-    sqm_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:sq\.?\s*(?:meters?|m(?:tr)?s?)|sqm|square\s*meters?)\b", clean, re.IGNORECASE)
-    sqyd_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:sq\.?\s*(?:yards?|yds?)|sqyd|square\s*yards?)\b", clean, re.IGNORECASE)
-    hectare_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:hectare|hectares|ha)\b", clean, re.IGNORECASE)
+    acre_match = re.search(rf"{_AREA_NUM}\s*(?:acre|acres|ac)\b", clean, re.IGNORECASE)
+    cent_match = re.search(rf"{_AREA_NUM}\s*(?:cent|cents|cts)\b", clean, re.IGNORECASE)
+    ground_match = re.search(rf"{_AREA_NUM}\s*(?:ground|grounds|grd)\b", clean, re.IGNORECASE)
+    sqft_match = re.search(rf"{_AREA_NUM}\s*(?:sq\.?\s*f(?:ee)?t|sqft|square\s*f(?:ee|oo)?t)\b", clean, re.IGNORECASE)
+    sqm_match = re.search(rf"{_AREA_NUM}\s*(?:sq\.?\s*(?:meters?|m(?:tr)?s?)|sqm|square\s*meters?)\b", clean, re.IGNORECASE)
+    sqyd_match = re.search(rf"{_AREA_NUM}\s*(?:sq\.?\s*(?:yards?|yds?)|sqyd|square\s*yards?)\b", clean, re.IGNORECASE)
+    hectare_match = re.search(rf"{_AREA_NUM}\s*(?:hectare|hectares|ha)\b", clean, re.IGNORECASE)
 
     if acre_match:
-        total_sqft += float(acre_match.group(1)) * 43560.0
+        total_sqft += _parse_area_num(acre_match.group(1)) * 43560.0
         matched = True
     if cent_match:
-        total_sqft += float(cent_match.group(1)) * 435.6
+        total_sqft += _parse_area_num(cent_match.group(1)) * 435.6
         matched = True
     if ground_match:
-        total_sqft += float(ground_match.group(1)) * 2400.0
+        total_sqft += _parse_area_num(ground_match.group(1)) * 2400.0
         matched = True
     if sqft_match and not matched:
-        total_sqft += float(sqft_match.group(1))
+        total_sqft += _parse_area_num(sqft_match.group(1))
         matched = True
     if sqm_match and not matched:
-        total_sqft += float(sqm_match.group(1)) * 10.7639
+        total_sqft += _parse_area_num(sqm_match.group(1)) * 10.7639
         matched = True
     if sqyd_match and not matched:
-        total_sqft += float(sqyd_match.group(1)) * 9.0
+        total_sqft += _parse_area_num(sqyd_match.group(1)) * 9.0
         matched = True
     if hectare_match and not matched:
-        total_sqft += float(hectare_match.group(1)) * 107639.0
+        total_sqft += _parse_area_num(hectare_match.group(1)) * 107639.0
         matched = True
 
-    # Fallback: check if the string is just a numeric value e.g. "2400"
+    # Fallback: check if the string is just a numeric value e.g. "2,400"
     if not matched:
-        num_only = re.match(r"^(\d+(?:\.\d+)?)$", clean)
+        num_only = re.match(rf"^{_AREA_NUM}$", clean)
         if num_only:
-            return float(num_only.group(1))
+            return _parse_area_num(num_only.group(1))
 
     return round(total_sqft, 2) if matched else None

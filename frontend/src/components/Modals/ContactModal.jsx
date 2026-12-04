@@ -59,7 +59,7 @@ export default function ContactModal({
       setName(loggedIn ? currentUser?.name || '' : '');
       setPhone(loggedIn ? currentUser?.phone || '' : '');
       setEmail(loggedIn ? currentUser?.email || '' : '');
-      setAcceptedName(loggedIn ? currentUser?.name || '' : '');
+      setAcceptedName('');
       setMessage('');
       setConsentChecked(false);
       setAgreementAccepted(false);
@@ -88,6 +88,10 @@ export default function ContactModal({
     }
     if (!phone.trim() || phone.replace(/\D/g, '').length < 7) {
       setError('Please enter a valid contact phone number.');
+      return;
+    }
+    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError('Please enter a valid email address.');
       return;
     }
     if (!consentChecked) {
@@ -275,7 +279,7 @@ export default function ContactModal({
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder="Preferred inspection timing or legal questions..."
-                  className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 />
               </div>
 

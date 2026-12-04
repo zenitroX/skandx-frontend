@@ -34,16 +34,18 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Install Python dependencies with caching
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-RUN playwright install chromium
 
-# Copy application source code (controlled by .dockerignore)
-COPY . .
-
-# Non-root container security: Create unprivileged user appuser:1000 & set ownership
+# Non-root container security: Create unprivileged user before Playwright install & COPY
 RUN useradd -m -u 1000 appuser && \
+    mkdir -p /ms-playwright && \
     chown -R appuser:appuser /app /ms-playwright
 
 USER appuser
+
+RUN playwright install chromium
+
+# Copy application source code (controlled by .dockerignore)
+COPY --chown=appuser:appuser . .
 
 EXPOSE 8000
 

@@ -69,10 +69,11 @@ jobs:
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Install dependencies and build frontend
+      - name: Run frontend unit tests and build
         run: |
           cd frontend
           npm ci
+          node --test src/utils/formatIndianNumber.test.js src/data/api.test.js
           npm run build
 
   docker-lint-build:
@@ -87,6 +88,14 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Build Docker image
+      - name: Validate Nginx configurations
+        run: |
+          python deploy/validate_nginx_config.py
+
+      - name: Build Backend Docker image
         run: |
           docker build -t skandx-backend:ci backend/
+
+      - name: Build Frontend Docker image
+        run: |
+          docker build -t skandx-frontend:ci frontend/

@@ -68,11 +68,12 @@ export default function PropertiesView({
   filters,
   setFilters,
   loading = false,
+  apiError = null,
+  onRetry,
 }) {
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
-  const [searchParams] = useSearchParams();
-  const activeTabParam = searchParams.get('tab') || 'property';
+  const [searchParams, setSearchParams] = useSearchParams();
 
   useEffect(() => {
     setCurrentPage(1);
@@ -116,17 +117,14 @@ export default function PropertiesView({
   }, [searchParams, setFilters]);
 
   const filteredProperties = useMemo(() => {
-    if (activeTabParam === 'movable') return [];
     let result = (properties || []).filter((p) => p.verified && p.status === 'PUBLISHED');
 
     if (filters.location && filters.location.trim()) {
       const q = filters.location.toLowerCase().trim();
-      result = result.filter(
-        (p) =>
-          (p.locality || '').toLowerCase().includes(q) ||
-          (p.address || '').toLowerCase().includes(q) ||
-          (p.title || '').toLowerCase().includes(q) ||
-          (p.bank || '').toLowerCase().includes(q)
+      result = result.filter((p) =>
+        [p.locality, p.district, p.address, p.title, p.bank].some((field) =>
+          (field || '').toLowerCase().includes(q)
+        )
       );
     }
 
@@ -152,7 +150,11 @@ export default function PropertiesView({
     }
 
     if (filters.sort === 'ending') {
-      result.sort((a, b) => (a.auctionEnd || Infinity) - (b.auctionEnd || Infinity));
+      const parseEnd = (val) => {
+        const ms = typeof val === 'number' && Number.isFinite(val) ? val : val ? Date.parse(val) : NaN;
+        return Number.isFinite(ms) ? ms : Infinity;
+      };
+      result.sort((a, b) => parseEnd(a.auctionEnd) - parseEnd(b.auctionEnd));
     } else if (filters.sort === 'price-asc') {
       result.sort((a, b) => (a.reserve || 0) - (b.reserve || 0));
     } else if (filters.sort === 'price-desc') {
@@ -162,7 +164,7 @@ export default function PropertiesView({
     }
 
     return result;
-  }, [properties, filters, activeTabParam]);
+  }, [properties, filters]);
 
   const handleToggleType = (typeId) => {
     setFilters((prev) => {
@@ -185,6 +187,7 @@ export default function PropertiesView({
   };
 
   const handleResetFilters = () => {
+    setSearchParams({}, { replace: true });
     setFilters({
       location: '',
       types: ['residential', 'commercial', 'land', 'industrial'],
@@ -350,8 +353,8 @@ export default function PropertiesView({
 
       <div className="grid gap-8 lg:grid-cols-[310px_1fr] lg:items-start">
         {/* Desktop Sidebar */}
-        <aside className="hidden lg:block lg:sticky lg:top-4">
-          <div className="max-h-[calc(100dvh-2.5rem)] overflow-y-auto rounded-lg border border-border bg-card p-5">
+        <aside className="hidden lg:block lg:sticky lg:top-24">
+          <div className="max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-lg border border-border bg-card p-5">
             <div className="mb-4 flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-foreground">Filters</h2>
               <Button variant="outline" size="xs" onClick={handleResetFilters}>
@@ -399,7 +402,7 @@ export default function PropertiesView({
                   <SheetHeader>
                     <SheetTitle className="font-serif text-lg">Filter Listings</SheetTitle>
                   </SheetHeader>
-                  <div className="mt-5">{renderFiltersContent()}</div>
+                  <div className="mt-5">{mobileFiltersOpen && renderFiltersContent()}</div>
                 </SheetContent>
               </Sheet>
 
@@ -448,6 +451,17 @@ export default function PropertiesView({
               {[1, 2, 3, 4].map((n) => (
                 <PropertyCardSkeleton key={n} />
               ))}
+            </div>
+          ) : apiError && properties.length === 0 ? (
+            <div className="rounded-lg border border-border bg-card p-10 text-center space-y-3">
+              <p className="text-sm font-medium text-foreground">Unable to load listings</p>
+              <p className="text-xs text-muted-foreground">{apiError}</p>
+              {onRetry && (
+                <Button variant="outline" size="sm" onClick={onRetry}>
+                  <RotateCcw className="size-3.5" />
+                  Retry
+                </Button>
+              )}
             </div>
           ) : filteredProperties.length > 0 ? (
             (() => {

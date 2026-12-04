@@ -102,7 +102,7 @@ export default function HeroSearchBar({ properties = [], onExplore }) {
 
         {/* Search Bar */}
         <div className="mx-auto max-w-5xl">
-          <div className="rounded-xl border border-glass-border bg-glass-surface-strong p-1.5 text-foreground shadow-[0_8px_28px_rgba(15,23,42,0.08)] backdrop-blur-md backdrop-saturate-150">
+          <div className="rounded-xl border border-glass-border bg-glass-surface-strong p-1.5 text-foreground backdrop-blur-md backdrop-saturate-150">
                 <div className="grid grid-cols-1 divide-y divide-border/70 md:grid-cols-[1fr_1fr_1fr_auto] md:divide-y-0 md:divide-x">
                   {/* Zone 1: Location Combobox */}
                   <div className="flex items-center py-0.5 md:py-0 md:pr-1.5">
@@ -164,7 +164,7 @@ export default function HeroSearchBar({ properties = [], onExplore }) {
                     <Select value={propertyType} onValueChange={setPropertyType}>
                       <SelectTrigger
                         aria-label="Property Type"
-                        className="h-10 data-[size=default]:h-10 w-full rounded-lg border-0 !bg-transparent px-3.5 text-sm shadow-none transition-colors hover:!bg-secondary/60 focus:ring-2 focus:ring-ring data-[placeholder]:text-muted-foreground"
+                        className="h-10 data-[size=default]:h-10 w-full rounded-lg border-0 !bg-transparent px-3.5 text-sm transition-colors hover:!bg-secondary/60 focus:ring-2 focus:ring-ring data-[placeholder]:text-muted-foreground"
                       >
                         <span className="inline-flex items-center gap-2.5 truncate">
                           <Home className="size-4 shrink-0 text-muted-foreground" />
@@ -187,7 +187,7 @@ export default function HeroSearchBar({ properties = [], onExplore }) {
                     <Select value={budget} onValueChange={setBudget}>
                       <SelectTrigger
                         aria-label="Reserve Budget"
-                        className="h-10 data-[size=default]:h-10 w-full rounded-lg border-0 !bg-transparent px-3.5 text-sm shadow-none transition-colors hover:!bg-secondary/60 focus:ring-2 focus:ring-ring data-[placeholder]:text-muted-foreground"
+                        className="h-10 data-[size=default]:h-10 w-full rounded-lg border-0 !bg-transparent px-3.5 text-sm transition-colors hover:!bg-secondary/60 focus:ring-2 focus:ring-ring data-[placeholder]:text-muted-foreground"
                       >
                         <span className="inline-flex items-center gap-2.5 truncate">
                           <IndianRupee className="size-4 shrink-0 text-muted-foreground" />
@@ -210,7 +210,7 @@ export default function HeroSearchBar({ properties = [], onExplore }) {
                     <Button
                       type="button"
                       onClick={handleExplore}
-                      className="h-10 w-full rounded-lg px-6 font-medium shadow-xs transition-all md:w-auto"
+                      className="h-10 w-full rounded-lg px-6 font-medium transition-all md:w-auto"
                     >
                       <span>{HOME_CONTENT.hero.search.exploreCta}</span>
                       <ArrowRight className="size-4" />

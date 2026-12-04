@@ -1,8 +1,9 @@
-import { GALLERY_POOL } from './propertiesData';
-import { supabase } from '../lib/supabaseClient';
+import { GALLERY_POOL } from './propertiesData.js';
+import { supabase } from '../lib/supabaseClient.js';
+import { encryptHybridPayload, supportsHybridCrypto } from '../lib/hybridCrypto.js';
 
 // Support external backend URL when frontend is hosted separately (e.g. Vercel -> Render)
-export const API_BASE = (import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+export const API_BASE = (import.meta.env?.VITE_API_URL || import.meta.env?.VITE_API_BASE_URL || '').replace(/\/+$/, '');
 
 export function getAdminAuthHeader() {
   try {
@@ -25,10 +26,11 @@ function mapAssetCategoryToUiType(assetCategory) {
   return 'residential';
 }
 
-function mapAuctionItem(item, index) {
+export function mapAuctionItem(item, index = 0) {
   const reserve = item.reserve_price_inr != null ? Number(item.reserve_price_inr) : null;
   const emd = item.emd_amount_inr != null ? Number(item.emd_amount_inr) : null;
-  const auctionTime = item.auction_date ? new Date(item.auction_date).getTime() : null;
+  const parsedAuctionTime = item.auction_date ? Date.parse(item.auction_date) : NaN;
+  const auctionTime = Number.isNaN(parsedAuctionTime) ? null : parsedAuctionTime;
   const daysAhead = auctionTime != null ? (auctionTime - Date.now()) / 86400000 : null;
   const type = item.ui_type || mapAssetCategoryToUiType(item.asset_category);
   const localityParts = [item.village_or_locality, item.district, item.state].filter(Boolean);
@@ -117,10 +119,11 @@ export async function fetchLiveAuctions(params = {}) {
     if (v !== undefined && v !== null && v !== '') qs.set(k, String(v));
   });
   const query = qs.toString();
-  const primaryBase = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
   const candidateUrls = [];
-  if (primaryBase) candidateUrls.push(`${primaryBase}/api/v1/auctions${query ? `?${query}` : ''}`);
-  candidateUrls.push(`http://localhost:8000/api/v1/auctions${query ? `?${query}` : ''}`);
+  if (API_BASE) candidateUrls.push(`${API_BASE}/api/v1/auctions${query ? `?${query}` : ''}`);
+  if (import.meta.env.DEV) {
+    candidateUrls.push(`http://localhost:8000/api/v1/auctions${query ? `?${query}` : ''}`);
+  }
   candidateUrls.push(`/api/v1/auctions${query ? `?${query}` : ''}`);
 
   let lastErr = null;
@@ -156,7 +159,7 @@ export async function fetchLiveAuctions(params = {}) {
   if (supabase) {
     try {
       const { data, error } = await supabase
-        .from('properties')
+        .from('auction_properties')
         .select('*')
         .eq('publication_status', 'PUBLISHED')
         .order('auction_date', { ascending: true });
@@ -182,22 +185,6 @@ export async function fetchLiveAuctions(params = {}) {
   };
 }
 
-/**
- * Admin: Authenticate for admin.skandx.com portal (fails closed on invalid credentials or network error).
- */
-export async function loginAdminApi(email, password) {
-  const res = await fetch(`${API_BASE}/api/admin/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password }),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data.message || data.error || `Login failed (HTTP ${res.status})`);
-  }
-  return data;
-}
-
 async function getCustomerAuthHeader() {
   if (!supabase) return {};
   try {
@@ -210,18 +197,19 @@ async function getCustomerAuthHeader() {
   return {};
 }
 
-/**
- * Submit customer inquiry / advisor connection request via POST /api/v1/leads.
- */
-export async function submitLeadApi(leadData) {
-  const authHeaders = await getCustomerAuthHeader();
-  const res = await fetch(`${API_BASE}/api/v1/leads`, {
-    method: 'POST',
+async function requestJson(path, { adminAuth = false, customerAuth = false, headers = {}, ...init } = {}) {
+  const authHeaders = adminAuth
+    ? getAdminAuthHeader()
+    : customerAuth
+      ? await getCustomerAuthHeader()
+      : {};
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...init,
     headers: {
-      'Content-Type': 'application/json',
+      ...(init.body ? { 'Content-Type': 'application/json' } : {}),
       ...authHeaders,
+      ...headers,
     },
-    body: JSON.stringify(leadData),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -230,60 +218,64 @@ export async function submitLeadApi(leadData) {
     throw err;
   }
   return data;
+}
+
+/**
+ * Admin: Authenticate for admin.skandx.com portal (fails closed on invalid credentials or network error).
+ */
+export async function loginAdminApi(email, password) {
+  let payload = { email, password };
+  if (supportsHybridCrypto()) {
+    try {
+      const keyRes = await requestJson('/api/auth/public-key');
+      if (keyRes?.publicKey) {
+        const encryptedPayload = await encryptHybridPayload({ email, password }, keyRes.publicKey);
+        payload = { encryptedPayload };
+      }
+    } catch {
+      // Fallback to standard JSON over TLS if public key endpoint is unavailable
+    }
+  }
+  return requestJson('/api/admin/login', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+/**
+ * Submit customer inquiry / advisor connection request via POST /api/v1/leads.
+ */
+export async function submitLeadApi(leadData) {
+  return requestJson('/api/v1/leads', {
+    method: 'POST',
+    customerAuth: true,
+    body: JSON.stringify(leadData),
+  });
 }
 
 /**
  * Fetch authenticated customer's own leads via GET /api/v1/me/leads.
  */
 export async function fetchMyLeadsApi() {
-  const authHeaders = await getCustomerAuthHeader();
-  const res = await fetch(`${API_BASE}/api/v1/me/leads`, {
-    headers: { ...authHeaders },
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const err = new Error(data.message || data.error || `HTTP ${res.status}`);
-    err.status = res.status;
-    throw err;
-  }
-  return data;
+  return requestJson('/api/v1/me/leads', { customerAuth: true });
 }
 
 /**
  * Admin: Fetch active advisors from GET /api/admin/advisors.
  */
 export async function fetchAdminAdvisorsApi() {
-  const res = await fetch(`${API_BASE}/api/admin/advisors`, {
-    headers: { ...getAdminAuthHeader() },
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const err = new Error(data.message || data.error || `HTTP ${res.status}`);
-    err.status = res.status;
-    throw err;
-  }
-  return data;
+  return requestJson('/api/admin/advisors', { adminAuth: true });
 }
 
 /**
  * Admin: Verify, edit, and publish or reject a scraped property via PATCH /api/admin/properties.
  */
 export async function verifyPropertyApi(id, status = 'PUBLISHED', updatedFields = {}) {
-  const res = await fetch(`${API_BASE}/api/admin/properties`, {
+  return requestJson('/api/admin/properties', {
     method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json',
-      ...getAdminAuthHeader(),
-    },
+    adminAuth: true,
     body: JSON.stringify({ id, status, ...updatedFields }),
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const err = new Error(data.message || data.error || `HTTP ${res.status}`);
-    err.status = res.status;
-    throw err;
-  }
-  return data;
 }
 
 /**
@@ -292,57 +284,29 @@ export async function verifyPropertyApi(id, status = 'PUBLISHED', updatedFields 
 export async function updateLeadStatusApi(id, status, notes = undefined) {
   const body = { id, status };
   if (notes !== undefined) body.notes = notes;
-  const res = await fetch(`${API_BASE}/api/admin/leads`, {
+  return requestJson('/api/admin/leads', {
     method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json',
-      ...getAdminAuthHeader(),
-    },
+    adminAuth: true,
     body: JSON.stringify(body),
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const err = new Error(data.message || data.error || `HTTP ${res.status}`);
-    err.status = res.status;
-    throw err;
-  }
-  return data;
 }
 
 /**
  * Admin: Trigger on-demand scraper run.
  */
 export async function triggerScrapeApi(portal = 'all') {
-  const res = await fetch(`${API_BASE}/api/scrape/trigger`, {
+  return requestJson('/api/scrape/trigger', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...getAdminAuthHeader(),
-    },
+    adminAuth: true,
     body: JSON.stringify({ portal }),
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const err = new Error(data.message || data.error || `HTTP ${res.status}`);
-    err.status = res.status;
-    throw err;
-  }
-  return data;
 }
 
 /**
  * Admin: Fetch all properties (including needs_review, published, archived/hidden) from GET /api/admin/properties.
  */
 export async function fetchAdminPropertiesApi() {
-  const res = await fetch(`${API_BASE}/api/admin/properties`, {
-    headers: { ...getAdminAuthHeader() },
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const err = new Error(data.message || data.error || `HTTP ${res.status}`);
-    err.status = res.status;
-    throw err;
-  }
+  const data = await requestJson('/api/admin/properties', { adminAuth: true });
   const rows = Array.isArray(data.data) ? data.data : Array.isArray(data.properties) ? data.properties : [];
   return rows.map(mapAuctionItem);
 }
@@ -351,17 +315,26 @@ export async function fetchAdminPropertiesApi() {
  * Admin: Delete or archive a property listing via DELETE /api/admin/properties?id=...
  */
 export async function deletePropertyApi(id) {
-  const res = await fetch(`${API_BASE}/api/admin/properties?id=${encodeURIComponent(id)}`, {
+  return requestJson(`/api/admin/properties?id=${encodeURIComponent(id)}`, {
     method: 'DELETE',
+    adminAuth: true,
+  });
+}
+
+/**
+ * Admin: Fetch a remote notice PDF as a Blob via the protected /api/admin/pdf-proxy endpoint.
+ */
+export async function fetchAdminPdfBlobApi(rawUrl) {
+  const res = await fetch(`${API_BASE}/api/admin/pdf-proxy?url=${encodeURIComponent(rawUrl)}`, {
     headers: { ...getAdminAuthHeader() },
   });
-  const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
     const err = new Error(data.message || data.error || `HTTP ${res.status}`);
     err.status = res.status;
     throw err;
   }
-  return data;
+  return res.blob();
 }
 
 /**
@@ -412,16 +385,10 @@ export async function fetchScrapeRunsApi(limit = 10) {
  * Admin: Fetch admin-configurable auto-scrape schedule.
  */
 export async function fetchScrapeScheduleApi() {
-  const res = await fetch(`${API_BASE}/api/scrape/schedule`, {
+  const data = await requestJson('/api/scrape/schedule', {
     cache: 'no-store',
-    headers: { ...getAdminAuthHeader() },
+    adminAuth: true,
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const err = new Error(data.message || data.error || `HTTP ${res.status}`);
-    err.status = res.status;
-    throw err;
-  }
   return data.schedule;
 }
 
@@ -429,20 +396,11 @@ export async function fetchScrapeScheduleApi() {
  * Admin: Update auto-scrape schedule (enabled, interval_hours, portal).
  */
 export async function updateScrapeScheduleApi(schedule) {
-  const res = await fetch(`${API_BASE}/api/scrape/schedule`, {
+  const data = await requestJson('/api/scrape/schedule', {
     method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json',
-      ...getAdminAuthHeader(),
-    },
+    adminAuth: true,
     body: JSON.stringify(schedule),
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const err = new Error(data.message || data.error || `HTTP ${res.status}`);
-    err.status = res.status;
-    throw err;
-  }
   return data.schedule;
 }
 
@@ -450,16 +408,5 @@ export async function updateScrapeScheduleApi(schedule) {
  * Admin: Fetch leads with pagination support.
  */
 export async function fetchAdminLeadsApi(limit = 100, offset = 0) {
-  const res = await fetch(`${API_BASE}/api/admin/leads?limit=${limit}&offset=${offset}`, {
-    headers: {
-      ...getAdminAuthHeader(),
-    },
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const err = new Error(data.message || data.error || `HTTP ${res.status}`);
-    err.status = res.status;
-    throw err;
-  }
-  return data;
+  return requestJson(`/api/admin/leads?limit=${limit}&offset=${offset}`, { adminAuth: true });
 }

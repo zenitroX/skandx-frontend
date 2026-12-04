@@ -9,6 +9,7 @@ import PropertyCard from '../components/PropertyCard';
 import PropertyCardSkeleton from '../components/PropertyCardSkeleton';
 import { useHorizontalScroll } from '../hooks/useHorizontalScroll';
 import { HOME_CONTENT } from '../content/home';
+import { scrollMainToTop } from '../data/propertiesData';
 
 const TRUST_ICON_MAP = {
   shield: ShieldCheck,
@@ -27,16 +28,7 @@ const TRUST_POINTS = HOME_CONTENT.trustPoints.map((tp) => ({
   icon: TRUST_ICON_MAP[tp.iconKey] || ShieldCheck,
 }));
 
-export default function HomeView({
-  properties = [],
-  loading = false,
-  onNavigate,
-  onViewProperty,
-  onContact,
-  wishlist = [],
-  onToggleWishlist,
-}) {
-  const navigate = useNavigate();
+function HeroBackdrop() {
   const [bgIndex, setBgIndex] = useState(
     () => Math.floor(Math.random() * HERO_BACKGROUNDS.length)
   );
@@ -47,6 +39,33 @@ export default function HomeView({
     }, 6000);
     return () => clearInterval(id);
   }, []);
+
+  return (
+    <>
+      {HERO_BACKGROUNDS.map((src, idx) => (
+        <img
+          key={src}
+          src={src}
+          alt=""
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-1000 ease-in-out ${
+            idx === bgIndex ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
+      ))}
+    </>
+  );
+}
+
+export default function HomeView({
+  properties = [],
+  loading = false,
+  apiError = null,
+  onRetry,
+  onNavigate,
+  onViewProperty,
+}) {
+  const navigate = useNavigate();
   const verifiedListings = (properties || []).filter((p) => p.verified && p.status === 'PUBLISHED');
   const featured = verifiedListings.slice(0, 10);
   const {
@@ -58,34 +77,24 @@ export default function HomeView({
 
   const handleExplore = (queryString) => {
     navigate(queryString ? `/properties?${queryString}` : '/properties');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollMainToTop();
   };
 
   const handleSelectCity = (slug, tab) => {
     navigate(`/properties?city=${encodeURIComponent(slug)}&tab=${encodeURIComponent(tab)}`);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollMainToTop();
   };
 
   const handleViewAllCities = () => {
     navigate('/properties');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollMainToTop();
   };
 
   return (
     <div className="bg-background">
       {/* Hero + Stats + Trust Points Top Backdrop */}
       <div className="relative overflow-hidden">
-        {HERO_BACKGROUNDS.map((src, idx) => (
-          <img
-            key={src}
-            src={src}
-            alt=""
-            aria-hidden="true"
-            className={`pointer-events-none absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-1000 ease-in-out ${
-              idx === bgIndex ? 'opacity-100' : 'opacity-0'
-            }`}
-          />
-        ))}
+        <HeroBackdrop />
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 bg-gradient-to-r from-glass-surface-strong via-glass-surface/45 to-transparent"
@@ -110,7 +119,7 @@ export default function HomeView({
                 return (
                   <div
                     key={item.title}
-                    className="rounded-md border border-glass-border bg-glass-surface-strong p-5 space-y-2.5 shadow-xs backdrop-blur-md backdrop-saturate-150"
+                    className="rounded-md border border-glass-border bg-glass-surface-strong p-5 space-y-2.5 backdrop-blur-md backdrop-saturate-150"
                   >
                     <div className="flex items-center gap-3">
                       <div className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-secondary text-foreground">
@@ -136,7 +145,7 @@ export default function HomeView({
       />
 
       {/* Featured Verified Listings */}
-      {(loading || featured.length > 0) && (
+      {(loading || featured.length > 0 || (apiError && properties.length === 0)) && (
         <section className="mx-auto max-w-[1440px] px-4 pt-6 pb-12 sm:px-6">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
             <div>
@@ -155,7 +164,18 @@ export default function HomeView({
             )}
           </div>
 
-          <div className="relative">
+          {!loading && apiError && properties.length === 0 ? (
+            <div className="rounded-lg border border-border bg-card p-10 text-center space-y-3">
+              <p className="text-sm font-medium text-foreground">Unable to load listings</p>
+              <p className="text-xs text-muted-foreground">{apiError}</p>
+              {onRetry && (
+                <Button variant="outline" size="sm" onClick={onRetry}>
+                  Retry
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div className="relative">
             <div
               ref={inventoryRef}
               className="flex gap-5 overflow-x-auto pb-2 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -211,7 +231,8 @@ export default function HomeView({
             >
               <ChevronRight className="size-4 translate-x-px" />
             </button>
-          </div>
+            </div>
+          )}
         </section>
       )}
     </div>

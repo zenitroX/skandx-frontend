@@ -46,9 +46,6 @@ jobs:
     env:
       PYTHONPATH: ".:backend:backend/ingestion"
       PLAYWRIGHT_HEADLESS: "true"
-      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-      SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
-      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       SCRAPE_STATE: ${{ vars.SCRAPE_STATE || 'Tamil Nadu' }}
 
     steps:
@@ -72,11 +69,22 @@ jobs:
           playwright install chromium --with-deps
 
       - name: Execute decoupled ingestion job
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          INPUT_PORTAL: ${{ inputs.portal || 'all' }}
+          INPUT_TRIGGER_SOURCE: ${{ inputs.trigger_source || (github.event_name == 'schedule' && 'schedule' || 'workflow_dispatch') }}
+          INPUT_RUN_ID: ${{ inputs.run_id }}
+          GH_RUN_ID: ${{ github.run_id }}
         run: |
-          PORTAL="${{ inputs.portal || 'all' }}"
-          TRIGGER_SRC="${{ inputs.trigger_source || (github.event_name == 'schedule' && 'schedule' || 'workflow_dispatch') }}"
-          ARGS="--mode scrape --portal ${PORTAL} --trigger-source ${TRIGGER_SRC} --github-run-id ${{ github.run_id }}"
-          if [ -n "${{ inputs.run_id }}" ]; then
-            ARGS="${ARGS} --run-id ${{ inputs.run_id }}"
+          ARGS=(
+            --mode scrape
+            --portal "$INPUT_PORTAL"
+            --trigger-source "$INPUT_TRIGGER_SOURCE"
+            --github-run-id "$GH_RUN_ID"
+          )
+          if [ -n "$INPUT_RUN_ID" ]; then
+            ARGS+=(--run-id "$INPUT_RUN_ID")
           fi
-          python backend/ingestion/main.py ${ARGS}
+          python backend/ingestion/main.py "${ARGS[@]}"

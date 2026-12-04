@@ -76,6 +76,7 @@ CREATE OR REPLACE FUNCTION create_lead_with_agreement(
 ) RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
+SET search_path = public
 AS $$
 DECLARE
     v_lead_id TEXT;
@@ -115,3 +116,6 @@ BEGIN
     );
 END;
 $$;
+
+REVOKE ALL ON FUNCTION public.create_lead_with_agreement(UUID, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, BOOLEAN, NUMERIC, TEXT, TEXT, TEXT, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.create_lead_with_agreement(UUID, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, BOOLEAN, NUMERIC, TEXT, TEXT, TEXT, TEXT, TEXT) TO service_role;

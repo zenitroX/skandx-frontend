@@ -151,6 +151,13 @@ Certificates will be saved to:
 
 ### Step 5: Install Nginx Configuration
 
+First, copy the shared security headers snippet required by both configurations:
+
+```bash
+sudo mkdir -p /etc/nginx/snippets
+sudo cp deploy/snippets/security-headers.conf /etc/nginx/snippets/security-headers.conf
+```
+
 You can deploy the configuration using either the **Monolithic** method (`nginx.conf`) or the **Modular** method (`sites-available`).
 
 #### Method 1: Modular Site Configuration (Standard Ubuntu/Debian)

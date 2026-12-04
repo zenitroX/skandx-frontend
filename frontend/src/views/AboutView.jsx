@@ -21,7 +21,7 @@ export default function AboutView({ onNavigate }) {
 
       <div className="grid gap-5 md:grid-cols-3">
         {ABOUT_CONTENT.principles.map((p) => (
-          <Card key={p.title} className="shadow-none rounded-lg">
+          <Card key={p.title} className="rounded-lg">
             <CardHeader className="pb-2">
               <CardTitle className="text-base font-semibold">{p.title}</CardTitle>
             </CardHeader>

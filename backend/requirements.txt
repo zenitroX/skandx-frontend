@@ -16,6 +16,9 @@ dateparser>=1.2.0
 # Web Scraping Engine
 playwright>=1.49.0
 
+# Cryptography (Hybrid RSA-OAEP + AES-GCM)
+cryptography>=44.0.0
+
 # Testing
 pytest>=8.0.0
 pytest-asyncio>=0.23.0

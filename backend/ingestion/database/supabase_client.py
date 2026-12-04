@@ -70,6 +70,7 @@ def prepare_auction_record(
         bank_name=property_data.bank_name,
         district=property_data.district,
         survey_numbers=property_data.survey_numbers,
+        fallback_id=property_data.patta_or_door_no or property_data.village_or_locality,
     )
     event_hash = generate_auction_event_hash(
         asset_fingerprint=asset_fp,
@@ -107,7 +108,7 @@ def prepare_auction_record(
         "patta_or_door_no": property_data.patta_or_door_no,
         "village_or_locality": property_data.village_or_locality,
         "taluk": property_data.taluk,
-        "district": property_data.district,
+        "district": property_data.district or "Unknown",
         "state": property_data.state,
         "pincode": property_data.pincode,
         "area_description": property_data.area_description,
@@ -192,35 +193,6 @@ class AuctionDatabaseClient:
 
         return None
 
-    def get_existing_pdf_urls(self) -> Set[str]:
-        """Fetch all previously processed source PDF URLs to avoid re-scraping."""
-        if not self.client or self.dry_run:
-            return set()
-
-        urls: Set[str] = set()
-        page_size = 1000
-        offset = 0
-        try:
-            while True:
-                response = (
-                    self.client.table("auction_properties")
-                    .select("source_pdf_url")
-                    .not_.is_("source_pdf_url", "null")
-                    .range(offset, offset + page_size - 1)
-                    .execute()
-                )
-                rows = response.data or []
-                for row in rows:
-                    if row.get("source_pdf_url"):
-                        urls.add(row["source_pdf_url"])
-                if len(rows) < page_size:
-                    break
-                offset += page_size
-            return urls
-        except Exception as e:
-            logger.error("Failed fetching existing PDF URLs: %s", e)
-            return urls
-
     def get_existing_document_hashes(self) -> Dict[str, str]:
         """Return {source_pdf_url: content_sha256} for check-before-upload deduplication."""
         hashes: Dict[str, str] = {}
@@ -234,6 +206,7 @@ class AuctionDatabaseClient:
                     self.client.table("auction_properties")
                     .select("source_pdf_url, content_sha256")
                     .not_.is_("source_pdf_url", "null")
+                    .order("id")
                     .range(offset, offset + page_size - 1)
                     .execute()
                 )
@@ -254,15 +227,22 @@ class AuctionDatabaseClient:
         source_pdf_url: Optional[str],
         content_sha256: Optional[str],
         existing_hashes: Optional[Dict[str, str]] = None,
+        existing_sha_set: Optional[Set[str]] = None,
     ) -> bool:
         """Check if a notice document with this URL or content hash is already stored unchanged."""
         if existing_hashes is not None:
+            if content_sha256:
+                if existing_sha_set is not None:
+                    if content_sha256 in existing_sha_set:
+                        return True
+                elif content_sha256 in existing_hashes.values():
+                    return True
             if source_pdf_url and source_pdf_url in existing_hashes:
                 recorded_hash = existing_hashes[source_pdf_url]
-                if not content_sha256 or not recorded_hash or recorded_hash == content_sha256:
+                if not recorded_hash:
+                    return False
+                if not content_sha256 or recorded_hash == content_sha256:
                     return True
-            if content_sha256 and content_sha256 in existing_hashes.values():
-                return True
             return False
 
         if not self.client or self.dry_run:
@@ -358,7 +338,10 @@ class AuctionDatabaseClient:
         Calculate price drops from prior auctions, format record, and upsert into Supabase.
         """
         asset_fp = generate_asset_fingerprint(
-            property_data.bank_name, property_data.district, property_data.survey_numbers
+            property_data.bank_name,
+            property_data.district,
+            property_data.survey_numbers,
+            fallback_id=property_data.patta_or_door_no or property_data.village_or_locality,
         )
 
         prior_asset = (
@@ -389,6 +372,24 @@ class AuctionDatabaseClient:
             return record
 
         try:
+            existing = (
+                self.client.table("auction_properties")
+                .select("review_status, publication_status")
+                .eq("auction_event_hash", record["auction_event_hash"])
+                .limit(1)
+                .execute()
+            )
+            if existing.data:
+                existing_row = existing.data[0]
+                if existing_row.get("review_status"):
+                    record["review_status"] = existing_row["review_status"]
+                else:
+                    record.pop("review_status", None)
+                if existing_row.get("publication_status"):
+                    record["publication_status"] = existing_row["publication_status"]
+                else:
+                    record.pop("publication_status", None)
+
             res = (
                 self.client.table("auction_properties")
                 .upsert(record, on_conflict="auction_event_hash")
@@ -399,29 +400,6 @@ class AuctionDatabaseClient:
         except Exception as e:
             logger.error("Failed to upsert auction event %s: %s", record["auction_event_hash"], e)
             raise e
-
-    def batch_upsert(
-        self,
-        properties: List[ExtractedAuctionProperty],
-        source_portal: str,
-        source_pdf_url: Optional[str] = None,
-        content_sha256: Optional[str] = None,
-        notice_pdf_url: Optional[str] = None,
-        image_urls: Optional[List[str]] = None,
-    ) -> List[Dict[str, Any]]:
-        """Process and upsert a batch of extracted auction properties."""
-        results = []
-        for prop in properties:
-            res = self.upsert_property(
-                property_data=prop,
-                source_portal=source_portal,
-                source_pdf_url=source_pdf_url,
-                content_sha256=content_sha256,
-                notice_pdf_url=notice_pdf_url,
-                image_urls=image_urls,
-            )
-            results.append(res)
-        return results
 
 
 class ScrapeRunTracker:

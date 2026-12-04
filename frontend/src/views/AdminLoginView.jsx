@@ -71,7 +71,7 @@ export default function AdminLoginView({ onLoginSuccess, onReturnToCustomer }) {
           </span>
         </div>
 
-        <Card className="w-full border-border bg-card text-card-foreground shadow-xs rounded-xl">
+        <Card className="w-full border-border bg-card text-card-foreground rounded-xl">
           <CardHeader className="space-y-1.5 border-b border-border pb-4">
             <CardTitle className="font-serif text-2xl font-medium text-foreground">
               Admin Sign In

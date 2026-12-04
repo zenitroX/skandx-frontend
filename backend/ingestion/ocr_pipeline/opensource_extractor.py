@@ -39,11 +39,18 @@ KNOWN_BANKS = (
 )
 
 TN_DISTRICTS = (
-    "Chennai", "Coimbatore", "Madurai", "Tiruchirappalli", "Trichy", "Salem",
-    "Tirunelveli", "Tiruppur", "Erode", "Vellore", "Thoothukudi", "Thanjavur",
-    "Dindigul", "Kanchipuram", "Chengalpattu", "Thiruvallur", "Cuddalore",
-    "Villupuram", "Karur", "Namakkal", "Hosur", "Krishnagiri", "Nagercoil",
+    "Ariyalur", "Chengalpattu", "Chennai", "Coimbatore", "Cuddalore",
+    "Dharmapuri", "Dindigul", "Erode", "Kallakurichi", "Kanchipuram",
+    "Kanyakumari", "Karur", "Krishnagiri", "Madurai", "Mayiladuthurai",
+    "Nagapattinam", "Namakkal", "Nilgiris", "Perambalur", "Pudukkottai",
+    "Ramanathapuram", "Ranipet", "Salem", "Sivaganga", "Tenkasi",
+    "Thanjavur", "Theni", "Thoothukudi", "Tiruchirappalli", "Tirunelveli",
+    "Tirupathur", "Tirupattur", "Tiruppur", "Tiruvallur", "Thiruvallur",
+    "Tiruvannamalai", "Tiruvarur", "Vellore", "Villupuram", "Viluppuram",
+    "Virudhunagar", "Trichy", "Hosur", "Nagercoil", "Tuticorin", "Ooty",
 )
+
+MAX_OCR_PAGES = 10
 
 
 _rapidocr_instance = None
@@ -82,8 +89,8 @@ def _extract_ocr_text_if_available(routed: RoutedDocument) -> str:
     if routed.mime_type == "application/pdf":
         try:
             doc = fitz.open(stream=routed.file_bytes, filetype="pdf")
-            for page in doc:
-                pix = page.get_pixmap(dpi=200)
+            for page_idx in range(min(len(doc), MAX_OCR_PAGES)):
+                pix = doc[page_idx].get_pixmap(dpi=200)
                 page_images.append(pix.tobytes("png"))
             doc.close()
         except Exception as exc:
@@ -131,13 +138,13 @@ def _parse_auction_date(text: str) -> Optional[str]:
         settings={"DATE_ORDER": "DMY", "STRICT_PARSING": True},
     )
     if parsed and 2020 <= parsed.year <= 2100:
-        return parsed.strftime("%Y-%m-%dT11:00:00")
+        return parsed.strftime("%Y-%m-%dT11:00:00+05:30")
     return None
 
 
 def _parse_inr_amount(text: str, labels: tuple) -> Optional[int]:
     for label in labels:
-        pattern = rf"{label}\s*[:\-]?\s*(?:Rs\.?|INR|₹)?\s*([\d,]+(?:\.\d+)?)\s*(lakhs?|lacs?|crores?|cr)?"
+        pattern = rf"{label}\s*[:\-]?\s*(?:Rs\.?|INR|₹)?\s*([\d,]*\d(?:\.\d+)?)\s*(lakhs?|lacs?|crores?|cr)?"
         m = re.search(pattern, text, flags=re.IGNORECASE)
         if m:
             num = float(m.group(1).replace(",", ""))
@@ -169,21 +176,29 @@ class OpenSourceAuctionExtractor:
         )
         district = next(
             (d for d in TN_DISTRICTS if d.lower() in lower_t or d.lower().replace(" ", "") in compact_t),
-            "Chennai",
+            None,
         )
 
         reserve = _parse_inr_amount(text, ("reserve price", "upset price"))
-        if reserve is None:
-            logger.warning("Reserve price not found in notice; skipping fabrication.")
+        if reserve is None or reserve <= 0:
+            logger.warning("Reserve price not found or non-positive in notice; skipping fabrication.")
             return NoticeExtractionBatch(properties=[])
         emd = _parse_inr_amount(text, ("earnest money", "emd")) or int(round(reserve * 0.1))
 
-        survey_matches = re.findall(r"(?:S\.?No\.?|Survey\s*No\.?)\s*[:\-]?\s*([0-9]+(?:/[0-9A-Za-z]+)*)", text, flags=re.IGNORECASE)
+        survey_matches = re.findall(
+            r"(?:S\.?\s*F\.?\s*No\.?|R\.?\s*S\.?\s*No\.?|T\.?\s*S\.?\s*No\.?|Sy\.?\s*No\.?|SFNO|S\.?\s*No\.?|Survey\s*(?:No\.?|Number))\s*[:\-]?\s*([0-9]+(?:/[0-9A-Za-z]+)*)",
+            text,
+            flags=re.IGNORECASE,
+        )
         survey_numbers: List[str] = list(dict.fromkeys(survey_matches))[:10]
 
-        possession = PossessionType.SYMBOLIC if "symbolic" in text.lower() else PossessionType.PHYSICAL
+        if "physical" in lower_t:
+            possession = PossessionType.PHYSICAL
+        elif "symbolic" in lower_t:
+            possession = PossessionType.SYMBOLIC
+        else:
+            possession = PossessionType.UNKNOWN
 
-        lower_t = text.lower()
         if "flat" in lower_t or "apartment" in lower_t:
             category = AssetCategory.FLAT_APARTMENT
         elif "commercial" in lower_t or "shop" in lower_t or "office" in lower_t:
@@ -202,7 +217,7 @@ class OpenSourceAuctionExtractor:
             text,
             flags=re.IGNORECASE,
         )
-        village_or_locality = locality_m.group(1).strip() if locality_m else district
+        village_or_locality = locality_m.group(1).strip() if locality_m else (district or "Unknown")
 
         pincode_m = re.search(r"\b(6\d{5})\b", text)
         pincode = pincode_m.group(1) if pincode_m else None
