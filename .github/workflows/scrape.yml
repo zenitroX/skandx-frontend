@@ -44,7 +44,7 @@ jobs:
     timeout-minutes: 30
 
     env:
-      PYTHONPATH: ".:backend:backend/ingestion"
+      PYTHONPATH: ".:scraper"
       PLAYWRIGHT_HEADLESS: "true"
       SCRAPE_STATE: ${{ vars.SCRAPE_STATE || 'Tamil Nadu' }}
 
@@ -87,4 +87,4 @@ jobs:
           if [ -n "$INPUT_RUN_ID" ]; then
             ARGS+=(--run-id "$INPUT_RUN_ID")
           fi
-          python backend/ingestion/main.py "${ARGS[@]}"
+          python scraper/main.py "${ARGS[@]}"

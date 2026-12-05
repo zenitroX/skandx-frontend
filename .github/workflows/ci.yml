@@ -23,7 +23,7 @@ jobs:
     env:
       ADMIN_JWT_SECRET: ci-test-secret-key-32chars-minimum!
       TESTING_MODE: "false"
-      PYTHONPATH: ".:backend:backend/ingestion"
+      PYTHONPATH: ".:backend:scraper"
 
     steps:
       - name: Checkout repository
@@ -51,7 +51,7 @@ jobs:
 
       - name: Run ingestion pipeline tests
         run: |
-          pytest backend/ingestion/tests/test_pipeline.py -v
+          pytest scraper/tests/test_pipeline.py -v
 
   frontend-build:
     name: Frontend Build
