@@ -790,7 +790,7 @@ def test_patch_admin_properties_persists_all_editable_fields(api_server, monkeyp
 
 def test_ingestion_evaluate_sanity_never_auto_publishes():
     import sys
-    ingestion_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "backend", "ingestion")
+    ingestion_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "scraper")
     if ingestion_dir not in sys.path:
         sys.path.insert(0, ingestion_dir)
     from models.auction_schema import ExtractedAuctionProperty, ReviewStatus
