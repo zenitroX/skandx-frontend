@@ -1979,7 +1979,9 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             def run_crawler():
                 global _crawler_running
                 try:
-                    script = BASE_DIR / "ingestion" / "main.py"
+                    script = BASE_DIR.parent / "scraper" / "main.py"
+                    if not script.exists():
+                        script = BASE_DIR / "ingestion" / "main.py"
                     proc = subprocess.Popen(
                         [sys.executable, "-u", str(script), "--scrape-all", "--portal", portal, "--trigger-source", "admin_api"],
                         stdout=subprocess.PIPE,
