@@ -100,12 +100,27 @@ class OpenSourceAuctionExtractor:
             return NoticeExtractionBatch(properties=[])
 
         bank_name = next((b for b in KNOWN_BANKS if b.lower() in text.lower()), None)
-        district = next((d for d in TN_DISTRICTS if d.lower() in text.lower()), None)
+        address = re.search(
+            r"description\s+of\s+propert(?:y|ies)(?:\s*/\s*ies)?\s*:?\s*(.+?)"
+            r"(?=\n\s*(?:encumbrances?|reserve\s+price|date\s+of\s+(?:e[- ]?)?auction)\b|\Z)",
+            text, re.IGNORECASE | re.DOTALL,
+        )
+        property_text = address[1] if address else text
+        district = next((d for d in TN_DISTRICTS if re.search(
+            rf"\b{re.escape(d)}\s+district\b", property_text, re.IGNORECASE,
+        )), None)
+        if not require_source_values and not district:
+            district = next((d for d in TN_DISTRICTS if d.lower() in property_text.lower()), None)
+
+        village = re.search(
+            r"\bsituated\s+at\s+(?:no\.\s*\d+\s+)?([a-z][a-z -]{1,60}\s+village)\b",
+            property_text, re.IGNORECASE,
+        )
 
         reserve = _parse_inr_amount(text, ("reserve price", "upset price"))
         emd = _parse_inr_amount(text, ("earnest money", "emd"))
 
-        survey_matches = re.findall(r"(?:S\.?No\.?|Survey\s*No\.?)\s*[:\-]?\s*([0-9]+(?:/[0-9A-Za-z]+)*)", text, flags=re.IGNORECASE)
+        survey_matches = re.findall(r"(?:S\.?No\.?|Survey\s*No\.?)\s*[:\-]?\s*([0-9]+(?:/[0-9A-Za-z]+)*)", property_text, flags=re.IGNORECASE)
         survey_numbers: List[str] = list(dict.fromkeys(survey_matches))[:10]
 
         possession = PossessionType.SYMBOLIC if "symbolic" in text.lower() else PossessionType.PHYSICAL
@@ -122,10 +137,10 @@ class OpenSourceAuctionExtractor:
         else:
             category = AssetCategory.LAND_PLOT
 
-        date_m = re.search(r"auction\s*date\s*[:\-]?\s*(\d{1,2}[-/]\d{1,2}[-/]\d{2,4})", text, flags=re.IGNORECASE)
+        date_m = re.search(r"(?:auction\s*date|date\s+of\s+(?:e[- ]?)?auction)\s*[:\-]?\s*(\d{1,2}[./-]\d{1,2}[./-]\d{2,4})", text, flags=re.IGNORECASE)
         auction_date = "2026-12-31T11:00:00"
         if date_m:
-            parts = re.split(r"[-/]", date_m.group(1))
+            parts = re.split(r"[./-]", date_m.group(1))
             if len(parts) == 3:
                 d, m_val, y = parts
                 y = f"20{y}" if len(y) == 2 else y
@@ -135,7 +150,7 @@ class OpenSourceAuctionExtractor:
             if len(re.findall(r"(?:reserve|upset)\s+price\s*[:\-]?\s*(?:Rs\.?\s*|INR\s*|₹\s*)?\d", text, re.I)) > 1:
                 raise ValueError("The notice lists multiple reserve prices and needs manual review.")
             time_m = re.search(
-                r"(?:auction\s*time|time\s+of\s+auction)\s*[:\-]?\s*(\d{1,2}):(\d{2})\s*(AM|PM)?",
+                r"(?:auction\s*time|time\s+of\s+(?:e[- ]?)?auction)\s*[:\-]?\s*(\d{1,2}):(\d{2})\s*(AM|PM)?",
                 text, flags=re.IGNORECASE,
             )
             if not all((bank_name, district, reserve, emd, date_m, time_m, survey_numbers)):
@@ -145,6 +160,8 @@ class OpenSourceAuctionExtractor:
                 if not 1 <= hour <= 12:
                     raise ValueError("The auction time in the notice is invalid.")
                 hour = hour % 12 + (12 if time_m[3].upper() == "PM" else 0)
+            if not 0 <= hour <= 23 or not 0 <= minute <= 59:
+                raise ValueError("The auction time in the notice is invalid.")
             auction_date = datetime.fromisoformat(auction_date).replace(
                 hour=hour, minute=minute, tzinfo=timezone(timedelta(hours=5, minutes=30)),
             ).isoformat()
@@ -164,7 +181,7 @@ class OpenSourceAuctionExtractor:
             asset_category=category,
             possession_type=possession,
             survey_numbers=survey_numbers,
-            village_or_locality=district,
+            village_or_locality=village[1].strip() if village else district,
             district=district,
             area_description=area_desc,
             reserve_price_inr=reserve,
