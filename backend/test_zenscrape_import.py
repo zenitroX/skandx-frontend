@@ -1,3 +1,6 @@
+import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
 from types import SimpleNamespace
 
 from backend.zenscrape_import import ZenscrapeImport
@@ -19,22 +22,48 @@ def test_worker_stages_partial_export_with_source_links(monkeypatch):
         "source_pdf_url": "https://www.iob.bank.in/documents/notice.pdf",
     }]
     batch = {"total": 2, "checked": 1, "remaining": 1, "attempted": 1, "failed": 0}
-    called = []
+    class ScraperHandler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            if (self.path, self.headers.get("X-API-Key"), self.headers.get("X-ZS-Staff-Queue")) != (
+                "/api/templates/6/run", "fixture-key", "true",
+            ):
+                self.send_error(403)
+                return
+            self.send_json({"id": 42})
 
-    def api_request(path, method="GET"):
-        called.append((path, method))
-        return {
-            "/api/templates/6/run": {"id": 42},
-            "/api/runs/42": {"status": "done", "site": {"notice_batch": batch}},
-            "/api/runs/42/export?format=json": export,
-        }[path]
+        def do_GET(self):
+            if self.headers.get("X-API-Key") != "fixture-key":
+                self.send_error(403)
+                return
+            if self.path == "/api/runs/42":
+                self.send_json({"status": "done", "site": {"notice_batch": batch}})
+            elif self.path == "/api/runs/42/export?format=json":
+                self.send_json(export)
+            else:
+                self.send_error(404)
 
-    monkeypatch.setattr(importer, "api_request", api_request)
+        def send_json(self, payload):
+            encoded = json.dumps(payload).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(encoded)))
+            self.end_headers()
+            self.wfile.write(encoded)
+
     monkeypatch.setattr(importer, "update", lambda job, **fields: job.update(fields))
     job = {"id": "job-1", "run_id": None, "input_mode": "structured", "zenscrape_template_id": 6}
-    importer.process_job(job)
+    with ThreadingHTTPServer(("127.0.0.1", 0), ScraperHandler) as server:
+        importer.base = f"http://127.0.0.1:{server.server_port}"
+        importer.key = "fixture-key"
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            importer.process_job(job)
+        finally:
+            server.shutdown()
+            thread.join()
 
-    assert called[0] == ("/api/templates/6/run", "POST")
+    assert job["run_id"] == 42
     assert job["status"] == "completed"
     assert job["result"]["notice_batch"] == batch
     assert len(candidates) == job["result"]["staged"] == 1
