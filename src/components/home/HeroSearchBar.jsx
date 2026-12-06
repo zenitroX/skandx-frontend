@@ -1,0 +1,225 @@
+import React, { useState, useMemo } from 'react';
+import { MapPin, Home, IndianRupee, ArrowRight, Check, ChevronsUpDown } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command';
+import { formatLocation } from '../../data/propertiesData';
+import { HOME_CONTENT } from '../../content/home';
+
+// TODO: Replace fixed fallback list once backend /api/auctions consistently returns granular asset_category values for all 8 sub-types.
+const DEFAULT_PROPERTY_TYPES = [
+  'Residential Flat',
+  'Independent House',
+  'Villa',
+  'Plot / Land',
+  'Commercial Office',
+  'Shop / Retail',
+  'Industrial',
+  'Warehouse',
+];
+
+const BUDGET_RANGES = [
+  { value: '0-1000000', label: 'Under ₹10 L' },
+  { value: '1000000-2500000', label: '₹10 L–₹25 L' },
+  { value: '2500000-5000000', label: '₹25 L–₹50 L' },
+  { value: '5000000-10000000', label: '₹50 L–₹1 Cr' },
+  { value: '10000000-30000000', label: '₹1 Cr–₹3 Cr' },
+  { value: '30000000-100000000', label: 'Above ₹3 Cr' },
+];
+
+export default function HeroSearchBar({ properties = [], onExplore }) {
+  const [locationOpen, setLocationOpen] = useState(false);
+  const [selectedStateOrCity, setSelectedStateOrCity] = useState('');
+  const [propertyType, setPropertyType] = useState('');
+  const [budget, setBudget] = useState('');
+
+  const locationOptions = useMemo(() => {
+    const seen = new Set();
+    const list = [];
+    (properties || [])
+      .filter((p) => p.verified && p.status === 'PUBLISHED')
+      .forEach((p) => {
+        const clean = formatLocation(p.locality || p.district || '');
+        clean.split(',').forEach((part) => {
+          const val = part.trim();
+          if (val && !seen.has(val.toLowerCase())) {
+            seen.add(val.toLowerCase());
+            list.push(val);
+          }
+        });
+      });
+    return list.sort((a, b) => a.localeCompare(b));
+  }, [properties]);
+
+  const typeOptions = useMemo(() => {
+    const fromData = Array.from(
+      new Set(
+        (properties || [])
+          .filter((p) => p.verified && p.assetCategory)
+          .map((p) => String(p.assetCategory).replace(/_/g, ' ').trim())
+      )
+    );
+    return fromData.length >= 4 ? fromData : DEFAULT_PROPERTY_TYPES;
+  }, [properties]);
+
+  const handleExplore = () => {
+    const params = new URLSearchParams();
+    params.set('tab', 'property');
+    if (selectedStateOrCity) params.set('state', selectedStateOrCity);
+    if (propertyType) params.set('type', propertyType);
+    if (budget) params.set('budget', budget);
+    onExplore?.(params.toString());
+  };
+
+  return (
+    <section className="relative z-10 bg-transparent text-foreground">
+      <div className="mx-auto max-w-[1440px] px-4 pt-20 pb-8 sm:px-6 sm:pt-24 sm:pb-10">
+        <div className="max-w-3xl space-y-3 mb-16 sm:mb-20">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            {HOME_CONTENT.hero.eyebrow}
+          </p>
+          <h1 className="font-serif text-3xl font-medium tracking-tight text-foreground sm:text-5xl leading-[1.12]">
+            {HOME_CONTENT.hero.headline}
+          </h1>
+          <p className="text-sm leading-relaxed text-muted-foreground sm:text-base max-w-2xl">
+            {HOME_CONTENT.hero.subtitle}
+          </p>
+        </div>
+
+        {/* Search Bar */}
+        <div className="mx-auto max-w-5xl">
+          <div className="rounded-xl border border-glass-border bg-glass-surface-strong p-1.5 text-foreground backdrop-blur-md backdrop-saturate-150">
+                <div className="grid grid-cols-1 divide-y divide-border/70 md:grid-cols-[1fr_1fr_1fr_auto] md:divide-y-0 md:divide-x">
+                  {/* Zone 1: Location Combobox */}
+                  <div className="flex items-center py-0.5 md:py-0 md:pr-1.5">
+                    <Popover open={locationOpen} onOpenChange={setLocationOpen}>
+                      <PopoverTrigger asChild>
+                        <button
+                          type="button"
+                          role="combobox"
+                          aria-expanded={locationOpen}
+                          className="flex h-10 w-full items-center justify-between gap-2 rounded-lg bg-transparent px-3.5 text-left text-sm transition-colors hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <span className="inline-flex items-center gap-2.5 min-w-0">
+                            <MapPin className="size-4 shrink-0 text-muted-foreground" />
+                            <span className={selectedStateOrCity ? 'text-foreground font-medium truncate' : 'text-muted-foreground truncate'}>
+                              {selectedStateOrCity || HOME_CONTENT.hero.search.locationPlaceholder}
+                            </span>
+                          </span>
+                          <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground/70" />
+                        </button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-72 p-0" align="start">
+                        <Command>
+                          <CommandInput placeholder={HOME_CONTENT.hero.search.locationSearchPlaceholder} />
+                          <CommandList>
+                            <CommandEmpty>{HOME_CONTENT.hero.search.locationEmpty}</CommandEmpty>
+                            <CommandGroup>
+                              <CommandItem
+                                value="__all__"
+                                onSelect={() => {
+                                  setSelectedStateOrCity('');
+                                  setLocationOpen(false);
+                                }}
+                              >
+                                <Check className={`size-4 ${selectedStateOrCity === '' ? 'opacity-100' : 'opacity-0'}`} />
+                                {HOME_CONTENT.hero.search.allLocations}
+                              </CommandItem>
+                              {locationOptions.map((loc) => (
+                                <CommandItem
+                                  key={loc}
+                                  value={loc}
+                                  onSelect={() => {
+                                    setSelectedStateOrCity(loc);
+                                    setLocationOpen(false);
+                                  }}
+                                >
+                                  <Check className={`size-4 ${selectedStateOrCity === loc ? 'opacity-100' : 'opacity-0'}`} />
+                                  {loc}
+                                </CommandItem>
+                              ))}
+                            </CommandGroup>
+                          </CommandList>
+                        </Command>
+                      </PopoverContent>
+                    </Popover>
+                  </div>
+
+                  {/* Zone 2: Property Type */}
+                  <div className="flex items-center py-0.5 md:py-0 md:px-1.5">
+                    <Select value={propertyType} onValueChange={setPropertyType}>
+                      <SelectTrigger
+                        aria-label="Property Type"
+                        className="h-10 data-[size=default]:h-10 w-full rounded-lg border-0 !bg-transparent px-3.5 text-sm transition-colors hover:!bg-secondary/60 focus:ring-2 focus:ring-ring data-[placeholder]:text-muted-foreground"
+                      >
+                        <span className="inline-flex items-center gap-2.5 truncate">
+                          <Home className="size-4 shrink-0 text-muted-foreground" />
+                          <SelectValue placeholder={HOME_CONTENT.hero.search.propertyTypePlaceholder} />
+                        </span>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">{HOME_CONTENT.hero.search.allPropertyTypes}</SelectItem>
+                        {typeOptions.map((t) => (
+                          <SelectItem key={t} value={t}>
+                            {t}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {/* Zone 3: Budget */}
+                  <div className="flex items-center py-0.5 md:py-0 md:px-1.5">
+                    <Select value={budget} onValueChange={setBudget}>
+                      <SelectTrigger
+                        aria-label="Reserve Budget"
+                        className="h-10 data-[size=default]:h-10 w-full rounded-lg border-0 !bg-transparent px-3.5 text-sm transition-colors hover:!bg-secondary/60 focus:ring-2 focus:ring-ring data-[placeholder]:text-muted-foreground"
+                      >
+                        <span className="inline-flex items-center gap-2.5 truncate">
+                          <IndianRupee className="size-4 shrink-0 text-muted-foreground" />
+                          <SelectValue placeholder={HOME_CONTENT.hero.search.budgetPlaceholder} />
+                        </span>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">{HOME_CONTENT.hero.search.anyBudget}</SelectItem>
+                        {BUDGET_RANGES.map((b) => (
+                          <SelectItem key={b.value} value={b.value}>
+                            {b.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {/* Zone 4: Explore Button */}
+                  <div className="flex items-center pt-1.5 md:pt-0 md:pl-1.5 md:!border-l-0">
+                    <Button
+                      type="button"
+                      onClick={handleExplore}
+                      className="h-10 w-full rounded-lg px-6 font-medium transition-all md:w-auto"
+                    >
+                      <span>{HOME_CONTENT.hero.search.exploreCta}</span>
+                      <ArrowRight className="size-4" />
+                    </Button>
+                  </div>
+                </div>
+              </div>
+        </div>
+      </div>
+    </section>
+  );
+}

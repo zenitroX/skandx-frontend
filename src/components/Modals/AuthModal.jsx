@@ -1,0 +1,236 @@
+import React, { useState, useEffect } from 'react';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { supabase } from '../../lib/supabaseClient';
+
+export default function AuthModal({ isOpen, onClose, initialMode = 'login', onLogin }) {
+  const [mode, setMode] = useState(initialMode);
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    setMode(initialMode);
+    setError('');
+    setInfo('');
+  }, [initialMode, isOpen]);
+
+  const toAppUser = (sbUser, fallbackName, fallbackPhone) => {
+    const fullName = sbUser?.user_metadata?.full_name || fallbackName || sbUser?.email || 'SKANDX Buyer';
+    return {
+      id: sbUser?.id || null,
+      name: fullName,
+      email: sbUser?.email || email,
+      phone: sbUser?.user_metadata?.phone || fallbackPhone || '',
+      initials: fullName
+        .split(' ')
+        .map((w) => w[0])
+        .slice(0, 2)
+        .join('')
+        .toUpperCase(),
+      isLoggedIn: true,
+    };
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setInfo('');
+
+    if (!supabase) {
+      setError('Customer authentication is not configured (missing VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY).');
+      return;
+    }
+
+    const trimmedName = name.trim();
+    const trimmedPhone = phone.trim();
+    if (mode === 'register') {
+      if (!trimmedName) {
+        setError('Please enter your full name.');
+        return;
+      }
+      if (!trimmedPhone || trimmedPhone.replace(/\D/g, '').length < 7) {
+        setError('Please enter a valid mobile number.');
+        return;
+      }
+    }
+
+    setLoading(true);
+    try {
+      if (mode === 'reset') {
+        const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email.trim());
+        if (resetErr) throw resetErr;
+        setInfo('Password reset link sent to your email.');
+        return;
+      }
+
+      if (mode === 'register') {
+        const { data, error: signUpErr } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: { data: { full_name: trimmedName, phone: trimmedPhone } },
+        });
+        if (signUpErr) throw signUpErr;
+        if (data.user && data.session) {
+          onLogin(toAppUser(data.user, trimmedName, trimmedPhone));
+          onClose();
+        } else {
+          setInfo('Account created. Please check your email to confirm your address before signing in.');
+        }
+        return;
+      }
+
+      const { data, error: signInErr } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+      if (signInErr) throw signInErr;
+      if (data.user) {
+        onLogin(toAppUser(data.user));
+        onClose();
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Authentication failed.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="font-serif text-xl">
+            {mode === 'login' ? 'Sign In' : mode === 'register' ? 'Create Buyer Account' : 'Reset Password'}
+          </DialogTitle>
+          <DialogDescription>
+            {mode === 'login'
+              ? 'Access saved properties, comparisons, and advisor requests.'
+              : mode === 'register'
+                ? 'Create an account to save properties and connect with auction advisors.'
+                : 'Enter your registered email to receive a password recovery link.'}
+          </DialogDescription>
+        </DialogHeader>
+
+        {error && (
+          <div role="alert" className="rounded-md border border-destructive-border bg-destructive-soft px-3 py-2 text-xs text-destructive">
+            {error}
+          </div>
+        )}
+        {info && (
+          <div className="rounded-md border border-verified-border bg-verified-soft px-3 py-2 text-xs text-verified-foreground">
+            {info}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          {mode === 'register' && (
+            <div className="space-y-1.5">
+              <Label htmlFor="auth-name">Full Name</Label>
+              <Input
+                id="auth-name"
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Your full name"
+                required
+              />
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <Label htmlFor="auth-email">Email Address</Label>
+            <Input
+              id="auth-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              required
+            />
+          </div>
+
+          {mode === 'register' && (
+            <div className="space-y-1.5">
+              <Label htmlFor="auth-phone">Mobile Number</Label>
+              <Input
+                id="auth-phone"
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="+91 98400 00000"
+                required
+              />
+            </div>
+          )}
+
+          {mode !== 'reset' && (
+            <div className="space-y-1.5">
+              <Label htmlFor="auth-password">Password</Label>
+              <Input
+                id="auth-password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Minimum 6 characters"
+                minLength={6}
+                required
+              />
+            </div>
+          )}
+
+          <Button type="submit" disabled={loading} className="w-full">
+            {loading
+              ? 'Please wait...'
+              : mode === 'login'
+                ? 'Sign In'
+                : mode === 'register'
+                  ? 'Create Account'
+                  : 'Send Recovery Link'}
+          </Button>
+
+          <div className="flex items-center justify-between pt-1 text-xs">
+            {mode === 'login' ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setMode('register')}
+                  className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground"
+                >
+                  Create account
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMode('reset')}
+                  className="text-muted-foreground hover:text-foreground"
+                >
+                  Forgot password?
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setMode('login')}
+                className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground"
+              >
+                Back to Sign In
+              </button>
+            )}
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
