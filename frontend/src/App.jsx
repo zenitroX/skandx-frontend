@@ -660,8 +660,16 @@ export default function App() {
     );
   }
 
+  const useLockedViewport = isAdminPortal || activePage === 'dashboard';
+
   return (
-    <div className="app-root relative h-dvh overflow-hidden flex flex-col">
+    <div
+      className={
+        useLockedViewport
+          ? 'app-root relative h-dvh overflow-hidden flex flex-col'
+          : 'app-root relative min-h-dvh flex flex-col'
+      }
+    >
       <Header
         activePage={activePage}
         setActivePage={(page) => navigateTo(page)}
@@ -696,7 +704,14 @@ export default function App() {
         onSetAdminTab={setAdminActiveTab}
       />
 
-      <main id="main" className="flex-1 overflow-y-auto overscroll-y-contain flex flex-col pt-12">
+      <main
+        id="main"
+        className={
+          useLockedViewport
+            ? 'flex-1 overflow-y-auto overscroll-y-contain flex flex-col pt-12'
+            : 'flex-1 flex flex-col pt-12'
+        }
+      >
         <div className="flex-1">
         {isAdminPortal ? (
           <React.Suspense

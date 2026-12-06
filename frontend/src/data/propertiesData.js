@@ -114,4 +114,5 @@ export function getYoutubeEmbedUrl(url) {
 
 export function scrollMainToTop() {
   document.getElementById('main')?.scrollTo({ top: 0, behavior: 'smooth' });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
