@@ -125,104 +125,94 @@ export default function DashboardView({
   };
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-10 sm:px-6">
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[280px_1fr] items-start">
-        {/* Vertical Sidebar */}
-        <aside className="lg:sticky lg:top-20">
-          <Card className="overflow-hidden">
-            {/* User Summary */}
-            <div className="border-b border-border p-5 space-y-3">
-              <div className="flex items-center gap-3">
-                <ProfileAvatar avatarUrl={user?.avatarUrl} name={user?.isLoggedIn ? user.name : 'Guest'} />
-                <div className="min-w-0">
-                  <h1 className="font-serif text-lg font-medium text-foreground truncate">
-                    {user?.isLoggedIn ? user.name : 'Guest Buyer'}
-                  </h1>
-                  <p className="text-xs text-muted-foreground truncate">
-                    {user?.isLoggedIn ? user.email || 'Verified account' : 'Sign in to sync profile'}
-                  </p>
-                </div>
-              </div>
+    <div className="bg-background text-foreground grid lg:grid-cols-[256px_1fr] lg:h-[calc(100dvh-3rem)] lg:overflow-hidden">
+      {/* Left Vertical Navigation Sidebar (Locked / Non-folding) */}
+      <aside className="border-b lg:border-b-0 lg:border-r border-border bg-card flex flex-col justify-between lg:h-full lg:overflow-hidden">
+        <div className="p-3 space-y-3">
+          <div className="px-2 pt-1">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Buyer Account
+            </p>
+          </div>
 
-              <div className="flex flex-wrap items-center gap-1.5">
-                <Badge
-                  variant="outline"
-                  className="gap-1 text-[11px] text-verified border-verified-border bg-verified-soft"
+          {/* Vertical Navigation */}
+          <nav aria-label="Profile navigation" className="space-y-1">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = currentTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveTab?.(item.id)}
+                  className={`w-full flex items-center justify-between gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors ${
+                    active
+                      ? 'bg-secondary font-semibold text-foreground'
+                      : 'font-medium text-muted-foreground hover:bg-secondary/50 hover:text-foreground'
+                  }`}
                 >
-                  <ShieldCheck className="size-3" />
-                  {user?.isLoggedIn ? 'SARFAESI Bidder' : 'Guest Session'}
-                </Badge>
-                {user?.city && (
-                  <Badge variant="secondary" className="gap-1 text-[11px] font-normal">
-                    <MapPin className="size-3" />
-                    {user.city}
-                  </Badge>
-                )}
-              </div>
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <Icon className={`size-4 shrink-0 ${active ? 'text-foreground' : 'text-muted-foreground'}`} />
+                    <span className="truncate">{item.label}</span>
+                  </span>
+                  {typeof item.count === 'number' && (
+                    <span className="shrink-0 rounded-full bg-background px-2 py-0.5 text-[11px] font-medium tabular-nums text-foreground border border-border">
+                      {item.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
 
+        {/* User Footer (Docked at bottom like AdminView) */}
+        <div className="border-t border-border p-3 space-y-2.5">
+          <div className="flex items-center gap-2.5 px-1">
+            <ProfileAvatar avatarUrl={user?.avatarUrl} name={user?.isLoggedIn ? user.name : 'Guest'} />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-semibold text-foreground truncate">
+                {user?.isLoggedIn ? user.name : 'Guest Buyer'}
+              </p>
+              <p className="text-[11px] text-muted-foreground truncate">
+                {user?.isLoggedIn ? user.email || 'SARFAESI Bidder' : 'Guest Session'}
+              </p>
+            </div>
+          </div>
+
+          {(user?.city || user?.phone) && (
+            <div className="px-1 space-y-1 text-[11px] text-muted-foreground">
+              {user?.city && (
+                <p className="flex items-center gap-1.5 truncate">
+                  <MapPin className="size-3 shrink-0" />
+                  <span className="truncate">{user.city}</span>
+                </p>
+              )}
               {user?.phone && (
-                <p className="flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+                <p className="flex items-center gap-1.5 tabular-nums truncate">
                   <Phone className="size-3 shrink-0" />
-                  {user.phone}
+                  <span className="truncate">{user.phone}</span>
                 </p>
               )}
             </div>
+          )}
 
-            {/* Vertical Navigation */}
-            <nav aria-label="Profile navigation" className="p-2 space-y-1">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                const active = currentTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setActiveTab?.(item.id)}
-                    className={`w-full flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left transition-colors ${
-                      active
-                        ? 'bg-secondary text-foreground'
-                        : 'text-muted-foreground hover:bg-secondary/50 hover:text-foreground'
-                    }`}
-                  >
-                    <div className="flex items-start gap-2.5 min-w-0">
-                      <Icon className={`size-4 mt-0.5 shrink-0 ${active ? 'text-foreground' : 'text-muted-foreground'}`} />
-                      <div className="min-w-0">
-                        <p className={`text-sm leading-tight truncate ${active ? 'font-semibold' : 'font-medium'}`}>
-                          {item.label}
-                        </p>
-                        <p className="text-[11px] text-muted-foreground truncate mt-0.5">
-                          {item.description}
-                        </p>
-                      </div>
-                    </div>
-                    {typeof item.count === 'number' && (
-                      <span className="shrink-0 rounded-full bg-background px-2 py-0.5 text-[11px] font-medium tabular-nums text-foreground border border-border">
-                        {item.count}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </nav>
+          {user?.isLoggedIn && onLogout && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onLogout}
+              className="w-full justify-start gap-2 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <LogOut className="size-3.5" />
+              Log out
+            </Button>
+          )}
+        </div>
+      </aside>
 
-            {user?.isLoggedIn && onLogout && (
-              <div className="border-t border-border p-3">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={onLogout}
-                  className="w-full justify-start gap-2 text-muted-foreground hover:text-foreground"
-                >
-                  <LogOut className="size-4" />
-                  Log out
-                </Button>
-              </div>
-            )}
-          </Card>
-        </aside>
-
-        {/* Main Content */}
-        <section className="min-w-0 space-y-5">
+      {/* Main Scrollable Content */}
+      <section className="min-w-0 lg:h-full lg:overflow-y-auto p-5 sm:p-8 space-y-5">
           {currentTab === 'profile' && (
             <Card>
               <CardHeader className="border-b border-border pb-4 flex flex-row items-center justify-between gap-3">
@@ -423,7 +413,6 @@ export default function DashboardView({
             </Card>
           )}
         </section>
-      </div>
     </div>
   );
 }
