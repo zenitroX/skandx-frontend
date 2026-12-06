@@ -61,7 +61,7 @@ export default function DashboardView({
   onToggleWishlist,
   onUpdateProfile,
   onLogout,
-  activeTab = 'profile',
+  activeTab = 'overview',
   setActiveTab,
 }) {
   const [profileName, setProfileName] = useState(user?.isLoggedIn ? user.name : '');
@@ -81,10 +81,16 @@ export default function DashboardView({
   }, [user]);
 
   const savedProperties = (properties || []).filter((p) => (wishlist || []).includes(p.id));
-  const currentTab = ['profile', 'saved', 'overview', 'support'].includes(activeTab) ? activeTab : 'profile';
+  const currentTab = ['overview', 'profile', 'saved', 'support'].includes(activeTab) ? activeTab : 'overview';
   const missingContact = Boolean(user?.isLoggedIn && (!user?.phone || !user?.city));
 
   const navItems = [
+    {
+      id: 'overview',
+      label: 'Account Overview',
+      description: 'Activity & verification status',
+      icon: LayoutDashboard,
+    },
     {
       id: 'profile',
       label: 'Profile & Preferences',
@@ -97,12 +103,6 @@ export default function DashboardView({
       description: 'Tracked auction watchlist',
       icon: Bookmark,
       count: savedProperties.length,
-    },
-    {
-      id: 'overview',
-      label: 'Account Overview',
-      description: 'Activity & verification status',
-      icon: LayoutDashboard,
     },
     {
       id: 'support',
