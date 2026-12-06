@@ -27,6 +27,53 @@ from backend.app import (
     persist_property_update,
 )
 
+
+def test_staff_can_run_only_an_assigned_template(api_server, monkeypatch):
+    from types import SimpleNamespace
+
+    account = {"id": "staff-1", "email": "staff@example.invalid", "role": "STAFF"}
+    monkeypatch.setattr("backend.app.staff_workflow.identity", lambda _token: account)
+    monkeypatch.setattr("backend.app.staff_workflow.request",
+                        lambda _path: [{"zenscrape_template_ids": [5]}])
+    launched = []
+    monkeypatch.setattr("backend.app.auction_import", SimpleNamespace(
+        enabled=True,
+        template_catalog=lambda: [{"id": 5, "name": "Assigned"}, {"id": 6, "name": "Other"}],
+        enqueue=lambda actor, template_id: launched.append((actor, template_id)) or {"status": "queued"},
+    ))
+
+    def call(suffix="", template_id=None):
+        return urllib.request.urlopen(urllib.request.Request(
+            api_server + "/api/admin/staff-workflow" + suffix,
+            data=json.dumps({"action": "import", "template_id": template_id}).encode() if not suffix else None,
+            headers={"Authorization": "Bearer staff-token", "Content-Type": "application/json"},
+        ), timeout=5)
+
+    with call("?templates=1") as response:
+        assert json.load(response)["templates"] == [{"id": 5, "name": "Assigned"}]
+    with pytest.raises(urllib.error.HTTPError) as error:
+        call(template_id=6)
+    assert error.value.code == 403
+    with call(template_id=5) as response:
+        assert response.status == 202
+    assert launched == [(account["email"], 5)]
+
+
+def test_staff_cannot_read_candidates_when_template_catalog_is_disabled(api_server, monkeypatch):
+    account = {"id": "staff-1", "email": "staff@example.invalid", "role": "STAFF"}
+    monkeypatch.setattr("backend.app.staff_workflow.identity", lambda _token: account)
+    monkeypatch.setattr("backend.app.auction_import.key", "")
+    monkeypatch.setattr("backend.app.staff_workflow.request", lambda *_args, **_kwargs: pytest.fail(
+        "Candidate records must be filtered by an assigned template."))
+    request = urllib.request.Request(
+        api_server + "/api/admin/staff-workflow?candidates=1&template_id=5",
+        headers={"Authorization": "Bearer staff-token"},
+    )
+    with pytest.raises(urllib.error.HTTPError) as error:
+        urllib.request.urlopen(request, timeout=5)
+    assert error.value.code == 403
+
+
 def test_admin_token_generation_and_verification():
     token = generate_admin_token()
     assert token.startswith("skandx-adm-")

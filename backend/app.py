@@ -31,6 +31,7 @@ import hashlib
 import socket
 import ipaddress
 from collections import deque
+from datetime import datetime, timezone
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -38,6 +39,19 @@ try:
     from hybrid_crypto import HYBRID_ALG, decrypt_hybrid_envelope, get_public_key_pem
 except ImportError:
     from backend.hybrid_crypto import HYBRID_ALG, decrypt_hybrid_envelope, get_public_key_pem
+
+if __package__:
+    from .staff_workflow import (
+        CHECKLIST_STAGES, MANAGED_ROLES, ROLE_STAGES, StaffWorkflow,
+        current_verification_dimensions, validate_property_correction,
+    )
+    from .zenscrape_import import ZenscrapeImport
+else:
+    from staff_workflow import (
+        CHECKLIST_STAGES, MANAGED_ROLES, ROLE_STAGES, StaffWorkflow,
+        current_verification_dimensions, validate_property_correction,
+    )
+    from zenscrape_import import ZenscrapeImport
 
 BASE_DIR = Path(__file__).resolve().parent
 # Load .env from backend folder or project root
@@ -51,6 +65,8 @@ SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
 SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_KEY", "")
 ADMIN_SECRET = os.getenv("ADMIN_JWT_SECRET", "")
 ADMIN_TOKEN_TTL_SECONDS = 28800  # 8 hours
+staff_workflow = StaffWorkflow(SUPABASE_URL, SUPABASE_KEY)
+auction_import = ZenscrapeImport(staff_workflow)
 
 PUBLIC_AUCTION_COLUMNS = (
     "id",
@@ -1416,7 +1432,22 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
         elif "X-Admin-Token" in self.headers:
             token = self.headers["X-Admin-Token"].strip()
 
-        return verify_admin_token(token)
+        if verify_admin_token(token):
+            return True
+        account = self.get_staff_account()
+        return bool(account and account["role"] == "SUPER_ADMIN")
+
+    def get_staff_account(self):
+        if not hasattr(self, "_staff_account"):
+            scheme, _, token = self.headers.get("Authorization", "").partition(" ")
+            self._staff_account = staff_workflow.identity(token) if (
+                scheme == "Bearer" and token and not token.startswith("skandx-adm-")
+            ) else None
+        return self._staff_account
+
+    def admin_actor_email(self):
+        account = self.get_staff_account()
+        return account["email"] if account else (os.getenv("ADMIN_EMAIL") or "admin@skandx.com")
 
     def send_unauthorized(self):
         self._send_json(401, {
@@ -1434,6 +1465,12 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
         parsed_url = urllib.parse.urlparse(self.path)
         path = parsed_url.path
         query_params = urllib.parse.parse_qs(parsed_url.query)
+        if path == "/api/admin/staff-workflow":
+            self._handle_staff_workflow(query=query_params)
+            return
+        if path == "/api/admin/staff-accounts":
+            self._handle_staff_accounts(query=query_params)
+            return
 
         # Route 1: Public /api/auctions & /api/v1/auctions (Returns only published/verified properties, PII-stripped)
         if path in ("/api/auctions", "/api/v1/auctions"):
@@ -1810,6 +1847,13 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             return
         path = urllib.parse.urlparse(self.path).path
 
+        if path == "/api/admin/staff-workflow":
+            self._handle_staff_workflow(raw_body=post_data)
+            return
+        if path == "/api/admin/staff-accounts":
+            self._handle_staff_accounts(raw_body=post_data)
+            return
+
         # Route: POST /api/admin/login (Admin authentication for admin.skandx.com)
         if path == "/api/admin/login":
             client_ip = self.get_client_ip()
@@ -1841,6 +1885,12 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             admin_email = os.getenv("ADMIN_EMAIL", "").strip().lower()
             admin_password = os.getenv("ADMIN_PASSWORD", "")
             current_env = os.getenv("ENVIRONMENT", ENVIRONMENT).lower()
+
+            if email and email != admin_email:
+                staff_session = staff_workflow.login(email, password)
+                if staff_session:
+                    self._send_json(200, staff_session)
+                    return
 
             # Strict security gate: in staging & production, default credentials are strictly forbidden
             if (not admin_password or not admin_email) and current_env in ("staging", "production"):
@@ -2053,6 +2103,377 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
         self.send_cors_headers()
         self.end_headers()
         self.wfile.write(payload)
+
+    def _assigned_templates(self, account):
+        catalog = auction_import.template_catalog()
+        if account is None or not catalog:
+            return catalog
+        query = urllib.parse.urlencode({
+            "id": f"eq.{account['id']}", "is_active": "eq.true",
+            "select": "zenscrape_template_ids", "limit": 1,
+        })
+        rows = staff_workflow.request("/rest/v1/admin_users?" + query)
+        ids = rows[0]["zenscrape_template_ids"] if rows else []
+        return [template for template in catalog if template["id"] in ids]
+
+    def _handle_staff_accounts(self, raw_body=None, query=None):
+        if not self.check_admin_auth():
+            self.send_unauthorized()
+            return
+        if not SUPABASE_URL or not SUPABASE_KEY:
+            self._send_json(503, {"message": "Staff accounts require Supabase configuration."})
+            return
+
+        redirect = os.getenv("STAFF_INVITE_REDIRECT_URL", "")
+        try:
+            if raw_body is None:
+                offset = max(0, int(query.get("offset", ["0"])[0]))
+                accounts = staff_workflow.list_accounts(offset)
+                if auction_import.enabled:
+                    ids = [item["id"] for item in accounts["accounts"]]
+                    assignments = {}
+                    if ids:
+                        query = urllib.parse.urlencode({
+                            "id": "in.(" + ",".join(ids) + ")", "select": "id,zenscrape_template_ids",
+                        })
+                        assignments = {row["id"]: row["zenscrape_template_ids"]
+                                       for row in staff_workflow.request("/rest/v1/admin_users?" + query)}
+                    for item in accounts["accounts"]:
+                        item["zenscrape_template_ids"] = assignments.get(item["id"], [])
+                    accounts["scraper_templates"] = auction_import.template_catalog()
+                self._send_json(200, {**accounts, "roles": MANAGED_ROLES, "invites_configured": bool(redirect)})
+                return
+            body = json.loads(raw_body)
+            if not isinstance(body, dict):
+                raise ValueError("Expected a JSON object.")
+            caller = self.get_staff_account()
+            actor = self.admin_actor_email()
+            action = body.get("action")
+            if action == "invite":
+                account = staff_workflow.invite_account(body, actor, redirect)
+                self._send_json(201, {"account": account})
+            elif action == "access":
+                account = staff_workflow.change_access(body, actor, caller["id"] if caller else None)
+                if account:
+                    self._send_json(200, {"account": account})
+                else:
+                    self._send_json(404, {"message": "The staff account was not found."})
+            elif action == "scraper_assignments" and auction_import.enabled:
+                ids = body.get("template_ids")
+                account_id = body.get("id")
+                available = {item["id"] for item in auction_import.template_catalog()}
+                if not isinstance(account_id, str) or not isinstance(ids, list) or len(ids) > 100 or any(
+                    type(item) is not int or item not in available for item in ids
+                ):
+                    raise ValueError("Select valid Zenscrape templates and a staff account.")
+                params = urllib.parse.urlencode({
+                    "id": f"eq.{account_id}", "role": "in.(STAFF,ACQUISITION_TEAM)",
+                    "select": "id,full_name,email,role,is_active,created_at,zenscrape_template_ids",
+                })
+                updated = staff_workflow.request("/rest/v1/admin_users?" + params,
+                    {"zenscrape_template_ids": sorted(set(ids))}, method="PATCH", actor=actor)
+                if not updated:
+                    self._send_json(404, {"message": "Choose an acquisition-capable staff account."})
+                else:
+                    self._send_json(200, {"account": updated[0]})
+            else:
+                raise ValueError("Choose invite or update access.")
+        except ValueError as error:
+            self._send_json(400, {"message": str(error)})
+        except RuntimeError as error:
+            self._send_json(502, {"message": str(error)})
+        except urllib.error.HTTPError as error:
+            if error.code in (409, 422):
+                self._send_json(409, {"message": "Supabase could not invite or update this address. Check for an existing account."})
+            elif error.code == 429:
+                self._send_json(429, {"message": "Supabase is rate limiting requests. Try again later."})
+            else:
+                self._send_json(502, {"message": "Supabase could not load or update staff accounts."})
+        except OSError:
+            self._send_json(502, {"message": "Could not reach Supabase."})
+
+    def _handle_staff_workflow(self, raw_body=None, query=None):
+        super_admin = self.check_admin_auth()
+        account = self.get_staff_account() if not super_admin else None
+        if not super_admin and not account:
+            self.send_unauthorized()
+            return
+
+        try:
+            stages = ROLE_STAGES["STAFF"] if super_admin else ROLE_STAGES[account["role"]]
+            if raw_body is None:
+                if query.get("candidates") == ["1"]:
+                    if "acquisition" not in stages:
+                        self._send_json(403, {"message": "Your role cannot review imported candidates."})
+                        return
+                    offset = max(0, int(query.get("offset", ["0"])[0]))
+                    location = query.get("location", [""])[0].strip()
+                    if len(location) > 80 or any(not (ch.isalnum() or ch in " -") for ch in location):
+                        raise ValueError("Enter a city or district name using letters, numbers, spaces, or hyphens.")
+                    filters = {
+                        "select": "id,source,external_ref,fields,created_at", "confirmed_at": "is.null",
+                        "order": "created_at.desc,id.asc", "limit": 21, "offset": offset,
+                    }
+                    if auction_import.enabled or not super_admin:
+                        allowed = {str(item["id"]) for item in self._assigned_templates(account)}
+                        selected = query.get("template_id", [""])[0]
+                        if selected not in allowed:
+                            self._send_json(403, {"message": "Select an assigned scraper template."})
+                            return
+                        relation = "auction_import_jobs"
+                        filters["select"] += f",{relation}!inner(zenscrape_template_id)"
+                        if selected == auction_import.template:
+                            filters[f"{relation}.or"] = f"(zenscrape_template_id.eq.{selected},zenscrape_template_id.is.null)"
+                        else:
+                            filters[f"{relation}.zenscrape_template_id"] = f"eq.{selected}"
+                    queues = {
+                        "imported": {"or": "(fields->>location_review.is.null,fields->>location_review.eq.cleared)"},
+                        "attention": {"fields->>location_review": "eq.needs_attention"},
+                    }
+                    queue = "attention" if query.get("attention") == ["1"] else "imported"
+                    if location:
+                        search = (f"or(fields->>district.ilike.*{location}*,"
+                                  f"fields->>village_or_locality.ilike.*{location}*)")
+                        filters["and"] = f"({search})"
+                    path = "/rest/v1/auction_import_candidates?"
+                    count_filters = {key: value for key, value in filters.items()
+                                     if key not in ("order", "limit", "offset")}
+                    counts = {
+                        name: staff_workflow.request(
+                            path + urllib.parse.urlencode({**count_filters, **queue_filters}),
+                            method="HEAD", prefer="count=exact",
+                        )
+                        for name, queue_filters in queues.items()
+                    }
+                    params = urllib.parse.urlencode({**filters, **queues[queue]})
+                    rows = staff_workflow.request(path + params)
+                    self._send_json(200, {"candidates": rows[:20], "has_more": len(rows) > 20, "counts": counts})
+                    return
+                if query.get("templates") == ["1"]:
+                    if "acquisition" not in stages:
+                        self._send_json(403, {"message": "Your role cannot run templates."})
+                    else:
+                        enabled = auction_import.enabled
+                        self._send_json(200, {"assignments_enabled": enabled,
+                            "templates": self._assigned_templates(account) if enabled else []})
+                    return
+                if query.get("import") == ["1"]:
+                    if "acquisition" not in stages:
+                        self._send_json(403, {"message": "Your role cannot import notices."})
+                    else:
+                        offset = max(0, int(query.get("offset", ["0"])[0]))
+                        history_offset = max(0, int(query.get("history_offset", ["0"])[0]))
+                        template_id = None
+                        if auction_import.enabled:
+                            permitted = {str(item["id"]): item["id"] for item in self._assigned_templates(account)}
+                            template_id = permitted.get(query.get("template_id", [""])[0])
+                            if template_id is None:
+                                self._send_json(403, {"message": "Select an assigned scraper template."})
+                                return
+                        status = (auction_import.status(offset, history_offset, template_id) if template_id is not None
+                                  else auction_import.status(offset, history_offset))
+                        self._send_json(200, status)
+                    return
+                published_queue = query.get("published") == ["1"]
+                if published_queue and not super_admin:
+                    self._send_json(403, {"message": "Only admins can edit published checklists."})
+                    return
+                offset = max(0, int(query.get("offset", ["0"])[0]))
+                params = urllib.parse.urlencode({
+                    "select": ("id,property_title,bank_name,village_or_locality,district,source_pdf_url,source_listing_url,"
+                               "reserve_price_inr,emd_amount_inr,auction_date,staff_reviews,staff_revision,verification_dimensions"),
+                    "publication_status": "eq.PUBLISHED" if published_queue else "eq.PENDING_ADMIN_APPROVAL",
+                    "or": "(scraper_import_id.not.is.null,source_portal.eq.Manual staff entry,staff_reviews.neq.{})",
+                    "order": "created_at.desc,id.asc", "limit": 25, "offset": offset,
+                })
+                rows = staff_workflow.request("/rest/v1/auction_properties?" + params)
+                for row in rows:
+                    row["verification_dimensions"] = current_verification_dimensions(row)
+                self._send_json(200, {"properties": rows})
+                return
+
+            body = json.loads(raw_body)
+            if not isinstance(body, dict):
+                raise ValueError("Expected a JSON object.")
+            action = body.get("action")
+            if action in ("import", "dismiss"):
+                if "acquisition" not in stages:
+                    self._send_json(403, {"message": "Your role cannot import notices."})
+                elif not auction_import.enabled:
+                    self._send_json(503, {"message": "Auction imports are not configured."})
+                else:
+                    actor = account["email"] if account else self.admin_actor_email()
+                    template_id = None
+                    allowed = {item["id"] for item in self._assigned_templates(account)}
+                    if action == "import":
+                        selected = body.get("template_id")
+                        if type(selected) is not int or selected not in allowed:
+                            self._send_json(403, {"message": "Select an assigned scraper template to run."})
+                            return
+                        template_id = selected
+                    elif not super_admin:
+                        raw_notice_id = body.get("id")
+                        if not isinstance(raw_notice_id, str):
+                            raise ValueError("Choose a valid failed notice.")
+                        notice_id = str(uuid.UUID(raw_notice_id))
+                        filters = urllib.parse.urlencode({
+                            "id": f"eq.{notice_id}",
+                            "select": "auction_import_jobs!auction_failed_notices_import_id_fkey(zenscrape_template_id)",
+                        })
+                        rows = staff_workflow.request("/rest/v1/auction_failed_notices?" + filters)
+                        job = (rows[0].get("auction_import_jobs") or {}) if rows else {}
+                        if job.get("zenscrape_template_id") not in allowed:
+                            self._send_json(403, {"message": "You can only dismiss failures from assigned templates."})
+                            return
+                    try:
+                        if action == "import":
+                            job = auction_import.enqueue(actor, template_id)
+                            outcome = {"job": job}
+                        else:
+                            outcome = auction_import.handle_failed_notice(body, actor)
+                    except urllib.error.HTTPError as error:
+                        if error.code != 409:
+                            raise
+                        self._send_json(409, {"message": "An import is already in progress for this source."})
+                    else:
+                        if outcome is None:
+                            self._send_json(409, {"message": "This notice is no longer open. Refresh the queue."})
+                        else:
+                            self._send_json(200 if action == "dismiss" else 202, outcome)
+                return
+            if action == "acquire" and "acquisition" in stages:
+                self._send_json(201, {"property": staff_workflow.acquire(body)})
+                return
+            property_id = body.get("id")
+            if not isinstance(property_id, str) or not property_id:
+                raise ValueError("A property ID is required.")
+            if action in ("confirm_candidate", "dismiss_location_candidate") and "acquisition" in stages:
+                candidate_id = str(uuid.UUID(property_id))
+                path = "/rest/v1/auction_import_candidates?"
+                filters = {"id": f"eq.{candidate_id}", "confirmed_at": "is.null"}
+                check_assignment = auction_import.enabled or not super_admin
+                columns = "fields,auction_import_jobs!inner(zenscrape_template_id)" if check_assignment else "fields"
+                candidates = staff_workflow.request(path + urllib.parse.urlencode({
+                    **filters, "select": columns, "limit": 1,
+                }))
+                if not candidates:
+                    self._send_json(404, {"message": "This open candidate was not found."})
+                    return
+                if check_assignment:
+                    job_template = (candidates[0].get("auction_import_jobs") or {}).get("zenscrape_template_id")
+                    actual = str(job_template) if job_template is not None else auction_import.template
+                    if actual not in {str(item["id"]) for item in self._assigned_templates(account)}:
+                        self._send_json(403, {"message": "This candidate belongs to an unassigned template."})
+                        return
+                fields = candidates[0]["fields"]
+                location_review = fields.get("location_review")
+                if action == "dismiss_location_candidate":
+                    if location_review != "needs_attention":
+                        self._send_json(409, {"message": "This candidate no longer needs a location check."})
+                        return
+                    updated = staff_workflow.request(path + urllib.parse.urlencode({
+                        **filters, "fields->>location_review": "eq.needs_attention", "select": "id",
+                    }), {
+                        "fields": {**fields, "location_review": "dismissed"},
+                        "confirmed_at": datetime.now(timezone.utc).isoformat(),
+                        "confirmed_by": account["email"] if account else self.admin_actor_email(),
+                    }, method="PATCH")
+                    self._send_json(200 if updated else 409, {"dismissed": bool(updated)})
+                    return
+                if location_review == "dismissed":
+                    self._send_json(409, {"message": "This location candidate was dismissed."})
+                    return
+                expected_state = fields.get("location_review_state") or "Tamil Nadu"
+                if location_review == "needs_attention" and (
+                    body.get("location_confirmed") is not True
+                    or str(body.get("state", "")).strip().casefold() != expected_state.casefold()
+                ):
+                    raise ValueError(f"Confirm the {expected_state} property address against the original source.")
+                submitted = staff_workflow.prepare_acquisition(body, structured=True)
+                result = staff_workflow.request("/rest/v1/rpc/confirm_auction_import_candidate", {
+                    "candidate_id": candidate_id, "submitted": submitted,
+                    "actor_id": account["id"] if account else None,
+                    "actor_email": account["email"] if account else self.admin_actor_email(),
+                })
+                if not result or not result.get("id"):
+                    self._send_json(409, {"message": "This import candidate is no longer open."})
+                else:
+                    _invalidate_auctions_cache()
+                    self._send_json(200, {"property": result})
+                return
+            if action == "checklist":
+                item = body.get("item")
+                if not isinstance(item, str) or item not in CHECKLIST_STAGES:
+                    raise ValueError("Choose a valid checklist item.")
+                if CHECKLIST_STAGES[item] not in stages:
+                    self._send_json(403, {"message": "Your role cannot record this check."})
+                    return
+                updated = staff_workflow.save_checklist_item(
+                    property_id, body.get("revision"), item, body.get("status"), body.get("notes", ""),
+                    account["email"] if account else self.admin_actor_email(), super_admin,
+                )
+                if updated is None:
+                    self._send_json(409, {"message": "The checklist changed or the property left your queue. Refresh and try again."})
+                else:
+                    _invalidate_auctions_cache()
+                    self._send_json(200, {"verification_dimensions": updated})
+                return
+            if (action == "correct" and "verification" in stages) or (action == "review" and body.get("stage") in stages):
+                revision = body.get("revision")
+                if type(revision) is not int or not 0 <= revision < 2**31:
+                    raise ValueError("Reload the property to get its current revision.")
+                actor = {
+                    "actor_id": account["id"] if account else None,
+                    "actor_email": account["email"] if account else self.admin_actor_email(),
+                }
+                if action == "correct":
+                    patch, reason = validate_property_correction(body.get("fields"), body.get("reason"))
+                    property_update = staff_workflow.request("/rest/v1/rpc/correct_staff_property", {
+                        "property_id": property_id, "expected_revision": revision,
+                        "patch": patch, "reason": reason, **actor,
+                    })
+                    if property_update is None:
+                        self._send_json(409, {"message": "The property changed or left the queue. Refresh before saving."})
+                    else:
+                        _invalidate_auctions_cache()
+                        self._send_json(200, {"property": property_update})
+                    return
+            if action == "review" and body.get("stage") in stages:
+                decision, notes = body.get("decision"), body.get("notes", "")
+                if decision not in ("completed", "needs_changes") or not isinstance(notes, str) or len(notes) > 4000:
+                    raise ValueError("Choose a valid decision and keep notes under 4,000 characters.")
+                if decision == "needs_changes" and not notes.strip():
+                    raise ValueError("Describe the changes needed.")
+                reviews = staff_workflow.request("/rest/v1/rpc/record_staff_review", {
+                    "property_id": property_id, "stage": body["stage"], "decision": decision, "notes": notes.strip(),
+                    "expected_revision": revision, **actor,
+                })
+                if reviews is None:
+                    self._send_json(409, {"message": "The property changed or left the queue. Refresh before saving."})
+                else:
+                    self._send_json(200, {"reviews": reviews})
+                return
+            if action == "publish" and super_admin:
+                published = staff_workflow.request(
+                    "/rest/v1/rpc/publish_staff_property", {"property_id": property_id},
+                    actor=self.admin_actor_email(),
+                )
+                if published:
+                    _invalidate_auctions_cache()
+                    self._send_json(200, {"status": "success"})
+                else:
+                    self._send_json(409, {"message": "The property must be pending with all three checks complete."})
+                return
+            self._send_json(403, {"message": "Your role cannot perform this action."})
+        except urllib.error.HTTPError as error:
+            if error.code == 409:
+                self._send_json(409, {"message": "This auction event is already in the queue."})
+            else:
+                self._send_json(502, {"message": "Could not save or load the staff workflow in Supabase."})
+        except OSError:
+            self._send_json(502, {"message": "Could not reach Supabase."})
+        except ValueError as error:
+            self._send_json(400, {"message": str(error)})
 
     def _handle_admin_property_update(self, raw_body: bytes):
         if not self.check_admin_auth():
@@ -2282,6 +2703,8 @@ def main():
         print(f"PDF Proxy      : http://127.0.0.1:{PORT}/api/admin/pdf-proxy (Protected)")
         print(f"CORS           : Enabled (Supports separate frontend hosting)")
         print("=" * 65)
+        if auction_import.enabled:
+            threading.Thread(target=auction_import.worker, name="auction-import", daemon=True).start()
         try:
             httpd.serve_forever()
         except KeyboardInterrupt:
