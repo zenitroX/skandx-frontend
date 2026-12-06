@@ -318,25 +318,14 @@ export default function Header({
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
-            <div className="hidden sm:flex items-center gap-1.5">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => (onGoogleSignIn ? onGoogleSignIn() : onOpenAuth('login'))}
-                className="gap-2"
-              >
-                <GoogleIcon />
-                <span>Continue with Google</span>
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => onOpenAuth('login')}
-                className="text-muted-foreground hover:text-foreground"
-              >
-                Sign in
-              </Button>
-            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => onOpenAuth('login')}
+              className="hidden sm:inline-flex text-muted-foreground hover:text-foreground"
+            >
+              Sign in
+            </Button>
           )}
 
           {/* Live Clock & Language */}
@@ -438,23 +427,9 @@ export default function Header({
                     )}
                   </>
                 ) : (
-                  <>
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        setMobileOpen(false);
-                        if (onGoogleSignIn) onGoogleSignIn();
-                        else onOpenAuth('login');
-                      }}
-                      className="gap-2"
-                    >
-                      <GoogleIcon />
-                      <span>Continue with Google</span>
-                    </Button>
-                    <Button variant="ghost" onClick={() => { setMobileOpen(false); onOpenAuth('login'); }}>
-                      Sign in / Register
-                    </Button>
-                  </>
+                  <Button variant="outline" onClick={() => { setMobileOpen(false); onOpenAuth('login'); }}>
+                    Sign in / Register
+                  </Button>
                 )}
                 {showDevSwitcher && (
                   <Button
