@@ -4,6 +4,7 @@ import json
 import urllib.request
 from pathlib import Path
 
+from app import runner
 from app.notice_parser.fingerprint import (
     generate_asset_fingerprint,
     generate_auction_event_hash,
@@ -11,13 +12,36 @@ from app.notice_parser.fingerprint import (
 from app.notice_parser.skandx_sync import prepare_skandx_draft, sync_rows_to_skandx
 
 
+def test_staff_queue_run_exports_without_direct_supabase_sync(client, monkeypatch):
+    synced = []
+    rows = [{"auction_id": "notice-1"}]
+
+    async def extract(*args, **kwargs):
+        return {"status": "done", "rows": rows}
+
+    monkeypatch.setattr(runner, "_extract_with_retries", extract)
+    monkeypatch.setattr(runner, "sync_rows_to_skandx",
+                        lambda export, source_portal: synced.append((export, source_portal)))
+    response = client.post("/api/templates", json={
+        "name": "Notice sync test", "url": "https://example.org/notices",
+        "fields": [{"name": "notice_url", "selector": "a", "attr": "href"}],
+        "detail": {"strategy": "bank_notice", "link_field": "notice_url", "max_items": 5},
+    })
+    assert response.status_code == 201, response.text
+    path = f"/api/templates/{response.json()['id']}/runs"
+    staff = client.post(path, headers={"X-ZS-Staff-Queue": "true"})
+    assert staff.status_code == 202, staff.text
+    export = client.get(f"/api/runs/{staff.json()['id']}/export?format=json")
+    assert export.json() == rows
+    assert synced == []
+    regular = client.post(path)
+    assert regular.status_code == 202, regular.text
+    assert synced == [(rows, "Notice sync test")]
+
+
 def _load_skandx_fingerprint_module():
     root = Path(__file__).resolve().parents[3]
-    candidates = [
-        root / "backend" / "ingestion" / "database" / "fingerprint.py",
-        root / "real estate" / "backend" / "ingestion" / "database" / "fingerprint.py",
-    ]
-    skandx_fp = next((p for p in candidates if p.exists()), candidates[0])
+    skandx_fp = root / "scraper" / "database" / "fingerprint.py"
     spec = importlib.util.spec_from_file_location("skandx_fingerprint", skandx_fp)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
