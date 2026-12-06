@@ -154,7 +154,7 @@ def start_run(template_id: int, tasks: BackgroundTasks, db: Session = Depends(ge
         raise HTTPException(404, "Template not found")
     spec = _spec(template)
     saved_spec = spec.model_dump()
-    staff_queue = bool(x_zs_staff_queue and spec.detail and spec.detail.strategy == "bank_notice")
+    staff_queue = x_zs_staff_queue
     if active := active_notice_run(db, template):
         if bool(active.spec.get("notice_staff_queue")) != staff_queue:
             raise HTTPException(409, "A notice batch for this template is already running.")

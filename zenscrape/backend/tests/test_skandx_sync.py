@@ -4,6 +4,8 @@ import json
 import urllib.request
 from pathlib import Path
 
+import pytest
+
 from app import runner
 from app.notice_parser.fingerprint import (
     generate_asset_fingerprint,
@@ -12,7 +14,10 @@ from app.notice_parser.fingerprint import (
 from app.notice_parser.skandx_sync import prepare_skandx_draft, sync_rows_to_skandx
 
 
-def test_staff_queue_run_exports_without_direct_supabase_sync(client, monkeypatch):
+@pytest.mark.parametrize("detail", [None, {
+    "strategy": "bank_notice", "link_field": "notice_url", "max_items": 5,
+}])
+def test_staff_queue_run_exports_without_direct_supabase_sync(client, monkeypatch, detail):
     synced = []
     rows = [{"auction_id": "notice-1"}]
 
@@ -25,7 +30,7 @@ def test_staff_queue_run_exports_without_direct_supabase_sync(client, monkeypatc
     response = client.post("/api/templates", json={
         "name": "Notice sync test", "url": "https://example.org/notices",
         "fields": [{"name": "notice_url", "selector": "a", "attr": "href"}],
-        "detail": {"strategy": "bank_notice", "link_field": "notice_url", "max_items": 5},
+        "detail": detail,
     })
     assert response.status_code == 201, response.text
     path = f"/api/templates/{response.json()['id']}/runs"
