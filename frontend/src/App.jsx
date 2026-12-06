@@ -137,7 +137,7 @@ export default function App() {
   const location = useLocation();
   const activePage = getActivePageFromPath(location.pathname);
 
-  const [dashTab, setDashTab] = useState('profile');
+  const [dashTab, setDashTab] = useState('overview');
   const [adminActiveTab, setAdminActiveTab] = useState('dashboard');
 
   const [isSubdomainMode, setIsSubdomainMode] = useState(() => isSubdomainAdmin());
@@ -669,7 +669,7 @@ export default function App() {
         onOpenAuth={(mode) => setAuthModalMode(mode)}
         onGoogleSignIn={handleGoogleSignIn}
         onOpenProfile={() => {
-          setDashTab('profile');
+          setDashTab('overview');
           navigateTo('dashboard');
         }}
         onLogout={handleCustomerLogout}
