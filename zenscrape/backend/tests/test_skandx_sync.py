@@ -1,3 +1,4 @@
+import hashlib
 import importlib.util
 import io
 import json
@@ -17,7 +18,9 @@ def _load_skandx_fingerprint_module():
         root / "backend" / "ingestion" / "database" / "fingerprint.py",
         root / "real estate" / "backend" / "ingestion" / "database" / "fingerprint.py",
     ]
-    skandx_fp = next((p for p in candidates if p.exists()), candidates[0])
+    skandx_fp = next((p for p in candidates if p.exists()), None)
+    if skandx_fp is None:
+        return None
     spec = importlib.util.spec_from_file_location("skandx_fingerprint", skandx_fp)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -53,18 +56,27 @@ def test_fingerprint_matches_skandx_for_sbi_and_baanknet_samples():
         },
     ]
 
-    for s in samples:
+    expected_payloads = [
+        ("statebankofindia|chennai|19,20,23", "2026-12-18"),
+        ("indianoverseasbank|chennai|1242a,782b", "2026-12-22"),
+        ("canarabank|coimbatore|fallback:doorno42rspuram", "undated"),
+    ]
+
+    for s, (exp_fp_payload, exp_date) in zip(samples, expected_payloads):
         zen_fp = generate_asset_fingerprint(
             s["bank_name"], s["district"], s["survey_numbers"], fallback_id=s["fallback_id"]
         )
-        sk_fp = skandx.generate_asset_fingerprint(
-            s["bank_name"], s["district"], s["survey_numbers"], fallback_id=s["fallback_id"]
-        )
-        assert zen_fp == sk_fp
-
         zen_ev = generate_auction_event_hash(zen_fp, s["auction_date"])
-        sk_ev = skandx.generate_auction_event_hash(sk_fp, s["auction_date"])
-        assert zen_ev == sk_ev
+        if skandx is not None:
+            sk_fp = skandx.generate_asset_fingerprint(
+                s["bank_name"], s["district"], s["survey_numbers"], fallback_id=s["fallback_id"]
+            )
+            assert zen_fp == sk_fp
+            assert zen_ev == skandx.generate_auction_event_hash(sk_fp, s["auction_date"])
+        else:
+            exp_fp = hashlib.sha256(exp_fp_payload.encode("utf-8")).hexdigest()
+            assert zen_fp == exp_fp
+            assert zen_ev == hashlib.sha256(f"{exp_fp}|{exp_date}".encode("utf-8")).hexdigest()
 
 
 def test_prepare_skandx_draft_contract_and_skips_missing_reserve():
@@ -148,3 +160,47 @@ def test_sync_rows_to_skandx_preserves_published_status(monkeypatch):
     assert upserted["auction_event_hash"] == expected_hash
     assert upserted["review_status"] == "PUBLISHED"
     assert upserted["publication_status"] == "PUBLISHED"
+
+
+def test_sync_rows_to_skandx_chunks_large_batches(monkeypatch):
+    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "test-service-key")
+
+    rows = [
+        {
+            "bank_name": "State Bank of India",
+            "district": "Chennai",
+            "village_or_locality": "Velachery",
+            "survey_numbers": [f"100/{i}"],
+            "reserve_price_inr": 5000000 + i,
+            "auction_date": "2026-12-20T11:00:00+05:30",
+        }
+        for i in range(60)
+    ]
+
+    get_calls = []
+    post_batches = []
+
+    class FakeResp:
+        def __init__(self, body_bytes):
+            self._buf = io.BytesIO(body_bytes)
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def read(self):
+            return self._buf.read()
+
+    def fake_urlopen(req, timeout=20):
+        if req.get_method() == "GET":
+            get_calls.append(req.full_url)
+            return FakeResp(b"[]")
+        post_batches.append(json.loads(req.data.decode("utf-8")))
+        return FakeResp(b"")
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    res = sync_rows_to_skandx(rows, source_portal="sbi")
+    assert res == {"synced": 60, "skipped": 0}
+    assert len(get_calls) == 2
+    assert len(post_batches) == 2
+    assert [len(b) for b in post_batches] == [50, 10]

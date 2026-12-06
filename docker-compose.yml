@@ -23,6 +23,8 @@ services:
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
       - TRUSTED_PROXY_IPS=${TRUSTED_PROXY_IPS:-172.16.0.0/12,127.0.0.1,::1}
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:3000}
+      - GITHUB_DISPATCH_TOKEN=${GITHUB_DISPATCH_TOKEN:-}
+      - GITHUB_REPOSITORY=${GITHUB_REPOSITORY:-}
     mem_limit: 2g
     logging:
       driver: json-file

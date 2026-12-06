@@ -145,6 +145,9 @@ def _supabase_request(url: str, key: str, method: str = "GET", payload: Any = No
         return json.loads(body) if body else None
 
 
+_SYNC_CHUNK_SIZE = 50
+
+
 def sync_rows_to_skandx(rows: List[Dict[str, Any]], source_portal: str = "Zenscrape") -> Dict[str, int]:
     """Upsert Zenscrape rows into SKANDX's Supabase `auction_properties` without overwriting existing statuses."""
     supabase_url = (os.getenv("SUPABASE_URL") or "").rstrip("/")
@@ -161,30 +164,36 @@ def sync_rows_to_skandx(rows: List[Dict[str, Any]], source_portal: str = "Zenscr
     if not drafts:
         return {"synced": 0, "skipped": len(rows)}
 
-    # Preserve existing review_status / publication_status so PUBLISHED rows are never reverted to draft
-    hashes_csv = ",".join(urllib.parse.quote(d["auction_event_hash"], safe="") for d in drafts)
-    existing_url = (
-        f"{supabase_url}/rest/v1/auction_properties"
-        f"?select=auction_event_hash,review_status,publication_status"
-        f"&auction_event_hash=in.({hashes_csv})"
-    )
-    existing_rows = _supabase_request(existing_url, service_key, method="GET") or []
-    existing_by_hash = {r["auction_event_hash"]: r for r in existing_rows if isinstance(r, dict) and r.get("auction_event_hash")}
-
-    for draft in drafts:
-        existing = existing_by_hash.get(draft["auction_event_hash"])
-        if existing:
-            if existing.get("review_status"):
-                draft["review_status"] = existing["review_status"]
-            if existing.get("publication_status"):
-                draft["publication_status"] = existing["publication_status"]
-
     upsert_url = f"{supabase_url}/rest/v1/auction_properties?on_conflict=auction_event_hash"
-    _supabase_request(
-        upsert_url,
-        service_key,
-        method="POST",
-        payload=drafts,
-        extra_headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
-    )
+    for idx in range(0, len(drafts), _SYNC_CHUNK_SIZE):
+        chunk = drafts[idx : idx + _SYNC_CHUNK_SIZE]
+        # Preserve existing review_status / publication_status so PUBLISHED rows are never reverted to draft
+        hashes_csv = ",".join(urllib.parse.quote(d["auction_event_hash"], safe="") for d in chunk)
+        existing_url = (
+            f"{supabase_url}/rest/v1/auction_properties"
+            f"?select=auction_event_hash,review_status,publication_status"
+            f"&auction_event_hash=in.({hashes_csv})"
+        )
+        existing_rows = _supabase_request(existing_url, service_key, method="GET") or []
+        existing_by_hash = {
+            r["auction_event_hash"]: r
+            for r in existing_rows
+            if isinstance(r, dict) and r.get("auction_event_hash")
+        }
+
+        for draft in chunk:
+            existing = existing_by_hash.get(draft["auction_event_hash"])
+            if existing:
+                if existing.get("review_status"):
+                    draft["review_status"] = existing["review_status"]
+                if existing.get("publication_status"):
+                    draft["publication_status"] = existing["publication_status"]
+
+        _supabase_request(
+            upsert_url,
+            service_key,
+            method="POST",
+            payload=chunk,
+            extra_headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
+        )
     return {"synced": len(drafts), "skipped": len(rows) - len(drafts)}

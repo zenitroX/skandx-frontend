@@ -2,13 +2,24 @@ services:
   app:
     build: .
     ports:
-      - "8000:8000"
+      - "127.0.0.1:${ZENSCRAPE_PORT:-8001}:8000"
     environment:
       DATABASE_URL: postgresql+psycopg://zenscrape:${POSTGRES_PASSWORD:-zenscrape}@db:5432/zenscrape
+      ZS_SECRET_KEY: ${ZS_SECRET_KEY:-}
+      ZS_API_KEY: ${ZS_API_KEY:-}
+      ZS_SUPERADMIN_PASSWORD: ${ZS_SUPERADMIN_PASSWORD:-}
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
     volumes:
       - appdata:/data
     # Chromium needs more shared memory than Docker's 64MB default
     shm_size: 1gb
+    mem_limit: 2g
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     depends_on:
       db:
         condition: service_healthy
@@ -22,6 +33,12 @@ services:
       POSTGRES_DB: zenscrape
     volumes:
       - pgdata:/var/lib/postgresql/data
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U zenscrape"]
       interval: 5s
