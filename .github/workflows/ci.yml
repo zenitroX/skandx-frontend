@@ -47,7 +47,7 @@ jobs:
 
       - name: Run backend security tests
         run: |
-          pytest backend/test_app_security.py -v
+          pytest backend/test_app_security.py backend/test_zenscrape_import.py -v
 
       - name: Run ingestion pipeline tests
         run: |
