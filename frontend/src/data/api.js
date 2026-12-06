@@ -106,6 +106,7 @@ export function mapAuctionItem(item, index = 0) {
     biddingPortalUrl: item.bidding_portal_url || null,
     verificationDimensions: item.verification_dimensions || {},
     riskDisclosures: Array.isArray(item.risk_disclosures) ? item.risk_disclosures : [],
+    reviewNotes: item.review_notes || '',
     lastSourceConfirmedAt: item.last_source_confirmed_at || null,
   };
 }
@@ -409,4 +410,33 @@ export async function updateScrapeScheduleApi(schedule) {
  */
 export async function fetchAdminLeadsApi(limit = 100, offset = 0) {
   return requestJson(`/api/admin/leads?limit=${limit}&offset=${offset}`, { adminAuth: true });
+}
+
+/**
+ * Admin (SUPER_ADMIN): Fetch staff/team accounts from GET /api/admin/users.
+ */
+export async function fetchAdminUsersApi() {
+  return requestJson('/api/admin/users', { adminAuth: true });
+}
+
+/**
+ * Admin (SUPER_ADMIN): Create a staff/admin user via POST /api/admin/users.
+ */
+export async function createAdminUserApi(payload) {
+  return requestJson('/api/admin/users', {
+    method: 'POST',
+    adminAuth: true,
+    body: JSON.stringify(payload),
+  });
+}
+
+/**
+ * Admin (SUPER_ADMIN): Update a staff/admin user via PATCH /api/admin/users.
+ */
+export async function updateAdminUserApi(payload) {
+  return requestJson('/api/admin/users', {
+    method: 'PATCH',
+    adminAuth: true,
+    body: JSON.stringify(payload),
+  });
 }

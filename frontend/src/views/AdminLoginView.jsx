@@ -45,10 +45,15 @@ export default function AdminLoginView({ onLoginSuccess, onReturnToCustomer }) {
     }
   };
 
-  const handleUseDemoCreds = () => {
+  const handleUseDemoCreds = (role = 'admin') => {
     if (!import.meta.env.DEV) return;
-    setEmail('admin@skandx.com');
-    setPassword('skandx@admin2026');
+    if (role === 'staff') {
+      setEmail('staff@skandx.com');
+      setPassword('skandx@staff2026');
+    } else {
+      setEmail('admin@skandx.com');
+      setPassword('skandx@admin2026');
+    }
     setError('');
   };
 
@@ -74,10 +79,10 @@ export default function AdminLoginView({ onLoginSuccess, onReturnToCustomer }) {
         <Card className="w-full border-border bg-card text-card-foreground rounded-xl">
           <CardHeader className="space-y-1.5 border-b border-border pb-4">
             <CardTitle className="font-serif text-2xl font-medium text-foreground">
-              Admin Sign In
+              Operations Desk Sign In
             </CardTitle>
             <CardDescription className="text-sm text-muted-foreground">
-              Authenticate to review scraped SARFAESI notices, manage buyer leads, and trigger crawlers.
+              Sign in as Admin (final approval &amp; publish) or Verification Staff (legal &amp; detail verification).
             </CardDescription>
           </CardHeader>
 
@@ -117,20 +122,32 @@ export default function AdminLoginView({ onLoginSuccess, onReturnToCustomer }) {
               </div>
 
               <Button type="submit" disabled={isLoading} className="w-full">
-                {isLoading ? 'Authenticating...' : 'Sign in to Admin Desk'}
+                {isLoading ? 'Authenticating...' : 'Sign in to Operations Desk'}
               </Button>
 
               {import.meta.env.DEV && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleUseDemoCreds}
-                  className="w-full text-xs"
-                >
-                  <KeyRound className="size-3.5" />
-                  Autofill demo credentials (dev)
-                </Button>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleUseDemoCreds('admin')}
+                    className="w-full text-xs"
+                  >
+                    <KeyRound className="size-3.5" />
+                    Demo Admin
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleUseDemoCreds('staff')}
+                    className="w-full text-xs"
+                  >
+                    <KeyRound className="size-3.5" />
+                    Demo Staff
+                  </Button>
+                </div>
               )}
             </form>
 

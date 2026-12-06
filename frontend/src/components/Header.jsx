@@ -115,7 +115,9 @@ export default function Header({
               {COMMON_CONTENT.brand.name}
             </span>
             <span className="hidden sm:inline-block border-l border-border pl-2.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              {COMMON_CONTENT.brand.adminTitle}
+              {adminSession?.role && adminSession.role !== 'SUPER_ADMIN'
+                ? 'Staff Verification Desk'
+                : COMMON_CONTENT.brand.adminTitle}
             </span>
           </button>
 

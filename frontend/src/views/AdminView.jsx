@@ -25,6 +25,10 @@ import {
   Video,
   MapPin,
   Building2,
+  Send,
+  Ban,
+  UserPlus,
+  FileCheck2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -74,6 +78,9 @@ import {
   fetchScrapeScheduleApi,
   getAdminAuthHeader,
   updateScrapeScheduleApi,
+  fetchAdminUsersApi,
+  createAdminUserApi,
+  updateAdminUserApi,
 } from '../data/api';
 
 function formatScrapedAt(prop) {
@@ -104,8 +111,10 @@ const LEAD_STATUS_STYLE = {
 const PROPERTY_STATUS_BADGE = {
   PUBLISHED: 'border-verified-border bg-verified-soft text-verified-foreground',
   PENDING_REVIEW: 'border-pending-border bg-pending-soft text-pending-foreground',
+  NEEDS_MANUAL_REVIEW: 'border-pending-border bg-pending-soft text-pending-foreground',
+  PENDING_STAFF_REVIEW: 'border-pending-border bg-pending-soft text-pending-foreground',
   needs_review: 'border-pending-border bg-pending-soft text-pending-foreground',
-  PENDING_ADMIN_APPROVAL: 'border-pending-border bg-pending-soft text-pending-foreground',
+  PENDING_ADMIN_APPROVAL: 'border-indigo-border bg-indigo-soft text-indigo-foreground',
   ARCHIVED: 'border-border bg-secondary text-muted-foreground',
   HIDDEN: 'border-border bg-secondary text-muted-foreground',
   REJECTED: 'border-destructive-border bg-destructive-soft text-destructive',
@@ -134,15 +143,33 @@ export default function AdminView({
   activeTab: controlledTab,
   setActiveTab: controlledSetTab,
 }) {
-  const [internalTab, setInternalTab] = useState('dashboard');
+  const userRole = adminSession?.role || 'SUPER_ADMIN';
+  const isSuperAdmin = userRole === 'SUPER_ADMIN';
+
+  const [internalTab, setInternalTab] = useState(isSuperAdmin ? 'dashboard' : 'verification');
   const activeTab = controlledTab !== undefined ? controlledTab : internalTab;
   const setActiveTab = controlledSetTab || setInternalTab;
+
+  useEffect(() => {
+    if (!isSuperAdmin && !['verification', 'leads', 'profile'].includes(activeTab)) {
+      setActiveTab('verification');
+    }
+  }, [isSuperAdmin, activeTab, setActiveTab]);
 
   const [editingProperty, setEditingProperty] = useState(null);
   const [previewTab, setPreviewTab] = useState('photos');
   const [previewImgIdx, setPreviewImgIdx] = useState(0);
   const [confirmVerifyTarget, setConfirmVerifyTarget] = useState(null);
+  const [confirmStaffTarget, setConfirmStaffTarget] = useState(null);
+  const [staffCheckOk, setStaffCheckOk] = useState(true);
+  const [staffNotes, setStaffNotes] = useState('');
   const [confirmDeleteTarget, setConfirmDeleteTarget] = useState(null);
+  const [queueFilter, setQueueFilter] = useState(isSuperAdmin ? 'admin_approval' : 'staff_pending');
+  const [teamUsers, setTeamUsers] = useState([]);
+  const [loadingTeam, setLoadingTeam] = useState(false);
+  const [teamError, setTeamError] = useState('');
+  const [newMember, setNewMember] = useState({ full_name: '', email: '', role: 'VERIFICATION_OFFICER', phone: '' });
+  const [creatingMember, setCreatingMember] = useState(false);
   const [editPdfPreview, setEditPdfPreview] = useState({
     url: null,
     blobUrl: null,
@@ -241,11 +268,32 @@ export default function AdminView({
   }, [scrapeLogs, liveBackendLogs]);
 
   useEffect(() => {
-    if (activeTab === 'scrapers') {
+    setQueueFilter(isSuperAdmin ? 'admin_approval' : 'staff_pending');
+  }, [isSuperAdmin]);
+
+  const loadTeamUsers = async () => {
+    if (!isSuperAdmin) return;
+    setLoadingTeam(true);
+    setTeamError('');
+    try {
+      const res = await fetchAdminUsersApi();
+      setTeamUsers(Array.isArray(res?.users) ? res.users : []);
+    } catch (err) {
+      setTeamError(err instanceof Error ? err.message : 'Failed to load team accounts');
+    } finally {
+      setLoadingTeam(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'scrapers' && isSuperAdmin) {
       loadScrapeRuns();
       loadScrapeSchedule();
     }
-  }, [activeTab]);
+    if (activeTab === 'team' && isSuperAdmin) {
+      loadTeamUsers();
+    }
+  }, [activeTab, isSuperAdmin]);
 
   // Auto-poll every 2.5s while on the Crawler tab and a run is active/queued
   const hasActiveRun = localCrawlerActive || scrapeRuns.some((r) => r.status === 'running' || r.status === 'queued');
@@ -257,9 +305,24 @@ export default function AdminView({
     return () => clearInterval(timer);
   }, [activeTab, hasActiveRun]);
 
+  const isStaffQueueStatus = (s) =>
+    ['PENDING_REVIEW', 'NEEDS_MANUAL_REVIEW', 'PENDING_STAFF_REVIEW', 'needs_review'].includes(s);
+
   const pendingProperties = useMemo(
     () => properties.filter((p) => p.status !== 'PUBLISHED' || !p.verified),
     [properties]
+  );
+  const staffPendingProperties = useMemo(
+    () => pendingProperties.filter((p) => isStaffQueueStatus(p.status || 'PENDING_REVIEW')),
+    [pendingProperties]
+  );
+  const adminApprovalProperties = useMemo(
+    () => pendingProperties.filter((p) => p.status === 'PENDING_ADMIN_APPROVAL'),
+    [pendingProperties]
+  );
+  const heldRejectedProperties = useMemo(
+    () => pendingProperties.filter((p) => ['REJECTED', 'HIDDEN', 'ARCHIVED'].includes(p.status)),
+    [pendingProperties]
   );
   const publishedProperties = useMemo(
     () => properties.filter((p) => p.status === 'PUBLISHED' && p.verified),
@@ -327,9 +390,16 @@ export default function AdminView({
     return filtered;
   };
 
+  const activeQueueList = useMemo(() => {
+    if (queueFilter === 'admin_approval') return adminApprovalProperties;
+    if (queueFilter === 'staff_pending') return staffPendingProperties;
+    if (queueFilter === 'held') return heldRejectedProperties;
+    return pendingProperties;
+  }, [queueFilter, adminApprovalProperties, staffPendingProperties, heldRejectedProperties, pendingProperties]);
+
   const filteredPending = useMemo(
-    () => filterByQuery(pendingProperties),
-    [pendingProperties, searchQuery, adminFilters]
+    () => filterByQuery(activeQueueList),
+    [activeQueueList, searchQuery, adminFilters]
   );
   const filteredPublished = useMemo(
     () => filterByQuery(publishedProperties),
@@ -439,10 +509,19 @@ export default function AdminView({
     setPdfModalData(null);
   };
 
-  const buildPublishedDimensions = (prop) => ({
+  const buildPublishedDimensions = (prop, markLegal = false) => ({
     ...(prop?.verificationDimensions || {}),
     source_checked: { status: 'COMPLETED' },
     auction_details_checked: { status: 'COMPLETED' },
+    ...(markLegal
+      ? {
+          legal_title_checked: {
+            status: 'COMPLETED',
+            reviewed_by: adminSession?.email || 'staff@skandx.com',
+            reviewed_at: new Date().toISOString(),
+          },
+        }
+      : {}),
   });
 
   const handleSaveEdit = (e) => {
@@ -466,7 +545,16 @@ export default function AdminView({
             .filter(Boolean)
         : editingProperty.docs;
 
-    const nextStatus = editingProperty.status || 'PUBLISHED';
+    let nextStatus = editingProperty.status || (isSuperAdmin ? 'PUBLISHED' : 'PENDING_ADMIN_APPROVAL');
+    if (!isSuperAdmin && nextStatus === 'PUBLISHED') {
+      nextStatus = 'PENDING_ADMIN_APPROVAL';
+    }
+    const markLegalOk = Boolean(editingProperty.legalCheckOk);
+    const dims =
+      nextStatus === 'PUBLISHED' || nextStatus === 'PENDING_ADMIN_APPROVAL' || markLegalOk
+        ? buildPublishedDimensions(editingProperty, markLegalOk || nextStatus === 'PENDING_ADMIN_APPROVAL')
+        : editingProperty.verificationDimensions;
+
     onVerifyProperty?.(editingProperty.id, {
       title: editingProperty.title,
       type: editingProperty.type || 'residential',
@@ -496,12 +584,11 @@ export default function AdminView({
       sourceUrl: editingProperty.sourceUrl || '',
       biddingPortalUrl: editingProperty.biddingPortalUrl || '',
       desc: editingProperty.desc || '',
-      ...(nextStatus === 'PUBLISHED'
-        ? { verification_dimensions: buildPublishedDimensions(editingProperty) }
-        : {}),
+      review_notes: editingProperty.reviewNotes || '',
+      ...(dims ? { verification_dimensions: dims } : {}),
     });
     setEditingProperty(null);
-    if (nextStatus === 'PUBLISHED' && activeTab === 'verification') {
+    if (nextStatus === 'PUBLISHED' && activeTab === 'verification' && isSuperAdmin) {
       setActiveTab('published');
     }
   };
@@ -529,19 +616,26 @@ export default function AdminView({
     }
   };
 
-  const navItems = [
-    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'verification', label: 'Verification Queue', icon: Clock },
-    { id: 'published', label: 'Published Properties', icon: CheckCircle2 },
-    { id: 'leads', label: 'Buyer Leads', icon: Users },
-    { id: 'scrapers', label: 'Crawler', icon: Terminal },
-  ];
+  const navItems = isSuperAdmin
+    ? [
+        { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+        { id: 'verification', label: 'Admin Approval', icon: ShieldCheck },
+        { id: 'published', label: 'Published Properties', icon: CheckCircle2 },
+        { id: 'leads', label: 'Buyer Leads', icon: Users },
+        { id: 'team', label: 'Staff & Team', icon: UserPlus },
+        { id: 'scrapers', label: 'Crawler', icon: Terminal },
+      ]
+    : [
+        { id: 'verification', label: 'Staff Verification', icon: FileCheck2 },
+        { id: 'leads', label: 'Buyer Leads', icon: Users },
+        { id: 'profile', label: 'My Profile', icon: User },
+      ];
 
   const kpiCards = [
-    { label: 'Pending / Review', value: pendingProperties.length, targetTab: 'verification' },
+    { label: 'Admin Approval Queue', value: adminApprovalProperties.length, targetTab: 'verification' },
+    { label: 'Staff Verification Pending', value: staffPendingProperties.length, targetTab: 'verification' },
     { label: 'Published Live', value: publishedProperties.length, targetTab: 'published' },
     { label: 'Buyer Leads', value: leads.length, targetTab: 'leads' },
-    { label: 'Scrape Runs', value: scrapeRuns.length, targetTab: 'scrapers' },
   ];
 
   return (
@@ -600,9 +694,11 @@ export default function AdminView({
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-semibold text-foreground truncate">
-                    {adminSession?.name || 'Chief Auction Officer'}
+                    {adminSession?.name || (isSuperAdmin ? 'Chief Auction Officer' : 'Verification Staff')}
                   </p>
-                  <p className="text-[11px] text-muted-foreground truncate">Admin Desk</p>
+                  <p className="text-[11px] text-muted-foreground truncate">
+                    {isSuperAdmin ? 'Business Admin' : userRole}
+                  </p>
                 </div>
               </button>
             </DropdownMenuTrigger>
@@ -901,21 +997,44 @@ export default function AdminView({
               </div>
             )}
 
-            {/* TAB 1: VERIFICATION QUEUE */}
+            {/* TAB 1: VERIFICATION QUEUE (Staff) / ADMIN APPROVAL QUEUE (Admin) */}
             {activeTab === 'verification' && (
               <Card className="rounded-lg py-0 gap-0 overflow-hidden">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
                   <div>
                     <h2 className="font-serif text-xl font-medium text-foreground">
-                      Verification Queue
+                      {isSuperAdmin ? 'Admin Approval Queue' : 'Staff Verification Queue'}
                     </h2>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      Inspect OCR-extracted bank notices, correct fields inline, and approve for publication.
+                      {isSuperAdmin
+                        ? 'Review properties verified by Staff (legal & detail check), then Publish to live site or Hold/Reject.'
+                        : 'Verify scraped notices, fix property details, complete Legal & Document Check, and send to Admin.'}
                     </p>
                   </div>
-                  <Badge variant="outline" className="border-pending-border bg-pending-soft text-pending-foreground tabular-nums">
-                    {filteredPending.length} Pending / Archived
-                  </Badge>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(isSuperAdmin
+                      ? [
+                          { id: 'admin_approval', label: `Ready for Admin (${adminApprovalProperties.length})` },
+                          { id: 'staff_pending', label: `With Staff (${staffPendingProperties.length})` },
+                          { id: 'held', label: `Held / Rejected (${heldRejectedProperties.length})` },
+                          { id: 'all', label: `All (${pendingProperties.length})` },
+                        ]
+                      : [
+                          { id: 'staff_pending', label: `Pending Check (${staffPendingProperties.length})` },
+                          { id: 'admin_approval', label: `Sent to Admin (${adminApprovalProperties.length})` },
+                        ]
+                    ).map((qTab) => (
+                      <Button
+                        key={qTab.id}
+                        type="button"
+                        size="xs"
+                        variant={queueFilter === qTab.id ? 'default' : 'outline'}
+                        onClick={() => setQueueFilter(qTab.id)}
+                      >
+                        {qTab.label}
+                      </Button>
+                    ))}
+                  </div>
                 </div>
 
                 <Table>
@@ -925,7 +1044,7 @@ export default function AdminView({
                       <TableHead>Property</TableHead>
                       <TableHead>Bank</TableHead>
                       <TableHead>Reserve</TableHead>
-                      <TableHead>Scraped</TableHead>
+                      <TableHead>Legal / Notes</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
@@ -934,12 +1053,15 @@ export default function AdminView({
                     {filteredPending.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={7} className="py-10 text-center text-sm text-muted-foreground">
-                          Verification queue is clear. Trigger the crawler to ingest new notices.
+                          {isSuperAdmin && queueFilter === 'admin_approval'
+                            ? 'No properties awaiting final Admin approval.'
+                            : 'Verification queue is clear.'}
                         </TableCell>
                       </TableRow>
                     ) : (
                       filteredPending.map((prop, idx) => {
                         const statusKey = prop.status || 'PENDING_REVIEW';
+                        const legalOk = prop.verificationDimensions?.legal_title_checked?.status === 'COMPLETED';
                         return (
                           <TableRow key={prop.id}>
                             <TableCell className="tabular-nums text-xs text-muted-foreground">
@@ -948,15 +1070,27 @@ export default function AdminView({
                             <TableCell className="max-w-xs">
                               <p className="font-medium text-foreground truncate">{prop.title}</p>
                               <p className="text-xs text-muted-foreground truncate">
-                                {formatLocation(prop.locality) || 'Tamil Nadu'}
+                                {formatLocation(prop.locality) || 'Tamil Nadu'} · {formatScrapedAt(prop)}
                               </p>
                             </TableCell>
                             <TableCell className="text-xs text-muted-foreground">{prop.bank}</TableCell>
                             <TableCell className="tabular-nums text-xs font-medium text-foreground">
                               {prop.reserve ? formatPriceShort(prop.reserve) : '—'}
                             </TableCell>
-                            <TableCell className="text-xs text-muted-foreground whitespace-nowrap tabular-nums">
-                              {formatScrapedAt(prop)}
+                            <TableCell className="max-w-[200px] text-xs">
+                              {legalOk ? (
+                                <span className="inline-flex items-center gap-1 text-verified font-medium">
+                                  <FileCheck2 className="size-3.5 shrink-0" />
+                                  Legal OK
+                                </span>
+                              ) : (
+                                <span className="text-muted-foreground">Pending Legal Check</span>
+                              )}
+                              {prop.reviewNotes && (
+                                <p className="text-[11px] text-muted-foreground truncate mt-0.5" title={prop.reviewNotes}>
+                                  {prop.reviewNotes}
+                                </p>
+                              )}
                             </TableCell>
                             <TableCell>
                               <Badge
@@ -982,6 +1116,8 @@ export default function AdminView({
                                     setPreviewImgIdx(0);
                                     setEditingProperty({
                                       ...prop,
+                                      legalCheckOk: legalOk,
+                                      reviewNotes: prop.reviewNotes || '',
                                       imagesText: Array.isArray(prop.images) ? prop.images.join('\n') : '',
                                       docsText: Array.isArray(prop.docs) ? prop.docs.join('\n') : '',
                                     });
@@ -990,19 +1126,46 @@ export default function AdminView({
                                   <Edit3 className="size-3.5" />
                                   Edit
                                 </Button>
-                                <Button size="xs" onClick={() => setConfirmVerifyTarget(prop)}>
-                                  <ShieldCheck className="size-3.5" />
-                                  Publish
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="xs"
-                                  onClick={() => setConfirmDeleteTarget(prop)}
-                                  className="text-destructive hover:bg-destructive-soft hover:text-destructive"
-                                  aria-label="Delete listing"
-                                >
-                                  <Trash2 className="size-3.5" />
-                                </Button>
+                                {isSuperAdmin ? (
+                                  <>
+                                    <Button size="xs" onClick={() => setConfirmVerifyTarget(prop)}>
+                                      <ShieldCheck className="size-3.5" />
+                                      Publish
+                                    </Button>
+                                    <Button
+                                      variant="outline"
+                                      size="xs"
+                                      onClick={() => onVerifyProperty?.(prop.id, { status: 'REJECTED' })}
+                                      title="Hold / Reject listing"
+                                    >
+                                      <Ban className="size-3.5" />
+                                      Hold
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="xs"
+                                      onClick={() => setConfirmDeleteTarget(prop)}
+                                      className="text-destructive hover:bg-destructive-soft hover:text-destructive"
+                                      aria-label="Delete listing"
+                                    >
+                                      <Trash2 className="size-3.5" />
+                                    </Button>
+                                  </>
+                                ) : (
+                                  statusKey !== 'PENDING_ADMIN_APPROVAL' && (
+                                    <Button
+                                      size="xs"
+                                      onClick={() => {
+                                        setStaffCheckOk(true);
+                                        setStaffNotes(prop.reviewNotes || '');
+                                        setConfirmStaffTarget(prop);
+                                      }}
+                                    >
+                                      <Send className="size-3.5" />
+                                      Send to Admin
+                                    </Button>
+                                  )
+                                )}
                               </div>
                             </TableCell>
                           </TableRow>
@@ -1088,6 +1251,8 @@ export default function AdminView({
                                   setPreviewImgIdx(0);
                                   setEditingProperty({
                                     ...prop,
+                                    legalCheckOk: prop.verificationDimensions?.legal_title_checked?.status === 'COMPLETED',
+                                    reviewNotes: prop.reviewNotes || '',
                                     imagesText: Array.isArray(prop.images) ? prop.images.join('\n') : '',
                                     docsText: Array.isArray(prop.docs) ? prop.docs.join('\n') : '',
                                   });
@@ -1380,6 +1545,167 @@ export default function AdminView({
                               {(run.started_at || run.created_at)
                                 ? new Date(run.started_at || run.created_at).toLocaleString('en-IN')
                                 : '—'}
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </Card>
+              </div>
+            )}
+
+            {/* TAB: STAFF & TEAM MANAGEMENT (SUPER_ADMIN ONLY) */}
+            {activeTab === 'team' && isSuperAdmin && (
+              <div className="space-y-5">
+                <Card className="rounded-lg py-0 gap-0 overflow-hidden">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
+                    <div>
+                      <h2 className="font-serif text-xl font-medium text-foreground">
+                        Staff &amp; Team Management
+                      </h2>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Manage verification officers, legal reviewers, and admin accounts in admin_users.
+                      </p>
+                    </div>
+                    <Button variant="outline" size="xs" onClick={loadTeamUsers} disabled={loadingTeam}>
+                      <RefreshCw className={`size-3.5 ${loadingTeam ? 'animate-spin' : ''}`} />
+                      Refresh
+                    </Button>
+                  </div>
+
+                  {teamError && (
+                    <div className="mx-5 mt-4 rounded-md border border-destructive-border bg-destructive-soft px-3 py-2 text-xs text-destructive">
+                      {teamError}
+                    </div>
+                  )}
+
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      setCreatingMember(true);
+                      setTeamError('');
+                      try {
+                        await createAdminUserApi(newMember);
+                        setNewMember({ full_name: '', email: '', role: 'VERIFICATION_OFFICER', phone: '' });
+                        await loadTeamUsers();
+                      } catch (err) {
+                        setTeamError(err instanceof Error ? err.message : 'Failed to add staff member');
+                      } finally {
+                        setCreatingMember(false);
+                      }
+                    }}
+                    className="grid gap-3 border-b border-border bg-secondary/20 px-5 py-4 sm:grid-cols-5 items-end"
+                  >
+                    <div className="space-y-1">
+                      <Label htmlFor="team-name" className="text-xs">Full Name</Label>
+                      <Input
+                        id="team-name"
+                        value={newMember.full_name}
+                        onChange={(e) => setNewMember({ ...newMember, full_name: e.target.value })}
+                        placeholder="Priya Nair"
+                        required
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="team-email" className="text-xs">Email</Label>
+                      <Input
+                        id="team-email"
+                        type="email"
+                        value={newMember.email}
+                        onChange={(e) => setNewMember({ ...newMember, email: e.target.value })}
+                        placeholder="staff@skandx.com"
+                        required
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="team-role" className="text-xs">Role</Label>
+                      <Select
+                        value={newMember.role}
+                        onValueChange={(val) => setNewMember({ ...newMember, role: val })}
+                      >
+                        <SelectTrigger id="team-role">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="VERIFICATION_OFFICER">VERIFICATION_OFFICER</SelectItem>
+                          <SelectItem value="LEGAL_REVIEWER">LEGAL_REVIEWER</SelectItem>
+                          <SelectItem value="FIELD_EXECUTIVE">FIELD_EXECUTIVE</SelectItem>
+                          <SelectItem value="RELATIONSHIP_TEAM">RELATIONSHIP_TEAM</SelectItem>
+                          <SelectItem value="ACQUISITION_TEAM">ACQUISITION_TEAM</SelectItem>
+                          <SelectItem value="SUPER_ADMIN">SUPER_ADMIN</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="team-phone" className="text-xs">Phone</Label>
+                      <Input
+                        id="team-phone"
+                        value={newMember.phone}
+                        onChange={(e) => setNewMember({ ...newMember, phone: e.target.value })}
+                        placeholder="+91 98400 ..."
+                      />
+                    </div>
+                    <Button type="submit" disabled={creatingMember} size="sm">
+                      <UserPlus className="size-3.5" />
+                      {creatingMember ? 'Adding...' : 'Add Staff'}
+                    </Button>
+                  </form>
+
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="hover:bg-transparent">
+                        <TableHead>Name</TableHead>
+                        <TableHead>Email</TableHead>
+                        <TableHead>Role</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="text-right">Action</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {teamUsers.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={5} className="py-8 text-center text-xs text-muted-foreground">
+                            {loadingTeam ? 'Loading team accounts...' : 'No team accounts found.'}
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        teamUsers.map((u) => (
+                          <TableRow key={u.id || u.email}>
+                            <TableCell className="font-medium text-foreground text-xs">{u.full_name}</TableCell>
+                            <TableCell className="text-xs text-muted-foreground">{u.email}</TableCell>
+                            <TableCell>
+                              <Badge variant="outline" className="text-[11px]">
+                                {u.role}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              <Badge
+                                variant="outline"
+                                className={`text-[11px] ${
+                                  u.is_active !== false
+                                    ? 'border-verified-border bg-verified-soft text-verified-foreground'
+                                    : 'border-border bg-secondary text-muted-foreground'
+                                }`}
+                              >
+                                {u.is_active !== false ? 'Active' : 'Inactive'}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <Button
+                                variant="outline"
+                                size="xs"
+                                onClick={async () => {
+                                  try {
+                                    await updateAdminUserApi({ id: u.id, is_active: u.is_active === false });
+                                    await loadTeamUsers();
+                                  } catch (err) {
+                                    setTeamError(err instanceof Error ? err.message : 'Failed to update status');
+                                  }
+                                }}
+                              >
+                                {u.is_active !== false ? 'Deactivate' : 'Activate'}
+                              </Button>
                             </TableCell>
                           </TableRow>
                         ))
@@ -1818,17 +2144,23 @@ export default function AdminView({
                       <div className="space-y-1.5 sm:col-span-2">
                         <Label htmlFor="edit-status">Status</Label>
                         <Select
-                          value={editingProperty.status || 'PUBLISHED'}
+                          value={
+                            !isSuperAdmin && editingProperty.status === 'PUBLISHED'
+                              ? 'PENDING_ADMIN_APPROVAL'
+                              : editingProperty.status || (isSuperAdmin ? 'PUBLISHED' : 'PENDING_ADMIN_APPROVAL')
+                          }
                           onValueChange={(val) => setEditingProperty({ ...editingProperty, status: val })}
                         >
                           <SelectTrigger id="edit-status">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="PUBLISHED">PUBLISHED</SelectItem>
-                            <SelectItem value="PENDING_REVIEW">PENDING_REVIEW</SelectItem>
+                            {isSuperAdmin && <SelectItem value="PUBLISHED">PUBLISHED (Live Site)</SelectItem>}
                             <SelectItem value="PENDING_ADMIN_APPROVAL">PENDING_ADMIN_APPROVAL</SelectItem>
+                            <SelectItem value="PENDING_STAFF_REVIEW">PENDING_STAFF_REVIEW</SelectItem>
+                            <SelectItem value="PENDING_REVIEW">PENDING_REVIEW</SelectItem>
                             <SelectItem value="NEEDS_MANUAL_REVIEW">NEEDS_MANUAL_REVIEW</SelectItem>
+                            <SelectItem value="HIDDEN">HIDDEN</SelectItem>
                             <SelectItem value="ARCHIVED">ARCHIVED</SelectItem>
                             <SelectItem value="REJECTED">REJECTED</SelectItem>
                           </SelectContent>
@@ -2120,11 +2452,42 @@ export default function AdminView({
                     </div>
                   </div>
 
+                  {/* Section 6: Legal & Verification Check */}
+                  <div className="space-y-3">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground border-b border-border pb-1.5">
+                      Legal &amp; Verification Check
+                    </h3>
+                    <label className="flex items-center gap-2.5 text-sm font-medium text-foreground cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(editingProperty.legalCheckOk)}
+                        onChange={(e) => setEditingProperty({ ...editingProperty, legalCheckOk: e.target.checked })}
+                        className="size-4 rounded border-input accent-primary"
+                      />
+                      <span>Legal &amp; Document Check OK (Title, SARFAESI Notice, Reserve &amp; Survey Verified)</span>
+                    </label>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="edit-review-notes">Legal / Verification Notes (Internal for Admin)</Label>
+                      <textarea
+                        id="edit-review-notes"
+                        rows={2}
+                        value={editingProperty.reviewNotes || ''}
+                        onChange={(e) => setEditingProperty({ ...editingProperty, reviewNotes: e.target.value })}
+                        placeholder="e.g., EC clear, physical possession confirmed, notice PDF matches reserve price."
+                        className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      />
+                    </div>
+                  </div>
+
                   <DialogFooter className="border-t border-border pt-4">
                     <Button type="button" variant="outline" onClick={() => setEditingProperty(null)}>
                       Cancel
                     </Button>
-                    <Button type="submit">Save Changes</Button>
+                    <Button type="submit">
+                      {!isSuperAdmin && editingProperty.status === 'PENDING_ADMIN_APPROVAL'
+                        ? 'Save & Send to Admin'
+                        : 'Save Changes'}
+                    </Button>
                   </DialogFooter>
                 </form>
               </div>
@@ -2133,17 +2496,76 @@ export default function AdminView({
         </DialogContent>
       </Dialog>
 
-      {/* Verify & Publish Confirmation Dialog */}
+      {/* Staff: Send to Admin Confirmation Dialog */}
+      <Dialog open={Boolean(confirmStaffTarget)} onOpenChange={(open) => { if (!open) setConfirmStaffTarget(null); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-serif text-xl">Send to Admin for Approval</DialogTitle>
+            <DialogDescription>
+              Confirm Legal &amp; Document verification for{' '}
+              <strong className="text-foreground">{confirmStaffTarget?.title}</strong> before forwarding to Business Admin.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <label className="flex items-center gap-2.5 text-sm font-medium text-foreground cursor-pointer">
+              <input
+                type="checkbox"
+                checked={staffCheckOk}
+                onChange={(e) => setStaffCheckOk(e.target.checked)}
+                className="size-4 rounded border-input accent-primary"
+              />
+              <span>Legal &amp; Document Check OK</span>
+            </label>
+            <div className="space-y-1.5">
+              <Label htmlFor="staff-notes">Verification &amp; Legal Notes</Label>
+              <textarea
+                id="staff-notes"
+                rows={3}
+                value={staffNotes}
+                onChange={(e) => setStaffNotes(e.target.value)}
+                placeholder="Note legal clearance, encumbrance check, or any caveats for Admin..."
+                className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmStaffTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={!staffCheckOk}
+              onClick={() => {
+                onVerifyProperty?.(confirmStaffTarget.id, {
+                  status: 'PENDING_ADMIN_APPROVAL',
+                  review_notes: staffNotes,
+                  verification_dimensions: buildPublishedDimensions(confirmStaffTarget, true),
+                });
+                setConfirmStaffTarget(null);
+              }}
+            >
+              <Send className="size-3.5" />
+              Send to Admin
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Verify & Publish Confirmation Dialog (SUPER_ADMIN only) */}
       <Dialog open={Boolean(confirmVerifyTarget)} onOpenChange={(open) => { if (!open) setConfirmVerifyTarget(null); }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="font-serif text-xl">Verify &amp; Publish Listing</DialogTitle>
+            <DialogTitle className="font-serif text-xl">Approve &amp; Publish Listing</DialogTitle>
             <DialogDescription>
-              Confirm that reserve price, survey details, and bank notice match for{' '}
-              <strong className="text-foreground">{confirmVerifyTarget?.title}</strong>. This will
-              publish it to the public marketplace.
+              Confirm business approval to publish{' '}
+              <strong className="text-foreground">{confirmVerifyTarget?.title}</strong> to the live customer marketplace.
             </DialogDescription>
           </DialogHeader>
+          {confirmVerifyTarget?.reviewNotes && (
+            <div className="rounded-md border border-border bg-secondary/40 p-3 text-xs">
+              <p className="font-semibold text-foreground mb-1">Staff Legal / Verification Notes</p>
+              <p className="text-muted-foreground">{confirmVerifyTarget.reviewNotes}</p>
+            </div>
+          )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirmVerifyTarget(null)}>
               Cancel

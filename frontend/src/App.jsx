@@ -392,6 +392,9 @@ export default function App() {
     const patchItem = (item) => ({
       ...item,
       ...updatedFields,
+      reviewNotes: updatedFields.review_notes ?? updatedFields.reviewNotes ?? item.reviewNotes,
+      verificationDimensions:
+        updatedFields.verification_dimensions ?? updatedFields.verificationDimensions ?? item.verificationDimensions,
       verified: isVerified,
       status: targetStatus,
       verifiedDate: 'Just now',
@@ -401,7 +404,7 @@ export default function App() {
     setProperties((prev) => {
       const exists = prev.some((p) => p.id === id);
       if (exists) {
-        return prev.map((p) => (p.id === id ? patchItem(p) : p));
+        return isVerified ? prev.map((p) => (p.id === id ? patchItem(p) : p)) : prev.filter((p) => p.id !== id);
       }
       if (!isVerified) return prev;
       const source = previousAdminProperties.find((p) => p.id === id);
@@ -410,11 +413,17 @@ export default function App() {
 
     try {
       await verifyPropertyApi(id, targetStatus, updatedFields);
-      addToast(
-        isVerified ? 'Listing Verified & Published!' : 'Property Updated Successfully',
-        'Asset details, photos, and video saved to database.',
-        'success'
-      );
+      const toastTitle = isVerified
+        ? 'Listing Verified & Published!'
+        : targetStatus === 'PENDING_ADMIN_APPROVAL'
+          ? 'Sent to Admin for Final Approval'
+          : targetStatus === 'REJECTED' || targetStatus === 'HIDDEN'
+            ? 'Listing Held / Rejected'
+            : 'Property Updated Successfully';
+      const toastDesc = targetStatus === 'PENDING_ADMIN_APPROVAL'
+        ? 'Legal & detail check saved. Queued for Admin business approval.'
+        : 'Asset details, verification notes, and media saved to database.';
+      addToast(toastTitle, toastDesc, 'success');
       fetchAdminPropertiesApi()
         .then((items) => {
           if (Array.isArray(items)) setAdminProperties(items);
@@ -425,7 +434,7 @@ export default function App() {
       setProperties(previousProperties);
       setAdminProperties(previousAdminProperties);
       if (!handleAdminAuthError(err)) {
-        addToast('Update Failed', err.message || 'Could not publish property.', 'error');
+        addToast(err?.status === 403 ? 'Permission Denied' : 'Update Failed', err.message || 'Could not update property.', 'error');
       }
     }
   };
@@ -527,10 +536,13 @@ export default function App() {
     }
   };
 
+  const isSuperAdmin = !adminSession?.role || adminSession.role === 'SUPER_ADMIN';
   const pendingCount =
     adminProperties.length > 0
-      ? adminProperties.filter(
-          (p) => p.status === 'PENDING_REVIEW' || p.status === 'NEEDS_MANUAL_REVIEW' || !p.verified
+      ? adminProperties.filter((p) =>
+          isSuperAdmin
+            ? p.status === 'PENDING_ADMIN_APPROVAL'
+            : p.status === 'PENDING_REVIEW' || p.status === 'NEEDS_MANUAL_REVIEW' || p.status === 'PENDING_STAFF_REVIEW' || !p.verified
         ).length
       : 0;
   const isAdminPortal =
@@ -565,7 +577,8 @@ export default function App() {
                   : tokenOrSession;
               sessionStorage.setItem('skandx_admin_session', JSON.stringify(session));
               setAdminSession(session);
-              addToast('Admin Authenticated', `Welcome back, ${session.name || 'Admin'}.`, 'success');
+              setAdminActiveTab(session.role === 'SUPER_ADMIN' ? 'dashboard' : 'verification');
+              addToast('Authenticated', `Welcome back, ${session.name || 'User'}.`, 'success');
             }}
             onReturnToCustomer={() => {
               setViewMode('customer');
