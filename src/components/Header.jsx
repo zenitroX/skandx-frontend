@@ -309,10 +309,6 @@ export default function Header({
                   <User className="size-4 text-muted-foreground" />
                   <span>Profile</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => go('dashboard')} className="gap-2.5 rounded-lg py-2">
-                  <Bookmark className="size-4 text-muted-foreground" />
-                  <span>Saved &amp; Watchlist</span>
-                </DropdownMenuItem>
                 {onLogout && (
                   <DropdownMenuItem onClick={onLogout} className="gap-2.5 rounded-lg py-2">
                     <LogOut className="size-4 text-muted-foreground" />
@@ -408,7 +404,7 @@ export default function Header({
                       : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground'
                   }`}
                 >
-                  Saved Properties
+                  Profile
                 </button>
               </div>
 

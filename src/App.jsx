@@ -6,6 +6,7 @@ import Footer from './components/Footer';
 import ToastContainer from './components/Toast';
 import ContactModal from './components/Modals/ContactModal';
 import AuthModal from './components/Modals/AuthModal';
+import CompleteProfileModal from './components/Modals/CompleteProfileModal';
 import ShareModal from './components/Modals/ShareModal';
 
 import HomeView from './views/HomeView';
@@ -44,8 +45,9 @@ const PAGE_TO_PATH = {
   auctions: '/auctions',
   services: '/services',
   about: '/about',
-  dashboard: '/saved',
-  saved: '/saved',
+  dashboard: '/profile',
+  saved: '/profile',
+  profile: '/profile',
 };
 
 function getActivePageFromPath(pathname) {
@@ -55,7 +57,7 @@ function getActivePageFromPath(pathname) {
   if (pathname.startsWith('/compare')) return 'compare';
   if (pathname.startsWith('/services')) return 'services';
   if (pathname.startsWith('/about')) return 'about';
-  if (pathname.startsWith('/saved') || pathname.startsWith('/dashboard')) return 'dashboard';
+  if (pathname.startsWith('/profile') || pathname.startsWith('/saved') || pathname.startsWith('/dashboard')) return 'dashboard';
   return 'home';
 }
 
@@ -135,7 +137,7 @@ export default function App() {
   const location = useLocation();
   const activePage = getActivePageFromPath(location.pathname);
 
-  const [dashTab, setDashTab] = useState(() => (location.pathname.startsWith('/saved') ? 'saved' : 'overview'));
+  const [dashTab, setDashTab] = useState('profile');
   const [adminActiveTab, setAdminActiveTab] = useState('dashboard');
 
   const [isSubdomainMode, setIsSubdomainMode] = useState(() => isSubdomainAdmin());
@@ -192,9 +194,8 @@ export default function App() {
       document.title = 'Legal Scrutiny, Valuation & Auction Services | SKANDX';
     } else if (p.startsWith('/about')) {
       document.title = 'About SKANDX — Transparent Bank Property Auctions';
-    } else if (p.startsWith('/saved') || p.startsWith('/dashboard')) {
-      document.title = 'Bidder Portal & Saved Properties | SKANDX';
-      if (p.startsWith('/saved')) setDashTab('saved');
+    } else if (p.startsWith('/profile') || p.startsWith('/saved') || p.startsWith('/dashboard')) {
+      document.title = 'Bidder Profile & Portal | SKANDX';
     } else if (p.startsWith('/compare')) {
       document.title = 'Compare Auction Properties | SKANDX';
     } else if (p.startsWith('/admin')) {
@@ -203,6 +204,7 @@ export default function App() {
   }, [location.pathname]);
 
   const [authModalMode, setAuthModalMode] = useState(null);
+  const [showCompleteProfile, setShowCompleteProfile] = useState(false);
   const [contactTarget, setContactTarget] = useState(null);
   const [contactInitialType, setContactInitialType] = useState('General Auction Guidance');
   const [shareTarget, setShareTarget] = useState(null);
@@ -242,7 +244,11 @@ export default function App() {
   useEffect(() => {
     if (!supabase) return undefined;
 
-    const syncUser = async (sbUser) => {
+    const hadOAuthCallback =
+      window.location.hash.includes('access_token=') ||
+      new URLSearchParams(window.location.search).has('code');
+
+    const syncUser = async (sbUser, promptMissing = false) => {
       const saved = loadSavedProfile() || {};
       if (!sbUser) {
         setUser({ ...INITIAL_USER, ...saved, isLoggedIn: false });
@@ -251,19 +257,31 @@ export default function App() {
       }
       const meta = sbUser.user_metadata || {};
       const fullName = meta.name || meta.full_name || saved.name || sbUser.email || 'SKANDX Buyer';
+      const resolvedPhone = meta.phone || saved.phone || '';
+      const resolvedCity = meta.city || saved.city || '';
       setUser({
         ...saved,
         id: sbUser.id,
         name: fullName,
         email: meta.email || sbUser.email || saved.email || '',
         avatarUrl: safeHttpUrl(meta.avatar_url || meta.picture) || saved.avatarUrl || '',
-        phone: meta.phone || saved.phone || '',
-        city: meta.city || saved.city || '',
+        phone: resolvedPhone,
+        city: resolvedCity,
         preferredAssetType: meta.preferredAssetType || saved.preferredAssetType || '',
         preferredBudget: meta.preferredBudget || saved.preferredBudget || '',
         initials: fullName.split(' ').filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase(),
         isLoggedIn: true,
       });
+      if (promptMissing && (!resolvedPhone || !resolvedCity)) {
+        try {
+          if (!sessionStorage.getItem('skandx_profile_prompted')) {
+            sessionStorage.setItem('skandx_profile_prompted', '1');
+            setShowCompleteProfile(true);
+          }
+        } catch {
+          setShowCompleteProfile(true);
+        }
+      }
       const { data: savedRows } = await supabase
         .from('saved_properties')
         .select('property_id')
@@ -273,9 +291,14 @@ export default function App() {
       }
     };
 
-    supabase.auth.getSession().then(({ data }) => syncUser(data?.session?.user || null));
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      syncUser(session?.user || null);
+    supabase.auth.getSession().then(({ data }) => {
+      syncUser(data?.session?.user || null, hadOAuthCallback);
+      if (hadOAuthCallback && window.location.hash.includes('access_token=')) {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      syncUser(session?.user || null, event === 'SIGNED_IN');
     });
     return () => listener?.subscription?.unsubscribe();
   }, []);
@@ -509,6 +532,34 @@ export default function App() {
       addToast('Sign In Failed', error.message || 'Could not start Google sign-in.', 'error');
     }
   }, [addToast]);
+
+  const handleUpdateProfile = useCallback(async (updated) => {
+    setUser((prev) => {
+      const next = { ...prev, ...updated };
+      try {
+        localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify({
+          name: next.name,
+          email: next.email,
+          phone: next.phone,
+          city: next.city,
+          preferredAssetType: next.preferredAssetType,
+          preferredBudget: next.preferredBudget,
+          avatarUrl: next.avatarUrl,
+        }));
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
+    if (supabase && user?.isLoggedIn) {
+      try {
+        await supabase.auth.updateUser({ data: updated });
+      } catch {
+        // ignore auth metadata sync failure when offline
+      }
+    }
+    addToast('Profile Updated', 'Your bidder contact profile has been saved.', 'success');
+  }, [user?.isLoggedIn, addToast]);
 
   const handleCustomerLogout = async () => {
     try {
@@ -770,7 +821,7 @@ export default function App() {
             />
             <Route path="/about" element={<AboutView onNavigate={navigateTo} />} />
             <Route
-              path="/saved"
+              path="/profile"
               element={
                 <DashboardView
                   user={user}
@@ -784,22 +835,7 @@ export default function App() {
                     setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
                     addToast('Notifications Updated', 'All alerts marked as read.', 'info');
                   }}
-                  onUpdateProfile={async (updated) => {
-                    setUser((prev) => ({ ...prev, ...updated }));
-                    try {
-                      localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(updated));
-                    } catch {
-                      // ignore storage quota errors
-                    }
-                    if (supabase && user?.isLoggedIn) {
-                      try {
-                        await supabase.auth.updateUser({ data: updated });
-                      } catch {
-                        // ignore auth metadata sync failure when offline
-                      }
-                    }
-                    addToast('Profile Updated', 'Your bidder contact profile has been saved.', 'success');
-                  }}
+                  onUpdateProfile={handleUpdateProfile}
                   onUploadKyc={() => {
                     addToast('KYC Document Submitted', 'Bank verification proof submitted for compliance approval.', 'success');
                   }}
@@ -809,7 +845,8 @@ export default function App() {
                 />
               }
             />
-            <Route path="/dashboard" element={<Navigate to="/saved" replace />} />
+            <Route path="/saved" element={<Navigate to="/profile" replace />} />
+            <Route path="/dashboard" element={<Navigate to="/profile" replace />} />
             <Route
               path="*"
               element={
@@ -888,9 +925,19 @@ export default function App() {
         initialMode={authModalMode || 'login'}
         onClose={() => setAuthModalMode(null)}
         onLogin={(loggedInUser) => {
-          setUser(loggedInUser);
+          setUser((prev) => ({ ...prev, ...loggedInUser, isLoggedIn: true }));
+          if (!loggedInUser?.phone || !loggedInUser?.city) {
+            setShowCompleteProfile(true);
+          }
           addToast('Welcome Back!', `Logged in as ${loggedInUser.name}.`, 'success');
         }}
+      />
+
+      <CompleteProfileModal
+        isOpen={showCompleteProfile}
+        user={user}
+        onSave={handleUpdateProfile}
+        onClose={() => setShowCompleteProfile(false)}
       />
 
       <ShareModal
