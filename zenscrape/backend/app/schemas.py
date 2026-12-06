@@ -3,7 +3,7 @@ import re
 import socket
 from datetime import datetime
 from typing import Literal
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -110,6 +110,8 @@ class DetailSpec(BaseModel):
 
     link_field: str
     strategy: Literal["direct", "bankeauctions", "bank_notice"] = "direct"
+    baanknet_catalog: bool = False
+    notice_detail_selector: str | None = Field(default=None, min_length=1)
     bankeauctions_state: Literal["tamil_nadu"] | None = None
     bankeauctions_region: BankeauctionsRegion | None = None
     resume_batches: bool = False
@@ -150,6 +152,18 @@ class TemplateSpec(BaseModel):
     def _unique_names(self):
         names = [f.name for f in self.fields]
         if self.detail:
+            if self.detail.notice_detail_selector and (
+                self.detail.strategy != "bank_notice" or self.detail.baanknet_catalog
+                or urlsplit(self.url).scheme != "https"
+            ):
+                raise ValueError("Notice detail links require a public HTTPS bank notice index")
+            if self.detail.baanknet_catalog:
+                source = urlsplit(self.url)
+                if (self.detail.strategy != "bank_notice" or source.scheme != "https"
+                        or source.netloc != "baanknet.com" or source.path != "/property-listing"
+                        or self.pagination.type not in ("none", "infinite_scroll")
+                        or self.pagination.max_pages > 5 or not self.list_selector):
+                    raise ValueError("Use the Baanknet property catalog with at most five scroll rounds")
             if self.detail.strategy == "direct" and self.detail.link_field not in names:
                 raise ValueError("Detail pages: choose which field holds the link")
             if self.detail.strategy == "bankeauctions" and self.detail.link_field != "detail_target":

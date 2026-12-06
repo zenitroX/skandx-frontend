@@ -20,6 +20,8 @@ export const NO_PAGINATION: Pagination = { type: 'none', next_selector: null, ur
 export interface DetailSpec {
   link_field: string;
   strategy?: 'direct' | 'bankeauctions' | 'bank_notice';
+  baanknet_catalog?: boolean;
+  notice_detail_selector?: string | null;
   bankeauctions_state?: 'tamil_nadu' | null;
   bankeauctions_region?: {
     filter_value: string;
@@ -108,6 +110,7 @@ export interface SiteInfo {
   robots: { url: string; found: boolean | null; allowed: boolean | null } | null;
   verdict: 'good' | 'warning' | 'blocked';
   notes: string[];
+  notice_batch?: { total: number; checked: number; remaining: number; attempted: number; failed: number };
 }
 
 export interface LoginProfile {
