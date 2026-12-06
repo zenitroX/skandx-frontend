@@ -24,7 +24,7 @@ import {
   INITIAL_USER,
   INITIAL_WISHLIST,
 } from './data/initialUserData';
-import { scrollMainToTop } from './data/propertiesData';
+import { scrollMainToTop, safeHttpUrl } from './data/propertiesData';
 import {
   fetchLiveAuctions,
   submitLeadApi,
@@ -256,6 +256,7 @@ export default function App() {
         id: sbUser.id,
         name: fullName,
         email: meta.email || sbUser.email || saved.email || '',
+        avatarUrl: safeHttpUrl(meta.avatar_url || meta.picture) || saved.avatarUrl || '',
         phone: meta.phone || saved.phone || '',
         city: meta.city || saved.city || '',
         preferredAssetType: meta.preferredAssetType || saved.preferredAssetType || '',
@@ -493,6 +494,22 @@ export default function App() {
     addToast('Admin Logged Out', 'Your back-office session has been safely closed.', 'info');
   };
 
+  const handleGoogleSignIn = useCallback(async () => {
+    if (!supabase) {
+      setAuthModalMode('login');
+      return;
+    }
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${window.location.origin}${window.location.pathname}`,
+      },
+    });
+    if (error) {
+      addToast('Sign In Failed', error.message || 'Could not start Google sign-in.', 'error');
+    }
+  }, [addToast]);
+
   const handleCustomerLogout = async () => {
     try {
       if (supabase) await supabase.auth.signOut();
@@ -599,6 +616,7 @@ export default function App() {
         setActivePage={(page) => navigateTo(page)}
         user={user}
         onOpenAuth={(mode) => setAuthModalMode(mode)}
+        onGoogleSignIn={handleGoogleSignIn}
         onOpenProfile={() => {
           setDashTab('profile');
           navigateTo('dashboard');

@@ -57,11 +57,63 @@ function HeaderClock() {
   );
 }
 
+function GoogleIcon({ className = 'size-3.5 shrink-0' }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+      />
+    </svg>
+  );
+}
+
+function UserAvatar({ avatarUrl, initials, sizeClass = 'size-6', textClass = 'text-[10px]' }) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [avatarUrl]);
+
+  if (avatarUrl && !imgFailed) {
+    return (
+      <img
+        src={avatarUrl}
+        alt=""
+        referrerPolicy="no-referrer"
+        onError={() => setImgFailed(true)}
+        className={`${sizeClass} shrink-0 rounded-full object-cover border border-border/60`}
+      />
+    );
+  }
+
+  return (
+    <div
+      className={`flex ${sizeClass} shrink-0 items-center justify-center rounded-full bg-secondary ${textClass} font-semibold text-foreground`}
+    >
+      {initials || 'US'}
+    </div>
+  );
+}
+
 export default function Header({
   activePage,
   setActivePage,
   user,
   onOpenAuth,
+  onGoogleSignIn,
   onOpenProfile,
   onLogout,
   viewMode,
@@ -224,17 +276,24 @@ export default function Header({
           {user && user.isLoggedIn ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="hidden sm:inline-flex gap-1.5">
-                  <User className="size-3.5" />
+                <Button variant="outline" size="sm" className="hidden sm:inline-flex gap-2 pl-1.5 pr-2.5">
+                  <UserAvatar
+                    avatarUrl={user.avatarUrl}
+                    initials={user.initials || (user.name || 'US').slice(0, 2).toUpperCase()}
+                    sizeClass="size-6"
+                  />
                   <span className="max-w-28 truncate">{user.name}</span>
                   <ChevronDown className="size-3.5 text-muted-foreground" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-60 rounded-xl p-1.5">
                 <div className="flex items-center gap-3 px-2.5 py-2">
-                  <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-foreground">
-                    {(user.name || 'US').slice(0, 2).toUpperCase()}
-                  </div>
+                  <UserAvatar
+                    avatarUrl={user.avatarUrl}
+                    initials={user.initials || (user.name || 'US').slice(0, 2).toUpperCase()}
+                    sizeClass="size-9"
+                    textClass="text-xs"
+                  />
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-foreground truncate">{user.name}</p>
                     <p className="text-xs text-muted-foreground truncate">
@@ -263,14 +322,25 @@ export default function Header({
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => onOpenAuth('login')}
-              className="hidden sm:inline-flex text-muted-foreground hover:text-foreground"
-            >
-              Sign in
-            </Button>
+            <div className="hidden sm:flex items-center gap-1.5">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => (onGoogleSignIn ? onGoogleSignIn() : onOpenAuth('login'))}
+                className="gap-2"
+              >
+                <GoogleIcon />
+                <span>Continue with Google</span>
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => onOpenAuth('login')}
+                className="text-muted-foreground hover:text-foreground"
+              >
+                Sign in
+              </Button>
+            </div>
           )}
 
           {/* Live Clock & Language */}
@@ -343,10 +413,52 @@ export default function Header({
               </div>
 
               <div className="mt-6 border-t border-border pt-4 flex flex-col gap-2">
-                {!user?.isLoggedIn && (
-                  <Button variant="outline" onClick={() => { setMobileOpen(false); onOpenAuth('login'); }}>
-                    Sign in / Register
-                  </Button>
+                {user?.isLoggedIn ? (
+                  <>
+                    <div className="flex items-center gap-2.5 px-1 py-1.5">
+                      <UserAvatar
+                        avatarUrl={user.avatarUrl}
+                        initials={user.initials || (user.name || 'US').slice(0, 2).toUpperCase()}
+                        sizeClass="size-8"
+                        textClass="text-xs"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-foreground truncate">{user.name}</p>
+                        {user.email && (
+                          <p className="text-xs text-muted-foreground truncate">{user.email}</p>
+                        )}
+                      </div>
+                    </div>
+                    {onLogout && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => { setMobileOpen(false); onLogout(); }}
+                        className="justify-start gap-2"
+                      >
+                        <LogOut className="size-3.5" />
+                        Log out
+                      </Button>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setMobileOpen(false);
+                        if (onGoogleSignIn) onGoogleSignIn();
+                        else onOpenAuth('login');
+                      }}
+                      className="gap-2"
+                    >
+                      <GoogleIcon />
+                      <span>Continue with Google</span>
+                    </Button>
+                    <Button variant="ghost" onClick={() => { setMobileOpen(false); onOpenAuth('login'); }}>
+                      Sign in / Register
+                    </Button>
+                  </>
                 )}
                 {showDevSwitcher && (
                   <Button
