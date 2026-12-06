@@ -178,10 +178,42 @@ VALID_PROPERTY_STATUSES = {
     "PUBLISHED",
     "PENDING_ADMIN_APPROVAL",
     "PENDING_REVIEW",
+    "NEEDS_MANUAL_REVIEW",
+    "PENDING_STAFF_REVIEW",
     "HIDDEN",
     "ARCHIVED",
     "REJECTED",
 }
+
+VALID_ADMIN_ROLES = {
+    "SUPER_ADMIN",
+    "ACQUISITION_TEAM",
+    "VERIFICATION_OFFICER",
+    "LEGAL_REVIEWER",
+    "FIELD_EXECUTIVE",
+    "RELATIONSHIP_TEAM",
+}
+
+STAFF_ROLES = VALID_ADMIN_ROLES - {"SUPER_ADMIN"}
+
+_in_memory_admin_users = [
+    {
+        "id": "adm-1",
+        "email": "admin@skandx.com",
+        "full_name": "Chief Auction Officer",
+        "role": "SUPER_ADMIN",
+        "phone": "+91 98400 00001",
+        "is_active": True,
+    },
+    {
+        "id": "stf-1",
+        "email": "staff@skandx.com",
+        "full_name": "Verification & Legal Staff",
+        "role": "VERIFICATION_OFFICER",
+        "phone": "+91 98400 00002",
+        "is_active": True,
+    },
+]
 
 INQUIRY_TYPE_MAP = {
     "General Auction Guidance": "GENERAL_GUIDANCE",
@@ -497,12 +529,18 @@ def check_contact_rate_limit(client_ip: str, limit: int = 15, window_seconds: in
     """Thread-safe sliding window rate limiter for POST /api/v1/leads."""
     return _check_rate_limit(_contact_rate_limits, client_ip, limit, window_seconds, prune_seconds)
 
-def generate_admin_token() -> str:
-    """Generate cryptographically signed, timestamped admin session token (valid 8h)."""
+def generate_admin_token(role: str = "SUPER_ADMIN", email: str = "") -> str:
+    """Generate cryptographically signed, timestamped role-scoped session token (valid 8h)."""
     secret = _get_admin_secret()
     ts = str(int(time.time()))
-    sig = hmac.new(secret.encode("utf-8"), ts.encode("utf-8"), hashlib.sha256).hexdigest()[:32]
-    return f"skandx-adm-{ts}-{sig}"
+    norm_role = str(role or "SUPER_ADMIN").strip().upper()
+    norm_email = str(email or "").strip().lower()
+    if norm_role == "SUPER_ADMIN" and not norm_email:
+        sig = hmac.new(secret.encode("utf-8"), ts.encode("utf-8"), hashlib.sha256).hexdigest()[:32]
+        return f"skandx-adm-{ts}-{sig}"
+    claims_hex = json.dumps({"r": norm_role, "e": norm_email}, separators=(",", ":")).encode("utf-8").hex()
+    sig = hmac.new(secret.encode("utf-8"), f"{ts}:{claims_hex}".encode("utf-8"), hashlib.sha256).hexdigest()[:32]
+    return f"skandx-adm-{ts}-{claims_hex}-{sig}"
 
 def _resolve_safe_ip(url_str: str):
     """Resolve URL once and validate IP is not private, loopback, or cloud-metadata. Returns IP or None."""
@@ -582,24 +620,42 @@ def _make_pinned_opener(initial_ip: str):
 
     return urllib.request.build_opener(PinnedHTTPHandler(), PinnedHTTPSHandler(), SafeRedirectHandler())
 
-def verify_admin_token(token: str) -> bool:
-    """Validate HMAC signature and expiration window for admin token."""
-    if not token or not token.startswith("skandx-adm-"):
-        return False
+def parse_admin_token(token: str):
+    """Validate HMAC signature and expiration window; return role/email claims dict or None."""
+    if not token or not isinstance(token, str) or not token.startswith("skandx-adm-"):
+        return None
     parts = token.split("-")
-    if len(parts) != 4:  # ["skandx", "adm", ts, sig]
-        return False
-    ts_str, sig = parts[2], parts[3]
+    if len(parts) not in (4, 5):  # ["skandx", "adm", ts, (claims_hex,) sig]
+        return None
+    ts_str = parts[2]
     try:
         secret = _get_admin_secret()
         ts = int(ts_str)
         # Token valid for 8 hours (28,800s), reject future tokens with >60s clock skew
         if time.time() - ts > ADMIN_TOKEN_TTL_SECONDS or time.time() < ts - 60:
-            return False
-        expected = hmac.new(secret.encode("utf-8"), ts_str.encode("utf-8"), hashlib.sha256).hexdigest()[:32]
-        return hmac.compare_digest(sig, expected)
+            return None
+        if len(parts) == 4:
+            sig = parts[3]
+            expected = hmac.new(secret.encode("utf-8"), ts_str.encode("utf-8"), hashlib.sha256).hexdigest()[:32]
+            if not hmac.compare_digest(sig, expected):
+                return None
+            return {"role": "SUPER_ADMIN", "email": ""}
+        claims_hex, sig = parts[3], parts[4]
+        expected = hmac.new(secret.encode("utf-8"), f"{ts_str}:{claims_hex}".encode("utf-8"), hashlib.sha256).hexdigest()[:32]
+        if not hmac.compare_digest(sig, expected):
+            return None
+        claims = json.loads(bytes.fromhex(claims_hex).decode("utf-8"))
+        role = str(claims.get("r", "VERIFICATION_OFFICER")).strip().upper()
+        if role not in VALID_ADMIN_ROLES:
+            return None
+        return {"role": role, "email": str(claims.get("e", "")).strip().lower()}
     except Exception:
-        return False
+        return None
+
+
+def verify_admin_token(token: str) -> bool:
+    """Validate HMAC signature and expiration window for admin/staff token."""
+    return parse_admin_token(token) is not None
 
 def load_leads(limit=None, offset=0, user_id=None):
     """Thread-safe lead retrieval from Supabase (with in-memory fallback when offline/unconfigured)."""
@@ -1407,21 +1463,32 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, Accept, X-Requested-With, X-Admin-Token")
         self.send_header("Access-Control-Max-Age", "86400")
 
-    def check_admin_auth(self):
-        """Validate admin bearer token for protected back-office endpoints."""
+    def _extract_admin_token(self) -> str:
         auth_header = self.headers.get("Authorization", "")
-        token = ""
         if auth_header.startswith("Bearer "):
-            token = auth_header.split(" ", 1)[1].strip()
-        elif "X-Admin-Token" in self.headers:
-            token = self.headers["X-Admin-Token"].strip()
+            return auth_header.split(" ", 1)[1].strip()
+        if "X-Admin-Token" in self.headers:
+            return self.headers["X-Admin-Token"].strip()
+        return ""
 
-        return verify_admin_token(token)
+    def get_admin_claims(self):
+        """Return validated admin/staff claims dict {'role', 'email'} or None."""
+        return parse_admin_token(self._extract_admin_token())
+
+    def check_admin_auth(self):
+        """Validate admin/staff bearer token for protected back-office endpoints."""
+        return self.get_admin_claims() is not None
 
     def send_unauthorized(self):
         self._send_json(401, {
             "error": "Unauthorized",
             "message": "Valid admin authentication token required.",
+        }, cache_private=False)
+
+    def send_forbidden(self, message: str = "Insufficient permissions for this action."):
+        self._send_json(403, {
+            "error": "Forbidden",
+            "message": message,
         }, cache_private=False)
 
     def do_OPTIONS(self):
@@ -1589,10 +1656,14 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             })
             return
 
-        # Route 3b: Admin /api/scrape/runs (Protected: Recent ingestion job runs from Supabase scrape_runs)
+        # Route 3b: Admin /api/scrape/runs (Protected: SUPER_ADMIN only)
         elif path == "/api/scrape/runs":
-            if not self.check_admin_auth():
+            claims = self.get_admin_claims()
+            if not claims:
                 self.send_unauthorized()
+                return
+            if claims.get("role") != "SUPER_ADMIN":
+                self.send_forbidden("Only SUPER_ADMIN can view crawler runs.")
                 return
             runs = _fetch_scrape_runs(limit=20)
             with _crawler_lock:
@@ -1606,10 +1677,14 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             })
             return
 
-        # Route 3b2: Admin /api/scrape/schedule (Protected: Get admin-configured auto-scrape schedule)
+        # Route 3b2: Admin /api/scrape/schedule (Protected: SUPER_ADMIN only)
         elif path == "/api/scrape/schedule":
-            if not self.check_admin_auth():
+            claims = self.get_admin_claims()
+            if not claims:
                 self.send_unauthorized()
+                return
+            if claims.get("role") != "SUPER_ADMIN":
+                self.send_forbidden("Only SUPER_ADMIN can view crawler schedule.")
                 return
             self._send_json(200, {
                 "status": "success",
@@ -1658,6 +1733,30 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
                 except Exception:
                     circuit_breaker.record_failure()
             self._send_json(200, {"status": "success", "advisors": advisors})
+            return
+
+        # Route 3d: Admin /api/admin/users (SUPER_ADMIN only: Staff/Team Management)
+        elif path == "/api/admin/users":
+            claims = self.get_admin_claims()
+            if not claims:
+                self.send_unauthorized()
+                return
+            if claims.get("role") != "SUPER_ADMIN":
+                self.send_forbidden("Only SUPER_ADMIN can manage staff and team accounts.")
+                return
+            users = list(_in_memory_admin_users)
+            if SUPABASE_URL and SUPABASE_KEY and circuit_breaker.allow_request():
+                try:
+                    req = urllib.request.Request(
+                        f"{SUPABASE_URL}/rest/v1/admin_users?select=id,email,full_name,role,phone,is_active,last_login_at,created_at&order=created_at.asc",
+                        headers={"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}"},
+                    )
+                    with urllib.request.urlopen(req, timeout=4) as resp:
+                        users = json.loads(resp.read().decode("utf-8"))
+                    circuit_breaker.record_success()
+                except Exception:
+                    circuit_breaker.record_failure()
+            self._send_json(200, {"status": "success", "users": users})
             return
 
         # Route 3: Admin /api/admin/leads (Protected: Returns customer inquiries with pagination)
@@ -1860,7 +1959,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
 
             if is_valid_email and is_valid_password:
                 try:
-                    token = generate_admin_token()
+                    token = generate_admin_token(role="SUPER_ADMIN", email=admin_email)
                 except RuntimeError as e:
                     self._send_json(503, {"status": "error", "message": str(e)})
                     return
@@ -1873,8 +1972,73 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
                         "role": "SUPER_ADMIN",
                     },
                 })
-            else:
-                self._send_json(401, {"status": "error", "message": "Invalid admin credentials."})
+                return
+
+            # Staff login (VERIFICATION_OFFICER / LEGAL_REVIEWER)
+            staff_email = os.getenv("STAFF_EMAIL", "").strip().lower()
+            staff_password = os.getenv("STAFF_PASSWORD", "")
+            if current_env not in ("staging", "production"):
+                staff_email = staff_email or "staff@skandx.com"
+                staff_password = staff_password or "skandx@staff2026"
+
+            if staff_email and staff_password:
+                is_staff_email = hmac.compare_digest(email.encode("utf-8"), staff_email.encode("utf-8"))
+                is_staff_password = hmac.compare_digest(password.encode("utf-8"), staff_password.encode("utf-8"))
+                if is_staff_email and is_staff_password:
+                    staff_role = os.getenv("STAFF_ROLE", "VERIFICATION_OFFICER").strip().upper()
+                    if staff_role not in STAFF_ROLES:
+                        staff_role = "VERIFICATION_OFFICER"
+                    staff_name = "Verification & Legal Staff"
+                    if SUPABASE_URL and SUPABASE_KEY and circuit_breaker.allow_request():
+                        try:
+                            encoded_em = urllib.parse.quote(staff_email, safe="")
+                            u_req = urllib.request.Request(
+                                f"{SUPABASE_URL}/rest/v1/admin_users?email=eq.{encoded_em}&select=full_name,role,is_active&limit=1",
+                                headers={"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}"},
+                            )
+                            with urllib.request.urlopen(u_req, timeout=3) as u_resp:
+                                u_rows = json.loads(u_resp.read().decode("utf-8"))
+                            circuit_breaker.record_success()
+                            if isinstance(u_rows, list) and u_rows:
+                                if u_rows[0].get("is_active") is False:
+                                    self._send_json(403, {"status": "error", "message": "Staff account is deactivated."})
+                                    return
+                                staff_name = u_rows[0].get("full_name") or staff_name
+                                db_role = str(u_rows[0].get("role") or "").upper()
+                                if db_role in VALID_ADMIN_ROLES:
+                                    staff_role = db_role
+                        except Exception:
+                            circuit_breaker.record_failure()
+                    else:
+                        local_staff = next(
+                            (u for u in _in_memory_admin_users if str(u.get("email", "")).strip().lower() == staff_email),
+                            None,
+                        )
+                        if local_staff:
+                            if local_staff.get("is_active") is False:
+                                self._send_json(403, {"status": "error", "message": "Staff account is deactivated."})
+                                return
+                            staff_name = local_staff.get("full_name") or staff_name
+                            db_role = str(local_staff.get("role") or "").upper()
+                            if db_role in VALID_ADMIN_ROLES:
+                                staff_role = db_role
+                    try:
+                        token = generate_admin_token(role=staff_role, email=staff_email)
+                    except RuntimeError as e:
+                        self._send_json(503, {"status": "error", "message": str(e)})
+                        return
+                    self._send_json(200, {
+                        "status": "success",
+                        "token": token,
+                        "admin": {
+                            "name": staff_name,
+                            "email": staff_email,
+                            "role": staff_role,
+                        },
+                    })
+                    return
+
+            self._send_json(401, {"status": "error", "message": "Invalid admin credentials."})
             return
 
         # Route: POST /api/contact (Retired in Phase 3 in favor of POST /api/v1/leads)
@@ -1919,6 +2083,74 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self._send_json(code, res_body)
             return
 
+        # Route: POST /api/admin/users (SUPER_ADMIN only: Create staff/admin user)
+        elif path == "/api/admin/users":
+            claims = self.get_admin_claims()
+            if not claims:
+                self.send_unauthorized()
+                return
+            if claims.get("role") != "SUPER_ADMIN":
+                self.send_forbidden("Only SUPER_ADMIN can create staff accounts.")
+                return
+            try:
+                body = json.loads(post_data.decode("utf-8")) if post_data else {}
+            except Exception:
+                self._send_json(400, {"error": "Invalid JSON payload."})
+                return
+            email_val = str(body.get("email", "")).strip().lower()
+            full_name = str(body.get("full_name", "")).strip()
+            role_val = str(body.get("role", "VERIFICATION_OFFICER")).strip().upper()
+            phone_val = str(body.get("phone", "")).strip() or None
+            if not email_val or "@" not in email_val or not full_name:
+                self._send_json(400, {"error": "Validation failed", "message": "Valid email and full_name are required."})
+                return
+            if role_val not in VALID_ADMIN_ROLES:
+                self._send_json(400, {"error": "Validation failed", "message": f"Invalid role. Must be one of: {', '.join(sorted(VALID_ADMIN_ROLES))}."})
+                return
+            new_user = {
+                "email": email_val,
+                "full_name": full_name,
+                "role": role_val,
+                "phone": phone_val,
+                "is_active": True,
+            }
+            if SUPABASE_URL and SUPABASE_KEY and circuit_breaker.allow_request():
+                try:
+                    req = urllib.request.Request(
+                        f"{SUPABASE_URL}/rest/v1/admin_users",
+                        data=json.dumps(new_user).encode("utf-8"),
+                        headers={
+                            "apikey": SUPABASE_KEY,
+                            "Authorization": f"Bearer {SUPABASE_KEY}",
+                            "Content-Type": "application/json",
+                            "Prefer": "return=representation",
+                        },
+                        method="POST",
+                    )
+                    with urllib.request.urlopen(req, timeout=4) as resp:
+                        created = json.loads(resp.read().decode("utf-8"))
+                    circuit_breaker.record_success()
+                    self._send_json(201, {"status": "success", "user": created[0] if isinstance(created, list) and created else new_user})
+                    return
+                except urllib.error.HTTPError as exc:
+                    err_status = 409 if exc.code == 409 else (400 if 400 <= exc.code < 500 else 502)
+                    if err_status >= 500:
+                        circuit_breaker.record_failure()
+                    msg = "A staff user with this email already exists." if err_status == 409 else f"Failed to create staff user: {exc}"
+                    self._send_json(err_status, {"error": "Conflict" if err_status == 409 else "Upstream Error", "message": msg})
+                    return
+                except Exception as exc:
+                    circuit_breaker.record_failure()
+                    self._send_json(502, {"error": "Upstream Error", "message": f"Failed to create staff user: {exc}"})
+                    return
+            if any(str(u.get("email", "")).strip().lower() == email_val for u in _in_memory_admin_users):
+                self._send_json(409, {"error": "Conflict", "message": f"User with email {email_val} already exists."})
+                return
+            local_user = {"id": f"stf-{uuid.uuid4().hex[:8]}", **new_user}
+            _in_memory_admin_users.append(local_user)
+            self._send_json(201, {"status": "success", "user": local_user})
+            return
+
         # Route: POST /api/admin/properties/verify (Protected: Admin verifies & persists scraped property)
         elif path == "/api/admin/properties/verify":
             self._handle_admin_property_update(post_data)
@@ -1926,8 +2158,12 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
 
         # Route: POST /api/scrape/trigger (Protected: Dispatches GitHub Actions scrape.yml or local fallback)
         elif path == "/api/scrape/trigger":
-            if not self.check_admin_auth():
+            claims = self.get_admin_claims()
+            if not claims:
                 self.send_unauthorized()
+                return
+            if claims.get("role") != "SUPER_ADMIN":
+                self.send_forbidden("Only SUPER_ADMIN can trigger the crawler.")
                 return
 
             try:
@@ -2055,7 +2291,8 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(payload)
 
     def _handle_admin_property_update(self, raw_body: bytes):
-        if not self.check_admin_auth():
+        claims = self.get_admin_claims()
+        if not claims:
             self.send_unauthorized()
             return
         try:
@@ -2075,6 +2312,9 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
                 "error": "Validation failed",
                 "message": f"Invalid publication_status. Must be one of: {', '.join(sorted(VALID_PROPERTY_STATUSES))}.",
             })
+            return
+        if new_status == "PUBLISHED" and claims.get("role") != "SUPER_ADMIN":
+            self.send_forbidden("Only SUPER_ADMIN can publish properties to the live site. Send to Admin for approval.")
             return
         if new_status == "PUBLISHED":
             dims = body.get("verification_dimensions")
@@ -2118,9 +2358,77 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self._handle_admin_property_update(raw_body)
             return
 
-        if path == "/api/scrape/schedule":
-            if not self.check_admin_auth():
+        if path == "/api/admin/users":
+            claims = self.get_admin_claims()
+            if not claims:
                 self.send_unauthorized()
+                return
+            if claims.get("role") != "SUPER_ADMIN":
+                self.send_forbidden("Only SUPER_ADMIN can update staff accounts.")
+                return
+            try:
+                body = json.loads(raw_body.decode("utf-8"))
+            except Exception:
+                self._send_json(400, {"error": "Invalid JSON payload."})
+                return
+            user_id = str(body.get("id", "")).strip()
+            if not user_id:
+                self._send_json(400, {"error": "Validation failed", "message": "Missing required field 'id'."})
+                return
+            patch_fields = {}
+            if "role" in body:
+                role_val = str(body["role"]).strip().upper()
+                if role_val not in VALID_ADMIN_ROLES:
+                    self._send_json(400, {"error": "Validation failed", "message": "Invalid role."})
+                    return
+                patch_fields["role"] = role_val
+            if "is_active" in body:
+                patch_fields["is_active"] = bool(body["is_active"])
+            if "full_name" in body and str(body["full_name"]).strip():
+                patch_fields["full_name"] = str(body["full_name"]).strip()
+            if "phone" in body:
+                patch_fields["phone"] = str(body["phone"]).strip() or None
+            if not patch_fields:
+                self._send_json(400, {"error": "Validation failed", "message": "No updatable fields provided."})
+                return
+            if SUPABASE_URL and SUPABASE_KEY and circuit_breaker.allow_request():
+                try:
+                    encoded_uid = urllib.parse.quote(user_id, safe="")
+                    req = urllib.request.Request(
+                        f"{SUPABASE_URL}/rest/v1/admin_users?id=eq.{encoded_uid}",
+                        data=json.dumps(patch_fields).encode("utf-8"),
+                        headers={
+                            "apikey": SUPABASE_KEY,
+                            "Authorization": f"Bearer {SUPABASE_KEY}",
+                            "Content-Type": "application/json",
+                            "Prefer": "return=representation",
+                        },
+                        method="PATCH",
+                    )
+                    with urllib.request.urlopen(req, timeout=4) as resp:
+                        updated = json.loads(resp.read().decode("utf-8"))
+                    circuit_breaker.record_success()
+                    self._send_json(200, {"status": "success", "user": updated[0] if isinstance(updated, list) and updated else patch_fields})
+                    return
+                except Exception as exc:
+                    circuit_breaker.record_failure()
+                    self._send_json(502, {"error": "Upstream Error", "message": f"Failed to update staff user: {exc}"})
+                    return
+            for u in _in_memory_admin_users:
+                if u.get("id") == user_id:
+                    u.update(patch_fields)
+                    self._send_json(200, {"status": "success", "user": u})
+                    return
+            self._send_json(404, {"error": "Not Found", "message": "Staff user not found."})
+            return
+
+        if path == "/api/scrape/schedule":
+            claims = self.get_admin_claims()
+            if not claims:
+                self.send_unauthorized()
+                return
+            if claims.get("role") != "SUPER_ADMIN":
+                self.send_forbidden("Only SUPER_ADMIN can modify crawler schedule.")
                 return
             try:
                 body = json.loads(raw_body.decode("utf-8")) if raw_body else {}
@@ -2189,8 +2497,12 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self._send_json(404, {"error": "Not Found", "message": "Invalid DELETE endpoint."})
             return
 
-        if not self.check_admin_auth():
+        claims = self.get_admin_claims()
+        if not claims:
             self.send_unauthorized()
+            return
+        if claims.get("role") != "SUPER_ADMIN":
+            self.send_forbidden("Only SUPER_ADMIN can delete property listings.")
             return
 
         query_params = urllib.parse.parse_qs(parsed.query)

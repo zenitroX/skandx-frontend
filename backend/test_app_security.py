@@ -791,6 +791,8 @@ def test_patch_admin_properties_persists_all_editable_fields(api_server, monkeyp
 def test_ingestion_evaluate_sanity_never_auto_publishes():
     import sys
     ingestion_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "scraper")
+    if not os.path.isdir(ingestion_dir):
+        pytest.skip("Standalone backend repo: scraper/ not present")
     if ingestion_dir not in sys.path:
         sys.path.insert(0, ingestion_dir)
     from models.auction_schema import ExtractedAuctionProperty, ReviewStatus
@@ -1834,6 +1836,179 @@ def test_admin_login_with_hybrid_rsa_aes_envelope(api_server):
     with pytest.raises(urllib.error.HTTPError) as exc:
         urllib.request.urlopen(bad_req, timeout=5)
     assert exc.value.code == 400
+
+
+def test_role_scoped_tokens_and_tamper_rejection():
+    from backend.app import parse_admin_token
+
+    staff_tok = generate_admin_token(role="VERIFICATION_OFFICER", email="staff@skandx.com")
+    assert verify_admin_token(staff_tok) is True
+    claims = parse_admin_token(staff_tok)
+    assert claims == {"role": "VERIFICATION_OFFICER", "email": "staff@skandx.com"}
+
+    # Tampering with claims hex must fail HMAC verification
+    parts = staff_tok.split("-")
+    forged_claims = json.dumps({"r": "SUPER_ADMIN", "e": "staff@skandx.com"}).encode("utf-8").hex()
+    tampered_tok = f"{parts[0]}-{parts[1]}-{parts[2]}-{forged_claims}-{parts[4]}"
+    assert verify_admin_token(tampered_tok) is False
+    assert parse_admin_token(tampered_tok) is None
+
+
+def test_staff_login_hybrid_and_two_stage_workflow_restrictions(api_server, monkeypatch):
+    from backend.hybrid_crypto import encrypt_hybrid_envelope
+    from backend.app import parse_admin_token
+
+    monkeypatch.setenv("STAFF_EMAIL", "staff@skandx.com")
+    monkeypatch.setenv("STAFF_PASSWORD", "skandx@staff2026")
+    monkeypatch.setattr("backend.app.SUPABASE_URL", "")
+    monkeypatch.setattr("backend.app.SUPABASE_KEY", "")
+    monkeypatch.setattr("backend.app.persist_property_update", lambda *a, **kw: (True, None))
+
+    with urllib.request.urlopen(f"{api_server}/api/auth/public-key", timeout=5) as resp:
+        pem = json.loads(resp.read().decode("utf-8"))["publicKey"]
+
+    envelope = encrypt_hybrid_envelope({"email": "staff@skandx.com", "password": "skandx@staff2026"}, public_key_pem=pem)
+    req = urllib.request.Request(
+        f"{api_server}/api/admin/login",
+        data=json.dumps({"encryptedPayload": envelope}).encode("utf-8"),
+        headers={"Content-Type": "application/json", "X-Forwarded-For": "198.51.100.91"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=5) as resp:
+        assert resp.status == 200
+        login_res = json.loads(resp.read().decode("utf-8"))
+
+    staff_token = login_res["token"]
+    assert login_res["admin"]["role"] == "VERIFICATION_OFFICER"
+    assert parse_admin_token(staff_token)["role"] == "VERIFICATION_OFFICER"
+
+    # 1. Staff CAN send property to Admin (PENDING_ADMIN_APPROVAL)
+    send_req = urllib.request.Request(
+        f"{api_server}/api/admin/properties",
+        data=json.dumps({
+            "id": "prop-staff-1",
+            "publication_status": "PENDING_ADMIN_APPROVAL",
+            "review_notes": "Legal & EC verified OK.",
+            "verification_dimensions": {
+                "source_checked": {"status": "COMPLETED"},
+                "auction_details_checked": {"status": "COMPLETED"},
+                "legal_title_checked": {"status": "COMPLETED"},
+            },
+        }).encode("utf-8"),
+        headers={"Authorization": f"Bearer {staff_token}", "Content-Type": "application/json"},
+        method="PATCH",
+    )
+    with urllib.request.urlopen(send_req, timeout=5) as resp:
+        assert resp.status == 200
+        body = json.loads(resp.read().decode("utf-8"))
+        assert body["verified"] is False
+
+    # 2. Staff CANNOT publish directly (403 Forbidden)
+    pub_req = urllib.request.Request(
+        f"{api_server}/api/admin/properties",
+        data=json.dumps({
+            "id": "prop-staff-1",
+            "publication_status": "PUBLISHED",
+            "verification_dimensions": {
+                "source_checked": {"status": "COMPLETED"},
+                "auction_details_checked": {"status": "COMPLETED"},
+            },
+        }).encode("utf-8"),
+        headers={"Authorization": f"Bearer {staff_token}", "Content-Type": "application/json"},
+        method="PATCH",
+    )
+    with pytest.raises(urllib.error.HTTPError) as exc:
+        urllib.request.urlopen(pub_req, timeout=5)
+    assert exc.value.code == 403
+
+    # 3. Staff CANNOT delete properties, trigger scrape, view scrape runs/schedule, or manage admin_users (403)
+    for url, method, payload in [
+        (f"{api_server}/api/admin/properties?id=prop-staff-1", "DELETE", None),
+        (f"{api_server}/api/scrape/trigger", "POST", {"portal": "all"}),
+        (f"{api_server}/api/scrape/runs", "GET", None),
+        (f"{api_server}/api/scrape/schedule", "GET", None),
+        (f"{api_server}/api/admin/users", "GET", None),
+    ]:
+        r = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8") if payload is not None else None,
+            headers={"Authorization": f"Bearer {staff_token}", "Content-Type": "application/json"},
+            method=method,
+        )
+        with pytest.raises(urllib.error.HTTPError) as err:
+            urllib.request.urlopen(r, timeout=5)
+        assert err.value.code == 403
+
+    # 4. SUPER_ADMIN CAN publish PENDING_ADMIN_APPROVAL -> PUBLISHED and manage /api/admin/users
+    admin_token = generate_admin_token(role="SUPER_ADMIN", email="admin@skandx.com")
+    admin_pub_req = urllib.request.Request(
+        f"{api_server}/api/admin/properties",
+        data=json.dumps({
+            "id": "prop-staff-1",
+            "publication_status": "PUBLISHED",
+            "verification_dimensions": {
+                "source_checked": {"status": "COMPLETED"},
+                "auction_details_checked": {"status": "COMPLETED"},
+            },
+        }).encode("utf-8"),
+        headers={"Authorization": f"Bearer {admin_token}", "Content-Type": "application/json"},
+        method="PATCH",
+    )
+    with urllib.request.urlopen(admin_pub_req, timeout=5) as resp:
+        assert resp.status == 200
+        assert json.loads(resp.read().decode("utf-8"))["verified"] is True
+
+    users_req = urllib.request.Request(
+        f"{api_server}/api/admin/users",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        method="GET",
+    )
+    with urllib.request.urlopen(users_req, timeout=5) as resp:
+        assert resp.status == 200
+        users_body = json.loads(resp.read().decode("utf-8"))
+        assert users_body["status"] == "success"
+        assert isinstance(users_body["users"], list)
+
+    # Duplicate email in POST /api/admin/users returns 409
+    dup_req = urllib.request.Request(
+        f"{api_server}/api/admin/users",
+        data=json.dumps({"email": "staff@skandx.com", "full_name": "Dup Staff", "role": "VERIFICATION_OFFICER"}).encode("utf-8"),
+        headers={"Authorization": f"Bearer {admin_token}", "Content-Type": "application/json"},
+        method="POST",
+    )
+    with pytest.raises(urllib.error.HTTPError) as dup_err:
+        urllib.request.urlopen(dup_req, timeout=5)
+    assert dup_err.value.code == 409
+
+    # Deactivating staff in /api/admin/users blocks staff login with 403, then re-activating restores 200
+    deact_req = urllib.request.Request(
+        f"{api_server}/api/admin/users",
+        data=json.dumps({"id": "stf-1", "is_active": False}).encode("utf-8"),
+        headers={"Authorization": f"Bearer {admin_token}", "Content-Type": "application/json"},
+        method="PATCH",
+    )
+    with urllib.request.urlopen(deact_req, timeout=5) as resp:
+        assert resp.status == 200
+
+    blocked_login = urllib.request.Request(
+        f"{api_server}/api/admin/login",
+        data=json.dumps({"email": "staff@skandx.com", "password": "skandx@staff2026"}).encode("utf-8"),
+        headers={"Content-Type": "application/json", "X-Forwarded-For": "198.51.100.92"},
+        method="POST",
+    )
+    with pytest.raises(urllib.error.HTTPError) as blocked_err:
+        urllib.request.urlopen(blocked_login, timeout=5)
+    assert blocked_err.value.code == 403
+
+    react_req = urllib.request.Request(
+        f"{api_server}/api/admin/users",
+        data=json.dumps({"id": "stf-1", "is_active": True}).encode("utf-8"),
+        headers={"Authorization": f"Bearer {admin_token}", "Content-Type": "application/json"},
+        method="PATCH",
+    )
+    with urllib.request.urlopen(react_req, timeout=5) as resp:
+        assert resp.status == 200
+
 
 
 
