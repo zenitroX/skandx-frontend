@@ -2,13 +2,14 @@
 
 Institutional discovery, SARFAESI notice verification, and buyer facilitation platform for Indian bank-auction properties.
 
-The repository is organized into three standalone-ready modules that can be deployed from this monorepo or split into separate repositories:
+The repository contains the following application components:
 
 | Module | Directory | Description | Docs |
 | --- | --- | --- | --- |
 | **Frontend** | `frontend/` | React 19 + Vite + Tailwind CSS v4 customer marketplace & Admin Operations Desk | [frontend/README.md](frontend/README.md) |
 | **Backend API** | `backend/` | Multi-threaded Python REST API, Supabase proxy, Hybrid RSA+AES auth, & SQL migrations | [backend/README.md](backend/README.md) |
 | **Scraper & OCR** | `scraper/` | Playwright portal crawlers, PyMuPDF/RapidOCR extraction, & SHA-256 deduplication | [scraper/README.md](scraper/README.md) |
+| **Zenscrape** | `zenscrape/` | Template editor, scheduled extraction, notice runs, and exports | [Zenscrape integration plan](docs/ZENSCRAPE_INTEGRATION_PLAN.md) |
 
 ---
 
