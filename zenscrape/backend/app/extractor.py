@@ -106,6 +106,7 @@ async def extract(
     priority: Literal["interactive", "batch"] = "interactive",
     start_page: int = 1,
     cached_auctions: dict | None = None,
+    notice_history: tuple[set[str], dict[str, int]] | None = None,
 ) -> tuple[list[dict], list[str], dict, dict]:
     """Returns (rows, warnings, site info of the first page, cookies after the visit).
 
@@ -132,15 +133,20 @@ async def extract(
                     site["bankeauctions_next_page"] = 1
                     return [], ["Reached the end of the results. The next batch starts on page one."], site, await page.context.storage_state()
 
-        rows, pages = await _collect_pages(page, spec, using_login, warnings, progress)
+        if spec.detail and spec.detail.baanknet_catalog:
+            rows = await _baanknet_notice_links(page, spec, warnings, progress)
+            pages = 1
+        else:
+            rows, pages = await _collect_pages(page, spec, using_login, warnings, progress)
         if spec.detail and spec.detail.resume_batches:
             next_button = await page.query_selector(spec.pagination.next_selector)
             has_next = next_button and not await next_button.evaluate(_DISABLED_JS)
             site["bankeauctions_next_page"] = start_page + pages if has_next else 1
             site["bankeauctions_start_page"] = start_page
-        if spec.pagination.type != "none":
+        if spec.pagination.type != "none" and not (spec.detail and spec.detail.baanknet_catalog):
             warnings.insert(0, f"Collected {len(rows)} rows from {pages} page{'s' if pages != 1 else ''}")
-        rows = [_clean_row(r, spec.fields) for r in rows]
+        if not (spec.detail and spec.detail.baanknet_catalog):
+            rows = [_clean_row(r, spec.fields) for r in rows]
 
         if spec.detail and spec.detail.strategy == "bankeauctions":
             rows = await _visit_bankeauctions_details(page, spec, rows, warnings, progress, cached_auctions)
@@ -148,7 +154,15 @@ async def extract(
             from .bank_notices import collect_notices
 
             try:
-                rows = await collect_notices(page.url, spec.detail, rows, warnings, progress)
+                source_url = page.url
+                if spec.detail.notice_detail_selector:
+                    rows = await _notice_links_on_details(page, spec.detail, rows, warnings, progress)
+                batch = {"history": notice_history or (set(), {}), "summary": {},
+                         "checked_urls": [], "failed_urls": []}
+                rows = await collect_notices(source_url, spec.detail, rows, warnings, progress, batch=batch)
+                site["notice_batch"] = batch["summary"]
+                site["notice_checked_urls"] = batch["checked_urls"]
+                site["notice_failed_urls"] = batch["failed_urls"]
             except ScrapeError as exc:
                 exc.site = site
                 raise
@@ -161,6 +175,85 @@ async def extract(
 
 
 # ---------- one page ----------
+
+
+async def _notice_links_on_details(page, detail, rows, warnings, progress):
+    origin = urlsplit(page.url).netloc
+    link_field = detail.link_field
+    fields = [
+        FieldSpec(name=link_field, selector=":scope", attr="href"),
+        FieldSpec(name="notice_title", selector=":scope"),
+    ]
+    urls = list(dict.fromkeys(
+        row[link_field] for row in rows if isinstance(row.get(link_field), str) and row[link_field]
+    ))
+    total = min(len(urls), 25)
+    if len(urls) > total:
+        warnings.append(f"Checking the first {total} of {len(urls)} notice detail links.")
+    links = []
+    for index, url in enumerate(urls[:total], 1):
+        await progress(f"Notice detail page {index} of {total}")
+        try:
+            if urlsplit(url).scheme != "https" or urlsplit(url).netloc != origin:
+                warnings.append(f"Notice detail page {index} is outside the source's HTTPS origin.")
+                continue
+            load = await browser.open(page, url)
+            await _check_page(page, load, False)
+            if urlsplit(page.url).scheme != "https" or urlsplit(page.url).netloc != origin:
+                warnings.append(f"Notice detail page {index} redirected outside the source's HTTPS origin.")
+                continue
+            await page.locator(detail.notice_detail_selector).first.wait_for(timeout=4000)
+            matches = await _rows_on_page(page, detail.notice_detail_selector, fields)
+            links.extend({**match, "source_listing_url": page.url} for match in matches)
+        except (PlaywrightTimeoutError, ScrapeError):
+            warnings.append(f"Notice detail page {index} could not be read or had no matching documents.")
+    return links
+
+
+async def _baanknet_notice_links(page, spec, warnings, progress):
+    catalog = urlsplit(page.url)
+    if catalog.scheme != "https" or catalog.netloc != "baanknet.com" or catalog.path != "/property-listing":
+        raise ScrapeError("Baanknet redirected away from the property catalog.")
+    buttons = page.locator("button").filter(has_text=re.compile(r"^\s*View Details\s*$"))
+    await buttons.first.wait_for(timeout=10000)
+    if spec.pagination.type == "infinite_scroll":
+        for _ in range(spec.pagination.max_pages):
+            count = await buttons.count()
+            if count >= 25:
+                break
+            await buttons.last.scroll_into_view_if_needed()
+            await page.mouse.wheel(0, 1400)
+            try:
+                await buttons.nth(count).wait_for(timeout=6000)
+            except PlaywrightTimeoutError:
+                break
+    count = await buttons.count()
+    links = []
+    if count > 25:
+        warnings.append(f"Checking the first 25 of {count} loaded Baanknet properties.")
+    for index in range(min(count, 25)):
+        await progress(f"Checking Baanknet property {index + 1} of {min(count, 25)}")
+        detail_page = None
+        try:
+            async with page.expect_popup(timeout=6000) as popup:
+                await buttons.nth(index).click(timeout=6000)
+            detail_page = await popup.value
+            await detail_page.wait_for_load_state("domcontentloaded", timeout=10000)
+            detail_url = detail_page.url
+            detail = urlsplit(detail_url)
+            if (detail.scheme != "https" or detail.netloc != "baanknet.com"
+                    or not detail.path.startswith(("/property-detail/", "/view-property/"))):
+                warnings.append(f"Baanknet property {index + 1} opened an unexpected detail page.")
+                continue
+            await detail_page.locator(spec.list_selector).first.wait_for(timeout=3000)
+            for row in await _rows_on_page(detail_page, spec.list_selector, spec.fields):
+                links.append({**_clean_row(row, spec.fields), "source_listing_url": detail_url})
+        except PlaywrightTimeoutError:
+            warnings.append(f"Baanknet property {index + 1} did not expose a notice in time.")
+        finally:
+            if detail_page is not None:
+                await detail_page.close()
+    return links
 
 
 async def _rows_on_page(page: Page, list_selector: str | None, fields: list[FieldSpec]) -> list[dict]:
