@@ -36,18 +36,33 @@ window.addEventListener('vite:preloadError', (event) => {
 class AppErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false };
+    this.state = { hasError: false, isChunkError: false, errorMessage: '' };
   }
 
   static getDerivedStateFromError(error) {
-    if (isChunkLoadError(error) && reloadOnceForStaleChunk()) {
-      return { hasError: false };
+    const chunkError = isChunkLoadError(error);
+    if (chunkError && reloadOnceForStaleChunk()) {
+      return { hasError: false, isChunkError: true, errorMessage: '' };
     }
-    return { hasError: true };
+    return {
+      hasError: true,
+      isChunkError: chunkError,
+      errorMessage: error?.message ? String(error.message) : '',
+    };
+  }
+
+  componentDidCatch(error, info) {
+    console.error('AppErrorBoundary caught error:', error, info);
   }
 
   render() {
     if (this.state.hasError) {
+      const title = this.state.isChunkError
+        ? 'A newer version is available'
+        : 'Something went wrong';
+      const description = this.state.isChunkError
+        ? 'Please reload the page to load the latest application assets.'
+        : 'An unexpected error occurred while rendering this view.';
       return (
         <div
           style={{
@@ -64,12 +79,26 @@ class AppErrorBoundary extends React.Component {
             color: '#F8FAFC',
           }}
         >
-          <h1 style={{ fontSize: '18px', fontWeight: 600, margin: 0 }}>
-            A newer version is available
-          </h1>
-          <p style={{ fontSize: '14px', color: '#94A3B8', margin: 0, maxWidth: '360px' }}>
-            Please reload the page to load the latest application assets.
+          <h1 style={{ fontSize: '18px', fontWeight: 600, margin: 0 }}>{title}</h1>
+          <p style={{ fontSize: '14px', color: '#94A3B8', margin: 0, maxWidth: '420px' }}>
+            {description}
           </p>
+          {!this.state.isChunkError && this.state.errorMessage ? (
+            <pre
+              style={{
+                fontSize: '12px',
+                color: '#FCA5A5',
+                background: 'rgba(255,255,255,0.06)',
+                padding: '8px 12px',
+                borderRadius: '6px',
+                maxWidth: '520px',
+                overflowX: 'auto',
+                margin: 0,
+              }}
+            >
+              {this.state.errorMessage}
+            </pre>
+          ) : null}
           <button
             type="button"
             onClick={() => {
