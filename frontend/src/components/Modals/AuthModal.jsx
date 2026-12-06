@@ -35,6 +35,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onLo
       id: sbUser?.id || null,
       name: fullName,
       email: sbUser?.email || email,
+      avatarUrl: sbUser?.user_metadata?.avatar_url || sbUser?.user_metadata?.picture || '',
       phone: sbUser?.user_metadata?.phone || fallbackPhone || '',
       initials: fullName
         .split(' ')
