@@ -1,0 +1,57 @@
+name: Staff Workspace schema
+
+on:
+  push:
+    branches: [ram]
+    paths:
+      - 'backend/migrations/**'
+      - 'backend/schema_tests/**'
+      - '.github/workflows/staff-schema.yml'
+  pull_request:
+    paths:
+      - 'backend/migrations/**'
+      - 'backend/schema_tests/**'
+      - '.github/workflows/staff-schema.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  migration-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: schema-test
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify fresh install and upgrade
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql_in_container() {
+            docker exec -i "$POSTGRES_CONTAINER" psql -X -U postgres -v ON_ERROR_STOP=1 "$@"
+          }
+          psql_in_container -d postgres < backend/schema_tests/bootstrap.sql
+          for scenario in fresh upgrade; do
+            psql_in_container -d postgres -c "CREATE DATABASE ${scenario}"
+            psql_in_container -d "$scenario" < backend/schema_tests/auth.sql
+            for migration in backend/migrations/*.sql; do
+              if [[ $scenario == upgrade && $migration == */009_* ]]; then
+                psql_in_container -d "$scenario" < backend/schema_tests/legacy_rows.sql
+              fi
+              echo "$scenario: $migration"
+              psql_in_container -d "$scenario" < "$migration"
+            done
+            psql_in_container -d "$scenario" < backend/schema_tests/staff_workflow.sql
+          done
