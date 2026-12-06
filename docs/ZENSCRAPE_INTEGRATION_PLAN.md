@@ -11,6 +11,8 @@ The `ram` branch brings the newer Zenscrape changes into this repository's `zens
 
 ## Staff Workspace setup and cutover
 
+Use the [staging runbook](STAFF_STAGING_RUNBOOK.md) for deployment settings, preflight checks, and the browser verification sequence.
+
 1. Apply forward migrations 009–014 in an isolated test Supabase project. The [schema reconciliation](STAFF_SCHEMA_RECONCILIATION.md) maps these changes against upstream migrations 001–008.
 2. Configure the backend's Zenscrape URL, API key, and default template ID. Set `STAFF_INVITE_REDIRECT_URL` to the frontend invite route with `staff_invite=1` and add the same URL to the Supabase Auth allowlist.
 3. Sign in as an admin, invite a staff account, and assign a template from **Staff Accounts**. In **Staff Workspace**, run the template and trace its export into candidate review and admin publication. Check repeat imports, missing values, source links, and OCR.
