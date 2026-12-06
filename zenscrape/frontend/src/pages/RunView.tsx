@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react';
 import { api, type RunDetail } from '../api';
 import { ResultsTable, StatusBadge, Warnings, duration, formatDate } from '../components';
 import SiteInfoCard from '../SiteInfoCard';
+import { go } from '../App';
 
 const POLL_MS = 1500;
 
-export default function RunView({ runId }: { runId: number }) {
+export default function RunView({ runId, readOnly = false }: { runId: number; readOnly?: boolean }) {
   const [run, setRun] = useState<RunDetail | null>(null);
+  const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -36,6 +38,20 @@ export default function RunView({ runId }: { runId: number }) {
     ? [...new Set((run.rows ?? []).flatMap(Object.keys))]
     : [...run.spec.fields, ...(run.spec.detail?.fields ?? [])].map((f) => f.name);
   const busy = run.status === 'pending' || run.status === 'running';
+
+  async function nextBatch() {
+    if (!run) return;
+    setStarting(true);
+    setError(null);
+    try {
+      const next = await api.startRun(run.template_id);
+      go('/runs/' + next.id);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setStarting(false);
+    }
+  }
 
   async function download(format: 'csv' | 'json') {
     setError(null);
@@ -91,6 +107,19 @@ export default function RunView({ runId }: { runId: number }) {
             </>
           )}
         </div>
+      )}
+      {run.site?.notice_batch && (
+        <section className="notice" aria-label="Notice batch progress">
+          <p><strong>{run.site.notice_batch.total} matching notices on source</strong></p>
+          <p>{run.site.notice_batch.checked} processed by scraper | {run.site.notice_batch.remaining} remaining
+            {run.site.notice_batch.failed > 0 && <> | {run.site.notice_batch.failed} could not be read in this batch</>}
+          </p>
+          {!readOnly && run.site.notice_batch.remaining > 0 && (
+            <button className="btn primary" disabled={busy || starting} onClick={nextBatch}>
+              {starting ? 'Starting...' : 'Get next batch'}
+            </button>
+          )}
+        </section>
       )}
       <Warnings warnings={run.warnings} />
       {run.site && (

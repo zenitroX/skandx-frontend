@@ -205,7 +205,7 @@ export default function App() {
   if (section === 'templates' && id === 'new' && canAccessAdmin) page = <Editor key="new" />;
   else if (section === 'templates' && id && sub === 'runs') page = <RunList templateId={Number(id)} readOnly={!canAccessAdmin} />;
   else if (section === 'templates' && id && canAccessAdmin) page = <Editor key={id} templateId={Number(id)} />;
-  else if (section === 'runs' && id) page = <RunView key={id} runId={Number(id)} />;
+  else if (section === 'runs' && id) page = <RunView key={id} runId={Number(id)} readOnly={!canAccessAdmin} />;
   else if (section === 'runs') page = <RunList key="all-runs" />;
   else if (section === 'logins' && id && sub === 'browser' && canAccessAdmin) page = <LiveBrowser key={id} profileId={Number(id)} />;
   else if (section === 'logins' && canAccessAdmin) page = <Logins />;
