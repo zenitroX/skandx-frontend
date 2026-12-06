@@ -9,8 +9,10 @@ The `ram` branch brings the newer Zenscrape changes into this repository's `zens
 3. Bring over bank-notice batch history, overlapping-run protection, source links for manual review, and the read-only run detail UI.
 4. Preserve existing direct Supabase sync for normal runs. Runs started with the staff-queue mode keep the result available through the Zenscrape API for the importer, without also writing a property draft through auto-sync.
 
-## Staff Workspace migration and cutover
+## Staff Workspace setup and cutover
 
-1. Bring the Staff Workspace, importer, and review permissions into the marketplace in a follow-up change. Reconcile the database first. Both codebases already use migration numbers 007 and 008 for different changes, so assign forward migration numbers after comparing the deployed schema.
-2. Deploy the components to a test environment. Assign the templates and verify the full flow from a scrape through candidate review and admin publication. Check repeat imports, missing values, source links, and OCR.
-3. Move overlapping collection jobs to Zenscrape one source at a time. Verify the bounded Baanknet pilot's coverage and check any remaining manual CLI users before retiring the standalone jobs.
+1. Apply forward migrations 009–014 in an isolated test Supabase project. The [schema reconciliation](STAFF_SCHEMA_RECONCILIATION.md) maps these changes against upstream migrations 001–008.
+2. Configure the backend's Zenscrape URL, API key, and default template ID. Set `STAFF_INVITE_REDIRECT_URL` to the frontend invite route with `staff_invite=1` and add the same URL to the Supabase Auth allowlist.
+3. Sign in as an admin, invite a staff account, and assign a template from **Staff Accounts**. In **Staff Workspace**, run the template and trace its export into candidate review and admin publication. Check repeat imports, missing values, source links, and OCR.
+4. The Staff Workspace imports structured exports. An acquisition-capable user can dismiss a recorded failure for an assigned source. Retry collection through the assigned Zenscrape template. The marketplace API does not perform individual PDF OCR retries.
+5. Move overlapping collection jobs to Zenscrape one source at a time. Verify the bounded Baanknet pilot's coverage and check any remaining manual CLI users before retiring the standalone jobs.

@@ -19,6 +19,8 @@ const DashboardView = React.lazy(() => import('./views/DashboardView'));
 const CompareView = React.lazy(() => import('./views/CompareView'));
 const AdminView = React.lazy(() => import('./views/AdminView'));
 const AdminLoginView = React.lazy(() => import('./views/AdminLoginView'));
+const StaffDesk = React.lazy(() => import('./views/StaffDesk'));
+const StaffInvite = React.lazy(() => import('./views/StaffInvite'));
 
 import {
   INITIAL_USER,
@@ -280,7 +282,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!adminSession?.token) return;
+    if (!adminSession?.token || adminSession.role !== 'SUPER_ADMIN') return;
     fetchAdminLeadsApi()
       .then((res) => {
         if (res && Array.isArray(res.leads)) setLeads(res.leads);
@@ -541,6 +543,10 @@ export default function App() {
   const isLoadingListings = apiSource === 'LOADING';
   const listingsError = apiSource === 'ERROR' && properties.length === 0 ? apiError : null;
 
+  if (new URLSearchParams(location.search).get('staff_invite') === '1') {
+    return <React.Suspense fallback={<p>Loading staff invitation?</p>}><StaffInvite /></React.Suspense>;
+  }
+
   if (isAdminPortal && !adminSession) {
     return (
       <div className="app-root h-dvh overflow-y-auto">
@@ -624,7 +630,9 @@ export default function App() {
               </div>
             }
           >
-            <AdminView
+            {adminSession.role !== 'SUPER_ADMIN' ? (
+              <StaffDesk session={adminSession} onLogout={handleAdminLogout} />
+            ) : <AdminView
               properties={adminProperties.length > 0 ? adminProperties : properties}
               leads={leads}
               onVerifyProperty={handleVerifyProperty}
@@ -645,7 +653,7 @@ export default function App() {
               }}
               activeTab={adminActiveTab}
               setActiveTab={setAdminActiveTab}
-            />
+            />}
           </React.Suspense>
         ) : (
           <React.Suspense

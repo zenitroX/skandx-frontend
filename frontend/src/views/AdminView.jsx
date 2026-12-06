@@ -1,4 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
+const StaffAccounts = React.lazy(() => import('./StaffAccounts'));
+const StaffDesk = React.lazy(() => import('./StaffDesk'));
 import {
   CheckCircle2,
   Edit3,
@@ -534,6 +536,8 @@ export default function AdminView({
     { id: 'verification', label: 'Verification Queue', icon: Clock },
     { id: 'published', label: 'Published Properties', icon: CheckCircle2 },
     { id: 'leads', label: 'Buyer Leads', icon: Users },
+    { id: 'staff', label: 'Staff Workspace', icon: ShieldCheck },
+    { id: 'staff-accounts', label: 'Staff Accounts', icon: Users },
     { id: 'scrapers', label: 'Crawler', icon: Terminal },
   ];
 
@@ -644,6 +648,12 @@ export default function AdminView({
 
       {/* Right Main Content (Scrollable) */}
       <div className="p-4 sm:p-5 lg:p-6 space-y-5 min-w-0 lg:h-full lg:overflow-y-auto overscroll-y-contain">
+        {activeTab === 'staff' && <React.Suspense fallback={<p>Loading Staff Workspace?</p>}>
+          <StaffDesk session={adminSession} onLogout={onAdminLogout} />
+        </React.Suspense>}
+        {activeTab === 'staff-accounts' && <React.Suspense fallback={<p>Loading staff accounts?</p>}>
+          <StaffAccounts session={adminSession} />
+        </React.Suspense>}
         {activeTab === 'dashboard' && (
           <div className="border-b border-border pb-4">
             <h1 className="font-serif text-3xl font-medium text-foreground">
