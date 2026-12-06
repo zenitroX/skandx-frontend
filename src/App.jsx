@@ -869,7 +869,7 @@ export default function App() {
           </React.Suspense>
         )}
         </div>
-        {!isAdminPortal && (
+        {!isAdminPortal && activePage !== 'dashboard' && (
           <div className="pb-16">
             <Footer setActivePage={navigateTo} />
           </div>
