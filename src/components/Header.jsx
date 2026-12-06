@@ -201,7 +201,7 @@ export default function Header({
 
   return (
     <header
-      className={`absolute top-0 inset-x-0 z-40 bg-glass-surface backdrop-blur-md backdrop-saturate-150 transition-all ${
+      className={`fixed top-0 inset-x-0 z-40 bg-glass-surface backdrop-blur-md backdrop-saturate-150 transition-all ${
         scrolled ? 'border-b border-border/80' : 'border-b border-border/40'
       }`}
     >
