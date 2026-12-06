@@ -121,7 +121,23 @@ def _check_and_trigger_due() -> None:
         for template in due_templates:
             log.info("Triggering scheduled run for template '%s' (ID %d)", template.name, template.id)
             # Create a run
-            from .routers.templates import _spec
+            from .routers.templates import _spec, active_notice_run
+
+            if (template.detail or {}).get("strategy") == "bank_notice":
+                template = db.get(Template, template.id, with_for_update=True, populate_existing=True)
+                if not template or not template.schedule_enabled or not template.next_run_at:
+                    db.rollback()
+                    continue
+                next_run_at = template.next_run_at
+                if next_run_at.tzinfo is None:
+                    next_run_at = next_run_at.replace(tzinfo=UTC)
+                if next_run_at > now:
+                    db.rollback()
+                    continue
+                if active_notice_run(db, template):
+                    template.next_run_at = compute_next_run(template.schedule, from_time=now)
+                    db.commit()
+                    continue
 
             run = Run(
                 template_id=template.id,

@@ -12,6 +12,7 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
+from pydantic import ValidationError
 from sqlalchemy import select, update
 
 from . import extractor
@@ -59,13 +60,14 @@ async def execute_run(run_id: int) -> None:
         db.commit()
         template_id = run.template_id
         spec = TemplateSpec.model_validate(run.spec)
+        staff_queue = bool(run.spec.get("notice_staff_queue"))
 
     result: dict = {"status": "failed"}
     try:
         with SessionLocal() as db:
             login_state = load_state(db, spec.login_profile_id)
             proxy = resolve(db, spec.proxy_id, spec.login_profile_id)
-        result = await _extract_with_retries(spec, run_id, template_id, login_state, proxy)
+        result = await _extract_with_retries(spec, run_id, template_id, login_state, proxy, staff_queue=staff_queue)
     except HTTPException as exc:  # e.g. the login profile was never logged in
         result["error"] = exc.detail
     except Exception as exc:  # never leave a run stuck in "running"
@@ -82,12 +84,11 @@ async def execute_run(run_id: int) -> None:
         run.finished_at = utcnow()
         template = db.get(Template, template_id)
         if template:
-            template_name = template.name or "Zenscrape"
-            if template.webhook_url:
-                webhook_url = template.webhook_url
+            template_name = template.name or template_name
+            webhook_url = template.webhook_url
         db.commit()
 
-    if result.get("status") == "done" and result.get("rows"):
+    if not staff_queue and result.get("status") == "done" and result.get("rows"):
         try:
             await asyncio.to_thread(sync_rows_to_skandx, result["rows"], source_portal=template_name)
         except Exception as exc:
@@ -111,7 +112,11 @@ def _bankeauctions_batch(spec: TemplateSpec, run_id: int, template_id: int) -> d
     cursor_found = False
     current_spec = spec.model_dump()
     for previous in history:
-        if previous.spec != current_spec:
+        try:
+            previous_spec = TemplateSpec.model_validate(previous.spec).model_dump()
+        except ValidationError:
+            continue
+        if previous_spec != current_spec:
             continue
         if not cursor_found:
             start_page = (previous.site or {}).get("bankeauctions_next_page", 1)
@@ -129,12 +134,46 @@ def _bankeauctions_batch(spec: TemplateSpec, run_id: int, template_id: int) -> d
     return {"start_page": max(1, int(start_page)), "cached_auctions": cache}
 
 
+def _notice_history(spec: TemplateSpec, run_id: int, template_id: int, staff_queue: bool) -> tuple[set[str], dict[str, int]]:
+    checked = set()
+    failed = {}
+    fields = [field.model_dump() for field in spec.fields]
+    pagination = spec.pagination.model_dump()
+    with SessionLocal() as db:
+        history = db.execute(
+            select(Run.id, Run.spec, Run.site, Run.rows).where(
+                Run.template_id == template_id, Run.id < run_id, Run.status == "done",
+            ).order_by(Run.id).execution_options(yield_per=50)
+        )
+        for previous_id, previous, site, rows in history:
+            detail = previous.get("detail") or {}
+            if (detail.get("strategy") != "bank_notice" or previous.get("url") != spec.url
+                    or previous.get("list_selector") != spec.list_selector
+                    or previous.get("pagination") != pagination or previous.get("fields") != fields
+                    or bool(previous.get("notice_staff_queue")) != staff_queue
+                    or detail.get("link_field") != spec.detail.link_field
+                    or bool(detail.get("baanknet_catalog")) != spec.detail.baanknet_catalog
+                    or detail.get("notice_detail_selector") != spec.detail.notice_detail_selector):
+                continue
+            site = site or {}
+            if "notice_checked_urls" in site:
+                checked.update(site["notice_checked_urls"])
+                failed.update({url: previous_id for url in site.get("notice_failed_urls", [])})
+            else:
+                checked.update(
+                    row["source_listing_url"] for row in (rows or []) if row.get("source_listing_url")
+                )
+    return checked, {url: run_id for url, run_id in failed.items() if url not in checked}
+
+
 async def _extract_with_retries(
-    spec: TemplateSpec, run_id: int, template_id: int, login_state: dict | None, proxy
+    spec: TemplateSpec, run_id: int, template_id: int, login_state: dict | None, proxy, *, staff_queue=False
 ) -> dict:
     """Try the run, waiting longer before each retry if the site blocks or fails."""
     using_login = login_state is not None
     batch = _bankeauctions_batch(spec, run_id, template_id)
+    if spec.detail and spec.detail.strategy == "bank_notice":
+        batch = {"notice_history": _notice_history(spec, run_id, template_id, staff_queue)}
 
     async def progress(text: str) -> None:
         _set_progress(run_id, text if attempt == 1 else f"{text} (attempt {attempt})")

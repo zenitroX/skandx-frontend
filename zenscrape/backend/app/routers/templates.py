@@ -1,4 +1,4 @@
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -138,10 +138,30 @@ def list_runs(template_id: int, db: Session = Depends(get_db)):
     ).all()
 
 
+def active_notice_run(db: Session, template: Template):
+    if (template.detail or {}).get("strategy") != "bank_notice":
+        return None
+    return db.scalar(select(Run).where(
+        Run.template_id == template.id, Run.status.in_(("pending", "running")),
+    ).order_by(Run.id.desc()).limit(1))
+
+
 @router.post("/{template_id}/runs", response_model=RunOut, status_code=202)
-def start_run(template_id: int, tasks: BackgroundTasks, db: Session = Depends(get_db)):
-    template = _get(db, template_id)
-    run = Run(template_id=template.id, spec=_spec(template).model_dump(), warnings=[])
+def start_run(template_id: int, tasks: BackgroundTasks, db: Session = Depends(get_db),
+              x_zs_staff_queue: bool = Header(False)):
+    template = db.get(Template, template_id, with_for_update=True)
+    if template is None:
+        raise HTTPException(404, "Template not found")
+    spec = _spec(template)
+    saved_spec = spec.model_dump()
+    staff_queue = bool(x_zs_staff_queue and spec.detail and spec.detail.strategy == "bank_notice")
+    if active := active_notice_run(db, template):
+        if bool(active.spec.get("notice_staff_queue")) != staff_queue:
+            raise HTTPException(409, "A notice batch for this template is already running.")
+        return active
+    if staff_queue:
+        saved_spec["notice_staff_queue"] = True
+    run = Run(template_id=template.id, spec=saved_spec, warnings=[])
     db.add(run)
     db.commit()
     tasks.add_task(execute_run, run.id)
