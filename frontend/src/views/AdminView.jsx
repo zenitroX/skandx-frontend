@@ -29,6 +29,9 @@ import {
   UserPlus,
   FileCheck2,
   Landmark,
+  ArrowUpRight,
+  ChevronsUpDown,
+  AlertTriangle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -108,7 +111,19 @@ const LEAD_STATUS_STYLE = {
   REQUEST_RECEIVED: 'border-info-border bg-info-soft text-info-foreground',
   CONTACTED: 'border-indigo-border bg-indigo-soft text-indigo-foreground',
   IN_PROGRESS: 'border-pending-border bg-pending-soft text-pending-foreground',
-  CLOSED: 'border-border bg-secondary text-muted-foreground',
+  CLOSED: 'border-neutral-border bg-neutral-soft text-neutral-foreground',
+};
+
+const PROPERTY_STATUS_VARIANT = {
+  PUBLISHED: 'verified',
+  PENDING_REVIEW: 'pending',
+  NEEDS_MANUAL_REVIEW: 'pending',
+  PENDING_STAFF_REVIEW: 'pending',
+  needs_review: 'pending',
+  PENDING_ADMIN_APPROVAL: 'info',
+  ARCHIVED: 'neutral',
+  HIDDEN: 'neutral',
+  REJECTED: 'danger',
 };
 
 const PROPERTY_STATUS_BADGE = {
@@ -117,10 +132,10 @@ const PROPERTY_STATUS_BADGE = {
   NEEDS_MANUAL_REVIEW: 'border-pending-border bg-pending-soft text-pending-foreground',
   PENDING_STAFF_REVIEW: 'border-pending-border bg-pending-soft text-pending-foreground',
   needs_review: 'border-pending-border bg-pending-soft text-pending-foreground',
-  PENDING_ADMIN_APPROVAL: 'border-indigo-border bg-indigo-soft text-indigo-foreground',
-  ARCHIVED: 'border-border bg-secondary text-muted-foreground',
-  HIDDEN: 'border-border bg-secondary text-muted-foreground',
-  REJECTED: 'border-destructive-border bg-destructive-soft text-destructive',
+  PENDING_ADMIN_APPROVAL: 'border-info-border bg-info-soft text-info-foreground',
+  ARCHIVED: 'border-neutral-border bg-neutral-soft text-neutral-foreground',
+  HIDDEN: 'border-neutral-border bg-neutral-soft text-neutral-foreground',
+  REJECTED: 'border-destructive-border bg-destructive-soft text-destructive-soft-foreground',
 };
 
 const SCRAPE_RUN_STATUS_BADGE = {
@@ -129,7 +144,7 @@ const SCRAPE_RUN_STATUS_BADGE = {
   queued: 'border-info-border bg-info-soft text-info-foreground',
   blocked: 'border-pending-border bg-pending-soft text-pending-foreground',
   login_required: 'border-pending-border bg-pending-soft text-pending-foreground',
-  failed: 'border-destructive-border bg-destructive-soft text-destructive',
+  failed: 'border-destructive-border bg-destructive-soft text-destructive-soft-foreground',
 };
 
 export default function AdminView({
@@ -641,44 +656,205 @@ export default function AdminView({
     }
   };
 
+  const adminTextareaClass =
+    'flex w-full rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground shadow-xs transition-[color,border-color,box-shadow] placeholder:text-muted-foreground hover:border-border-strong focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/20 outline-none';
+
+  const openEditPropertyModal = (prop) => {
+    const legalOk = prop.verificationDimensions?.legal_title_checked?.status === 'COMPLETED';
+    setPreviewTab('photos');
+    setPreviewImgIdx(0);
+    setEditingProperty({
+      ...prop,
+      legalCheckOk: legalOk,
+      reviewNotes: prop.reviewNotes || '',
+      imagesText: Array.isArray(prop.images) ? prop.images.join('\n') : '',
+      docsText: Array.isArray(prop.docs) ? prop.docs.join('\n') : '',
+    });
+  };
+
+  const resetAdminFilters = () => {
+    setAdminFilters({
+      bank: 'ALL',
+      type: 'ALL',
+      district: 'ALL',
+      budget: 'ALL',
+      sort: 'default',
+    });
+  };
+
   const navItems = isSuperAdmin
     ? [
         { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-        { id: 'verification', label: 'Admin Approval', icon: ShieldCheck },
-        { id: 'published', label: 'Published Properties', icon: CheckCircle2 },
-        { id: 'leads', label: 'Buyer Leads', icon: Users },
+        {
+          id: 'verification',
+          label: 'Admin Approval',
+          icon: ShieldCheck,
+          count: adminApprovalProperties.length,
+          attention: adminApprovalProperties.length > 0,
+        },
+        {
+          id: 'published',
+          label: 'Published Properties',
+          icon: CheckCircle2,
+          count: publishedProperties.length,
+        },
+        { id: 'leads', label: 'Buyer Leads', icon: Users, count: leads.length },
         { id: 'team', label: 'Staff & Team', icon: UserPlus },
-        { id: 'scrapers', label: 'Crawler', icon: Terminal },
+        { id: 'scrapers', label: 'Crawler', icon: Terminal, live: hasActiveRun },
       ]
     : [
         { id: 'staff-candidates', label: 'Imported Candidates', icon: FileText },
-        { id: 'verification', label: 'Staff Verification', icon: FileCheck2 },
-        { id: 'leads', label: 'Buyer Leads', icon: Users },
+        {
+          id: 'verification',
+          label: 'Staff Verification',
+          icon: FileCheck2,
+          count: staffPendingProperties.length,
+          attention: staffPendingProperties.length > 0,
+        },
+        { id: 'leads', label: 'Buyer Leads', icon: Users, count: leads.length },
         { id: 'profile', label: 'My Profile', icon: User },
       ];
 
   const kpiCards = [
-    { label: 'Admin Approval Queue', value: adminApprovalProperties.length, targetTab: 'verification' },
-    { label: 'Staff Verification Pending', value: staffPendingProperties.length, targetTab: 'verification' },
-    { label: 'Published Live', value: publishedProperties.length, targetTab: 'published' },
-    { label: 'Buyer Leads', value: leads.length, targetTab: 'leads' },
+    {
+      label: 'Admin Approval Queue',
+      value: adminApprovalProperties.length,
+      helper:
+        adminApprovalProperties.length > 0
+          ? 'Awaiting final publish sign-off'
+          : 'No notices awaiting approval',
+      targetTab: 'verification',
+      targetQueue: 'admin_approval',
+      icon: ShieldCheck,
+      iconTone:
+        adminApprovalProperties.length > 0
+          ? 'border-brand-amber-border bg-brand-amber-soft text-brand-amber-foreground'
+          : 'border-border bg-secondary text-muted-foreground',
+    },
+    {
+      label: 'Staff Verification Pending',
+      value: staffPendingProperties.length,
+      helper: 'In legal & notice verification',
+      targetTab: 'verification',
+      targetQueue: 'staff_pending',
+      icon: FileCheck2,
+      iconTone: 'border-brand-dusty-border bg-brand-dusty-soft text-indigo-foreground',
+    },
+    {
+      label: 'Published Live',
+      value: publishedProperties.length,
+      helper: 'Active on buyer marketplace',
+      targetTab: 'published',
+      icon: CheckCircle2,
+      iconTone: 'border-brand-navy-border bg-brand-navy-soft text-brand-navy',
+    },
+    {
+      label: 'Buyer Leads',
+      value: leads.length,
+      helper: 'Total inquiries & requests',
+      targetTab: 'leads',
+      icon: Users,
+      iconTone: 'border-brand-beige-border bg-brand-beige text-brand-beige-foreground',
+    },
   ];
 
+  const officerInitials = (adminSession?.name || 'CA').slice(0, 2).toUpperCase();
+  const officerName =
+    adminSession?.name || (isSuperAdmin ? 'Chief Auction Officer' : 'Verification Staff');
+  const officerRoleLabel = isSuperAdmin ? 'Business Admin' : userRole;
+
+  const renderProfileDropdownContent = (side = 'top', align = 'start') => (
+    <DropdownMenuContent side={side} align={align} className="w-60">
+      <div className="flex items-center gap-3 px-2.5 py-2">
+        <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-navy-solid text-xs font-semibold text-brand-navy-solid-foreground">
+          {officerInitials}
+        </div>
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-foreground truncate">{officerName}</p>
+          <p className="text-xs text-muted-foreground truncate">
+            @{adminSession?.username || 'admin'}
+          </p>
+        </div>
+      </div>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem onClick={() => setActiveTab('profile')} className="gap-2.5 rounded-md py-2">
+        <User className="size-4 text-muted-foreground" />
+        <span>Profile</span>
+      </DropdownMenuItem>
+      {onAdminLogout && (
+        <DropdownMenuItem
+          variant="destructive"
+          onClick={onAdminLogout}
+          className="gap-2.5 rounded-md py-2"
+        >
+          <LogOut className="size-4" />
+          <span>Log out</span>
+        </DropdownMenuItem>
+      )}
+    </DropdownMenuContent>
+  );
+
   return (
-    <div className={isSuperAdmin
-      ? 'bg-background text-foreground grid lg:grid-cols-[220px_1fr] lg:h-[calc(100dvh-3rem)] lg:overflow-hidden'
-      : 'staff-desk staff-console-layout grid lg:h-[calc(100dvh-3rem)] lg:overflow-hidden'}>
-      {/* Left Vertical Navigation Sidebar (Non-scrollable / Locked) */}
-      <aside className={isSuperAdmin
-        ? 'border-b lg:border-b-0 lg:border-r border-border bg-card flex flex-col justify-between lg:h-full lg:overflow-hidden'
-        : 'staff-console-sidebar'}>
-        {!isSuperAdmin && <div className="staff-console-brand"><Landmark size={20} aria-hidden="true" /> SKANDX</div>}
-        <div className="p-3 space-y-3">
-          <div className="px-2">
-            <p className={isSuperAdmin ? 'text-[11px] font-semibold uppercase tracking-wider text-muted-foreground' : 'staff-sidebar-label'}>
+    <div
+      className={
+        isSuperAdmin
+          ? 'bg-background text-foreground grid lg:grid-cols-[240px_1fr] lg:h-[calc(100dvh-3rem)] lg:overflow-hidden'
+          : 'staff-desk staff-console-layout grid lg:h-[calc(100dvh-3rem)] lg:overflow-hidden'
+      }
+    >
+      {/* Left Vertical Navigation Sidebar (Non-scrollable / Locked on Desktop) */}
+      <aside
+        className={
+          isSuperAdmin
+            ? 'border-b lg:border-b-0 lg:border-r border-sidebar-border bg-sidebar-bg flex flex-col justify-between lg:h-full lg:overflow-hidden'
+            : 'staff-console-sidebar'
+        }
+      >
+        <div className="min-w-0">
+          {!isSuperAdmin && (
+            <div className="staff-console-brand">
+              <Landmark size={20} aria-hidden="true" /> SKANDX
+            </div>
+          )}
+          <div className="p-3 space-y-2.5">
+          <div className="flex items-center justify-between gap-2 px-2">
+            <p
+              className={
+                isSuperAdmin
+                  ? 'text-[11px] font-semibold uppercase tracking-wider text-muted-foreground'
+                  : 'staff-sidebar-label'
+              }
+            >
               {isSuperAdmin ? 'Operations' : 'Pipeline'}
             </p>
+            <div className="flex items-center gap-1.5 lg:hidden">
+              {onSwitchToCustomer && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-xs"
+                  onClick={onSwitchToCustomer}
+                  aria-label="Open customer site"
+                  title="Customer Site"
+                >
+                  <ExternalLink className="size-3.5" />
+                </Button>
+              )}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label="Open officer menu"
+                    className="flex size-7 cursor-pointer items-center justify-center rounded-full bg-brand-navy-solid text-[11px] font-semibold text-brand-navy-solid-foreground shadow-xs"
+                  >
+                    {officerInitials}
+                  </button>
+                </DropdownMenuTrigger>
+                {renderProfileDropdownContent('bottom', 'end')}
+              </DropdownMenu>
+            </div>
           </div>
+
           <nav className="flex flex-wrap gap-1 lg:flex-col" aria-label="Admin sections">
             {navItems.map((item) => {
               const Icon = item.icon;
@@ -689,28 +865,72 @@ export default function AdminView({
                   type="button"
                   onClick={() => setActiveTab(item.id)}
                   aria-current={active ? 'page' : undefined}
-                  className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors ${
-                    active
-                      ? 'bg-secondary text-foreground font-semibold'
-                      : 'font-medium text-muted-foreground hover:bg-secondary/60 hover:text-foreground'
-                  }`}
+                  className={
+                    isSuperAdmin
+                      ? `relative flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors cursor-pointer lg:w-full ${
+                          active
+                            ? 'bg-sidebar-item-active-bg text-sidebar-item-active-fg font-semibold lg:before:absolute lg:before:left-0 lg:before:top-1.5 lg:before:bottom-1.5 lg:before:w-[3px] lg:before:rounded-r-full lg:before:bg-primary'
+                            : 'font-medium text-muted-foreground hover:bg-sidebar-item-hover hover:text-foreground'
+                        }`
+                      : `flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors lg:w-full ${
+                          active ? 'font-semibold' : 'font-medium'
+                        }`
+                  }
                 >
-                  <Icon className="size-4 shrink-0" />
-                  <span className="whitespace-nowrap truncate">{item.label}</span>
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <Icon
+                      className={`size-4 shrink-0 ${
+                        isSuperAdmin
+                          ? active
+                            ? 'text-primary'
+                            : 'text-brand-dusty-hover'
+                          : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span className="whitespace-nowrap truncate">{item.label}</span>
+                  </span>
+                  {item.attention && item.count > 0 ? (
+                    <span className="ml-auto inline-flex items-center rounded-full border border-brand-amber-border bg-brand-amber-soft px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums text-brand-amber-foreground">
+                      {item.count}
+                    </span>
+                  ) : typeof item.count === 'number' ? (
+                    <span
+                      className={`ml-auto inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-medium leading-none tabular-nums ${
+                        isSuperAdmin
+                          ? active
+                            ? 'bg-card/85 text-sidebar-item-active-fg'
+                            : 'bg-secondary text-muted-foreground'
+                          : 'bg-secondary/80 text-secondary-foreground'
+                      }`}
+                    >
+                      {item.count}
+                    </span>
+                  ) : item.live ? (
+                    <span
+                      className="ml-auto size-2 rounded-full bg-verified animate-pulse"
+                      aria-label="Crawler running"
+                    />
+                  ) : null}
                 </button>
               );
             })}
           </nav>
+          </div>
         </div>
 
-        <div className="hidden lg:block border-t border-border p-3 space-y-1.5">
+        <div className="hidden lg:block border-t border-sidebar-border p-3 space-y-2">
           {onSwitchToCustomer && (
             <button
               type="button"
               onClick={onSwitchToCustomer}
-              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-muted-foreground hover:bg-secondary/60 hover:text-foreground transition-colors"
+              className={
+                isSuperAdmin
+                  ? 'flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium text-muted-foreground hover:bg-sidebar-item-hover hover:text-foreground transition-colors'
+                  : 'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors'
+              }
             >
-              <ExternalLink className="size-4 shrink-0" />
+              <ExternalLink className="size-4 shrink-0 text-brand-dusty-hover" aria-hidden="true" />
               <span>Customer Site</span>
             </button>
           )}
@@ -718,173 +938,318 @@ export default function AdminView({
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 bg-secondary/40 hover:bg-secondary/70 transition-colors text-left"
+                className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg border border-border/80 bg-card-subtle px-2.5 py-2 text-left transition-colors hover:border-border-strong hover:bg-sidebar-item-hover"
               >
-                <div className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-card text-xs font-semibold text-foreground">
-                  {(adminSession?.name || 'CA').slice(0, 2).toUpperCase()}
+                <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-navy-solid text-xs font-semibold text-brand-navy-solid-foreground">
+                  {officerInitials}
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-semibold text-foreground truncate">
-                    {adminSession?.name || (isSuperAdmin ? 'Chief Auction Officer' : 'Verification Staff')}
+                    {officerName}
                   </p>
                   <p className="text-[11px] text-muted-foreground truncate">
-                    {isSuperAdmin ? 'Business Admin' : userRole}
+                    {officerRoleLabel}
                   </p>
                 </div>
+                <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent side="top" align="start" className="w-60 rounded-xl p-1.5">
-              <div className="flex items-center gap-3 px-2.5 py-2">
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-foreground">
-                  {(adminSession?.name || 'CA').slice(0, 2).toUpperCase()}
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-foreground truncate">
-                    {adminSession?.name || 'Chief Auction Officer'}
-                  </p>
-                  <p className="text-xs text-muted-foreground truncate">
-                    @{adminSession?.username || 'admin'}
-                  </p>
-                </div>
-              </div>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onClick={() => setActiveTab('profile')}
-                className="gap-2.5 rounded-lg py-2"
-              >
-                <User className="size-4 text-muted-foreground" />
-                <span>Profile</span>
-              </DropdownMenuItem>
-              {onAdminLogout && (
-                <DropdownMenuItem
-                  onClick={onAdminLogout}
-                  className="gap-2.5 rounded-lg py-2"
-                >
-                  <LogOut className="size-4 text-muted-foreground" />
-                  <span>Log out</span>
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
+            {renderProfileDropdownContent('top', 'start')}
           </DropdownMenu>
         </div>
       </aside>
 
       {/* Right Main Content (Scrollable) */}
-      <div className={isSuperAdmin
-        ? 'p-4 sm:p-5 lg:p-6 space-y-5 min-w-0 lg:h-full lg:overflow-y-auto overscroll-y-contain'
-        : 'staff-console-main space-y-5 lg:h-full lg:overflow-y-auto overscroll-y-contain'}>
+      <div
+        className={
+          isSuperAdmin
+            ? 'p-4 sm:p-6 lg:p-7 space-y-6 min-w-0 lg:h-full lg:overflow-y-auto overscroll-y-contain'
+            : 'staff-console-main space-y-5 lg:h-full lg:overflow-y-auto overscroll-y-contain'
+        }
+      >
         {!isSuperAdmin && (
           <header className="staff-console-top">
             <span>Staff Workflow / {navItems.find(({ id }) => id === activeTab)?.label}</span>
             <span className="staff-console-account">
-              <span className="staff-avatar" aria-hidden="true">{(adminSession?.name || adminSession?.email || 'S').charAt(0).toUpperCase()}</span>
+              <span className="staff-avatar" aria-hidden="true">
+                {(adminSession?.name || adminSession?.email || 'S').charAt(0).toUpperCase()}
+              </span>
               {adminSession?.name || adminSession?.email}
             </span>
           </header>
         )}
+
         {activeTab === 'dashboard' && (
-          <div className="border-b border-border pb-4">
-            <h1 className="font-serif text-3xl font-medium text-foreground">
-              Admin Operations Desk
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Review OCR-extracted auction notices, manage live listings, and monitor scraper runs.
-            </p>
+          <div className="fintech-section-header flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-widest text-indigo-foreground mb-1">
+                SKANDX Operations
+              </p>
+              <h1 className="font-serif text-2xl sm:text-3xl font-medium tracking-tight text-foreground">
+                Admin Operations Desk
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Review OCR-extracted auction notices, manage live listings, and monitor scraper runs.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              {adminApprovalProperties.length > 0 ? (
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setQueueFilter('admin_approval');
+                    setActiveTab('verification');
+                  }}
+                >
+                  <ShieldCheck className="size-3.5" />
+                  Review Pending ({adminApprovalProperties.length})
+                </Button>
+              ) : (
+                <Button variant="outline" size="sm" onClick={() => setActiveTab('published')}>
+                  <CheckCircle2 className="size-3.5 text-verified" />
+                  View Live Listings
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'verification' && (
+          <div className="fintech-section-header flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-widest text-indigo-foreground mb-1">
+                Operations / Verification
+              </p>
+              <h1 className="font-serif text-2xl sm:text-3xl font-medium tracking-tight text-foreground">
+                {isSuperAdmin ? 'Admin Approval Queue' : 'Staff Verification Queue'}
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {isSuperAdmin
+                  ? 'Review properties verified by Staff (legal & detail check), then Publish to live site or Hold/Reject.'
+                  : 'Verify scraped notices, fix property details, complete Legal & Document Check, and send to Admin.'}
+              </p>
+            </div>
+            <Badge
+              variant={
+                (isSuperAdmin ? adminApprovalProperties.length : staffPendingProperties.length) > 0
+                  ? 'pending'
+                  : 'neutral'
+              }
+              className="tabular-nums"
+            >
+              <span className="fintech-badge-dot" aria-hidden="true" />
+              {isSuperAdmin
+                ? `${adminApprovalProperties.length} Ready for Admin`
+                : `${staffPendingProperties.length} Pending Check`}
+            </Badge>
+          </div>
+        )}
+
+        {activeTab === 'published' && (
+          <div className="fintech-section-header flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-widest text-indigo-foreground mb-1">
+                Operations / Inventory
+              </p>
+              <h1 className="font-serif text-2xl sm:text-3xl font-medium tracking-tight text-foreground">
+                Published Properties
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Live listings visible on the customer marketplace.
+              </p>
+            </div>
+            <Badge variant="verified" className="tabular-nums">
+              <span className="fintech-badge-dot" aria-hidden="true" />
+              {filteredPublished.length} Published
+            </Badge>
           </div>
         )}
 
         <div className="space-y-5 min-w-0">
-            {/* TAB 0: DASHBOARD OVERVIEW */}
-            {activeTab === 'dashboard' && (
-              <div className="space-y-6">
-                <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                  {kpiCards.map((item) => (
+          {/* TAB 0: DASHBOARD OVERVIEW */}
+          {activeTab === 'dashboard' && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                {kpiCards.map((item) => {
+                  const KpiIcon = item.icon;
+                  return (
                     <button
                       key={item.label}
                       type="button"
-                      onClick={() => setActiveTab(item.targetTab)}
-                      className="rounded-md border border-border bg-card px-4 py-3.5 text-left transition-colors hover:border-foreground/30 hover:bg-secondary/30"
+                      onClick={() => {
+                        if (item.targetQueue) setQueueFilter(item.targetQueue);
+                        setActiveTab(item.targetTab);
+                      }}
+                      className="fintech-kpi-card group flex cursor-pointer flex-col justify-between gap-3 p-4 sm:p-5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        {item.label}
-                      </p>
-                      <p className="tabular-nums font-serif text-2xl font-medium text-foreground mt-1">
+                      <div className="flex items-start justify-between gap-3">
+                        <p className="text-xs font-medium text-muted-foreground leading-snug">
+                          {item.label}
+                        </p>
+                        <span
+                          className={`flex size-8 shrink-0 items-center justify-center rounded-lg border ${item.iconTone}`}
+                        >
+                          <KpiIcon className="size-4" aria-hidden="true" />
+                        </span>
+                      </div>
+                      <p className="tabular-nums text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
                         {item.value}
                       </p>
+                      <div className="flex items-center justify-between gap-2 pt-0.5">
+                        <span className="text-[11px] text-muted-foreground truncate">
+                          {item.helper}
+                        </span>
+                        <ArrowUpRight
+                          className="size-3.5 shrink-0 text-muted-foreground opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary group-hover:opacity-100"
+                          aria-hidden="true"
+                        />
+                      </div>
                     </button>
-                  ))}
-                </div>
+                  );
+                })}
+              </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                  <Card className="rounded-lg py-0 gap-0 overflow-hidden">
-                    <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
-                      <h2 className="font-serif text-lg font-medium text-foreground">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <Card className="py-0 gap-0 overflow-hidden">
+                  <div className="fintech-toolbar flex items-center justify-between gap-3 px-5 py-3.5">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <h2 className="font-serif text-lg font-medium text-foreground truncate">
                         Verification Queue Snapshot
                       </h2>
-                      <Button variant="ghost" size="xs" onClick={() => setActiveTab('verification')}>
-                        View all
-                      </Button>
+                      <Badge
+                        variant={pendingProperties.length > 0 ? 'pending' : 'neutral'}
+                        className="tabular-nums"
+                      >
+                        {pendingProperties.length}
+                      </Badge>
                     </div>
-                    <CardContent className="p-4">
-                      {pendingProperties.length === 0 ? (
-                        <p className="py-6 text-center text-xs text-muted-foreground">
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      onClick={() => setActiveTab('verification')}
+                      className="shrink-0 text-brand-dusty-hover hover:text-brand-navy"
+                    >
+                      View all
+                      <ChevronRight className="size-3.5" />
+                    </Button>
+                  </div>
+                  <CardContent className="p-0">
+                    {pendingProperties.length === 0 ? (
+                      <div className="flex flex-col items-center justify-center gap-2 py-10 px-4 text-center">
+                        <span className="flex size-9 items-center justify-center rounded-full bg-brand-beige text-brand-beige-foreground">
+                          <CheckCircle2 className="size-4" aria-hidden="true" />
+                        </span>
+                        <p className="text-xs font-medium text-muted-foreground">
                           Verification queue is clear.
                         </p>
-                      ) : (
-                        <div className="divide-y divide-border">
-                          {pendingProperties.slice(0, 5).map((p) => (
-                            <div key={p.id} className="flex items-center justify-between gap-3 py-2.5 text-xs">
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-border">
+                        {pendingProperties.slice(0, 5).map((p) => {
+                          const statusKey = p.status || 'PENDING_REVIEW';
+                          return (
+                            <div
+                              key={p.id}
+                              className="flex items-center justify-between gap-3 px-5 py-3 text-xs transition-colors hover:bg-surface-hover/75"
+                            >
                               <div className="min-w-0">
-                                <p className="font-medium text-foreground truncate">{p.title}</p>
-                                <p className="text-muted-foreground truncate">{formatLocation(p.locality)}</p>
+                                <p className="text-[13px] font-medium text-foreground truncate">
+                                  {p.title}
+                                </p>
+                                <p className="mt-0.5 text-muted-foreground truncate">
+                                  {formatLocation(p.locality)}
+                                  {p.bank ? ` · ${p.bank}` : ''}
+                                </p>
                               </div>
-                              <span className="shrink-0 font-semibold tabular-nums text-foreground">
-                                {formatPriceShort(p.reserve)}
-                              </span>
+                              <div className="flex items-center gap-2.5 shrink-0">
+                                <Badge
+                                  variant={PROPERTY_STATUS_VARIANT[statusKey] || 'pending'}
+                                  className="hidden sm:inline-flex text-[10px]"
+                                >
+                                  <span className="fintech-badge-dot" aria-hidden="true" />
+                                  {statusKey}
+                                </Badge>
+                                <span className="font-semibold tabular-nums text-[13px] text-foreground">
+                                  {formatPriceShort(p.reserve)}
+                                </span>
+                              </div>
                             </div>
-                          ))}
-                        </div>
-                      )}
-                    </CardContent>
-                  </Card>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
 
-                  <Card className="rounded-lg py-0 gap-0 overflow-hidden">
-                    <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
-                      <h2 className="font-serif text-lg font-medium text-foreground">
+                <Card className="py-0 gap-0 overflow-hidden">
+                  <div className="fintech-toolbar flex items-center justify-between gap-3 px-5 py-3.5">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <h2 className="font-serif text-lg font-medium text-foreground truncate">
                         Recent Published Listings
                       </h2>
-                      <Button variant="ghost" size="xs" onClick={() => setActiveTab('published')}>
-                        View all
-                      </Button>
+                      <Badge variant="verified" className="tabular-nums">
+                        {publishedProperties.length}
+                      </Badge>
                     </div>
-                    <CardContent className="p-4">
-                      {publishedProperties.length === 0 ? (
-                        <p className="py-6 text-center text-xs text-muted-foreground">
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      onClick={() => setActiveTab('published')}
+                      className="shrink-0 text-brand-dusty-hover hover:text-brand-navy"
+                    >
+                      View all
+                      <ChevronRight className="size-3.5" />
+                    </Button>
+                  </div>
+                  <CardContent className="p-0">
+                    {publishedProperties.length === 0 ? (
+                      <div className="flex flex-col items-center justify-center gap-2 py-10 px-4 text-center">
+                        <span className="flex size-9 items-center justify-center rounded-full bg-brand-beige text-brand-beige-foreground">
+                          <Building2 className="size-4" aria-hidden="true" />
+                        </span>
+                        <p className="text-xs font-medium text-muted-foreground">
                           No published listings yet.
                         </p>
-                      ) : (
-                        <div className="divide-y divide-border">
-                          {publishedProperties.slice(0, 5).map((p) => (
-                            <div key={p.id} className="flex items-center justify-between gap-3 py-2.5 text-xs">
-                              <div className="min-w-0">
-                                <p className="font-medium text-foreground truncate">{p.title}</p>
-                                <p className="text-muted-foreground truncate">{p.bank}</p>
-                              </div>
-                              <span className="shrink-0 font-semibold tabular-nums text-foreground">
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-border">
+                        {publishedProperties.slice(0, 5).map((p) => (
+                          <div
+                            key={p.id}
+                            className="flex items-center justify-between gap-3 px-5 py-3 text-xs transition-colors hover:bg-surface-hover/75"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-[13px] font-medium text-foreground truncate">
+                                {p.title}
+                              </p>
+                              <p className="mt-0.5 text-muted-foreground truncate">
+                                {p.bank}
+                                {p.locality ? ` · ${formatLocation(p.locality)}` : ''}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2.5 shrink-0">
+                              <Badge variant="verified" className="hidden sm:inline-flex text-[10px]">
+                                <span className="fintech-badge-dot" aria-hidden="true" />
+                                Live
+                              </Badge>
+                              <span className="font-semibold tabular-nums text-[13px] text-foreground">
                                 {formatPriceShort(p.reserve)}
                               </span>
                             </div>
-                          ))}
-                        </div>
-                      )}
-                    </CardContent>
-                  </Card>
-                </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
               </div>
-            )}
-            {/* Search & Filter Bar for Queue & Published Tabs */}
-            {(activeTab === 'verification' || activeTab === 'published') && (
-              <div className="relative flex items-center gap-2">
+            </div>
+          )}
+
+          {/* Search & Filter Bar for Queue & Published Tabs */}
+          {(activeTab === 'verification' || activeTab === 'published') && (
+            <div className="space-y-2.5">
+              <div className="relative flex flex-col sm:flex-row sm:items-center gap-2.5">
                 <div className="relative flex-1">
                   <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
@@ -898,20 +1263,20 @@ export default function AdminView({
                       type="button"
                       onClick={() => setSearchQuery('')}
                       aria-label="Clear search"
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
                     >
                       <X className="size-4" />
                     </button>
                   )}
                 </div>
 
-                <div className="relative">
+                <div className="relative self-start sm:self-auto">
                   <Button
                     type="button"
-                    variant={activeFilterCount > 0 ? 'default' : 'outline'}
+                    variant={activeFilterCount > 0 ? 'soft' : 'outline'}
                     size="default"
                     onClick={() => setFilterOpen((prev) => !prev)}
-                    className="gap-2 bg-card text-foreground border-border hover:bg-secondary/60"
+                    className="gap-2"
                   >
                     <SlidersHorizontal className="size-4" />
                     <span>Filter</span>
@@ -923,23 +1288,15 @@ export default function AdminView({
                   </Button>
 
                   {filterOpen && (
-                    <div className="absolute right-0 top-full mt-2 z-30 w-80 rounded-xl border border-border bg-card p-4 space-y-3.5">
+                    <div className="absolute right-0 top-full mt-2 z-30 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-popover p-4 text-popover-foreground shadow-[var(--shadow-popover)] space-y-3.5">
                       <div className="flex items-center justify-between border-b border-border pb-2.5">
                         <p className="text-sm font-semibold text-foreground">Filter Listings</p>
                         <div className="flex items-center gap-2">
                           {activeFilterCount > 0 && (
                             <button
                               type="button"
-                              onClick={() =>
-                                setAdminFilters({
-                                  bank: 'ALL',
-                                  type: 'ALL',
-                                  district: 'ALL',
-                                  budget: 'ALL',
-                                  sort: 'default',
-                                })
-                              }
-                              className="text-xs font-medium text-muted-foreground hover:text-foreground"
+                              onClick={resetAdminFilters}
+                              className="text-xs font-medium text-brand-dusty-hover hover:text-brand-navy cursor-pointer"
                             >
                               Reset
                             </button>
@@ -948,7 +1305,7 @@ export default function AdminView({
                             type="button"
                             onClick={() => setFilterOpen(false)}
                             aria-label="Close filter popup"
-                            className="text-muted-foreground hover:text-foreground"
+                            className="rounded p-0.5 text-muted-foreground hover:text-foreground cursor-pointer"
                           >
                             <X className="size-4" />
                           </button>
@@ -956,28 +1313,34 @@ export default function AdminView({
                       </div>
 
                       <div className="space-y-1">
-                        <Label htmlFor="admin-filter-bank" className="text-xs">Bank</Label>
+                        <Label htmlFor="admin-filter-bank" className="text-xs">
+                          Bank
+                        </Label>
                         <select
                           id="admin-filter-bank"
                           value={adminFilters.bank}
                           onChange={(e) => setAdminFilters((f) => ({ ...f, bank: e.target.value }))}
-                          className="flex h-8 w-full rounded-md border border-input bg-transparent px-2.5 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                          className="flex h-8 w-full rounded-md border border-input bg-card px-2.5 text-xs text-foreground shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&>option]:bg-card [&>option]:text-foreground"
                         >
                           <option value="ALL">All Banks</option>
                           {bankOptions.map((b) => (
-                            <option key={b} value={b}>{b}</option>
+                            <option key={b} value={b}>
+                              {b}
+                            </option>
                           ))}
                         </select>
                       </div>
 
                       <div className="grid grid-cols-2 gap-2.5">
                         <div className="space-y-1">
-                          <Label htmlFor="admin-filter-type" className="text-xs">Asset Type</Label>
+                          <Label htmlFor="admin-filter-type" className="text-xs">
+                            Asset Type
+                          </Label>
                           <select
                             id="admin-filter-type"
                             value={adminFilters.type}
                             onChange={(e) => setAdminFilters((f) => ({ ...f, type: e.target.value }))}
-                            className="flex h-8 w-full rounded-md border border-input bg-transparent px-2.5 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                            className="flex h-8 w-full rounded-md border border-input bg-card px-2.5 text-xs text-foreground shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&>option]:bg-card [&>option]:text-foreground"
                           >
                             <option value="ALL">All Types</option>
                             <option value="residential">Residential</option>
@@ -987,16 +1350,22 @@ export default function AdminView({
                           </select>
                         </div>
                         <div className="space-y-1">
-                          <Label htmlFor="admin-filter-district" className="text-xs">District</Label>
+                          <Label htmlFor="admin-filter-district" className="text-xs">
+                            District
+                          </Label>
                           <select
                             id="admin-filter-district"
                             value={adminFilters.district}
-                            onChange={(e) => setAdminFilters((f) => ({ ...f, district: e.target.value }))}
-                            className="flex h-8 w-full rounded-md border border-input bg-transparent px-2.5 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                            onChange={(e) =>
+                              setAdminFilters((f) => ({ ...f, district: e.target.value }))
+                            }
+                            className="flex h-8 w-full rounded-md border border-input bg-card px-2.5 text-xs text-foreground shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&>option]:bg-card [&>option]:text-foreground"
                           >
                             <option value="ALL">All Districts</option>
                             {districtOptions.map((d) => (
-                              <option key={d} value={d}>{d}</option>
+                              <option key={d} value={d}>
+                                {d}
+                              </option>
                             ))}
                           </select>
                         </div>
@@ -1004,12 +1373,16 @@ export default function AdminView({
 
                       <div className="grid grid-cols-2 gap-2.5">
                         <div className="space-y-1">
-                          <Label htmlFor="admin-filter-budget" className="text-xs">Reserve Price</Label>
+                          <Label htmlFor="admin-filter-budget" className="text-xs">
+                            Reserve Price
+                          </Label>
                           <select
                             id="admin-filter-budget"
                             value={adminFilters.budget}
-                            onChange={(e) => setAdminFilters((f) => ({ ...f, budget: e.target.value }))}
-                            className="flex h-8 w-full rounded-md border border-input bg-transparent px-2.5 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                            onChange={(e) =>
+                              setAdminFilters((f) => ({ ...f, budget: e.target.value }))
+                            }
+                            className="flex h-8 w-full rounded-md border border-input bg-card px-2.5 text-xs text-foreground shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&>option]:bg-card [&>option]:text-foreground"
                           >
                             <option value="ALL">Any Budget</option>
                             <option value="under25">Under ₹25L</option>
@@ -1019,12 +1392,14 @@ export default function AdminView({
                           </select>
                         </div>
                         <div className="space-y-1">
-                          <Label htmlFor="admin-filter-sort" className="text-xs">Sort By</Label>
+                          <Label htmlFor="admin-filter-sort" className="text-xs">
+                            Sort By
+                          </Label>
                           <select
                             id="admin-filter-sort"
                             value={adminFilters.sort}
                             onChange={(e) => setAdminFilters((f) => ({ ...f, sort: e.target.value }))}
-                            className="flex h-8 w-full rounded-md border border-input bg-transparent px-2.5 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                            className="flex h-8 w-full rounded-md border border-input bg-card px-2.5 text-xs text-foreground shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&>option]:bg-card [&>option]:text-foreground"
                           >
                             <option value="default">Default Order</option>
                             <option value="scraped-desc">Latest Scraped</option>
@@ -1037,309 +1412,403 @@ export default function AdminView({
                   )}
                 </div>
               </div>
-            )}
 
-            {/* TAB 1: VERIFICATION QUEUE (Staff) / ADMIN APPROVAL QUEUE (Admin) */}
-            {activeTab === 'staff-candidates' && !isSuperAdmin && (
-              <div className="staff-console-body"><StaffWorkspace readOnly={!canReviewCandidates} onConfirmed={async () => {
-                await onCandidateConfirmed?.();
-                setQueueFilter('staff_pending');
-                setActiveTab('verification');
-              }} /></div>
-            )}
-            {activeTab === 'verification' && queueFilter === 'staff_pending' && isSuperAdmin && (
-              <StaffWorkspace allowAll onConfirmed={onCandidateConfirmed} />
-            )}
-            {activeTab === 'verification' && (
-              <Card className="rounded-lg py-0 gap-0 overflow-hidden">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
-                  <div>
-                    <h2 className="font-serif text-xl font-medium text-foreground">
-                      {isSuperAdmin ? 'Admin Approval Queue' : 'Staff Verification Queue'}
-                    </h2>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      {isSuperAdmin
-                        ? 'Review properties verified by Staff (legal & detail check), then Publish to live site or Hold/Reject.'
-                        : 'Verify scraped notices, fix property details, complete Legal & Document Check, and send to Admin.'}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {(isSuperAdmin
-                      ? [
-                          { id: 'admin_approval', label: `Ready for Admin (${adminApprovalProperties.length})` },
-                          { id: 'staff_pending', label: `With Staff (${staffPendingProperties.length})` },
-                          { id: 'held', label: `Held / Rejected (${heldRejectedProperties.length})` },
-                          { id: 'all', label: `All (${pendingProperties.length})` },
-                        ]
-                      : [
-                          { id: 'staff_pending', label: `Pending Check (${staffPendingProperties.length})` },
-                          { id: 'admin_approval', label: `Sent to Admin (${adminApprovalProperties.length})` },
-                        ]
-                    ).map((qTab) => (
-                      <Button
-                        key={qTab.id}
+              {activeFilterCount > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                  <span className="text-[11px] font-medium text-muted-foreground mr-1">
+                    Active filters:
+                  </span>
+                  {adminFilters.bank !== 'ALL' && (
+                    <Badge variant="info" className="gap-1 pr-1">
+                      Bank: {adminFilters.bank}
+                      <button
                         type="button"
-                        size="xs"
-                        variant={queueFilter === qTab.id ? 'default' : 'outline'}
-                        onClick={() => setQueueFilter(qTab.id)}
+                        onClick={() => setAdminFilters((f) => ({ ...f, bank: 'ALL' }))}
+                        aria-label="Remove bank filter"
+                        className="rounded-full p-0.5 hover:bg-brand-navy-border/40"
                       >
-                        {qTab.label}
-                      </Button>
-                    ))}
-                  </div>
+                        <X className="size-2.5" />
+                      </button>
+                    </Badge>
+                  )}
+                  {adminFilters.type !== 'ALL' && (
+                    <Badge variant="info" className="gap-1 pr-1 capitalize">
+                      Type: {adminFilters.type}
+                      <button
+                        type="button"
+                        onClick={() => setAdminFilters((f) => ({ ...f, type: 'ALL' }))}
+                        aria-label="Remove type filter"
+                        className="rounded-full p-0.5 hover:bg-brand-navy-border/40"
+                      >
+                        <X className="size-2.5" />
+                      </button>
+                    </Badge>
+                  )}
+                  {adminFilters.district !== 'ALL' && (
+                    <Badge variant="info" className="gap-1 pr-1">
+                      District: {adminFilters.district}
+                      <button
+                        type="button"
+                        onClick={() => setAdminFilters((f) => ({ ...f, district: 'ALL' }))}
+                        aria-label="Remove district filter"
+                        className="rounded-full p-0.5 hover:bg-brand-navy-border/40"
+                      >
+                        <X className="size-2.5" />
+                      </button>
+                    </Badge>
+                  )}
+                  {adminFilters.budget !== 'ALL' && (
+                    <Badge variant="info" className="gap-1 pr-1">
+                      Budget: {adminFilters.budget}
+                      <button
+                        type="button"
+                        onClick={() => setAdminFilters((f) => ({ ...f, budget: 'ALL' }))}
+                        aria-label="Remove budget filter"
+                        className="rounded-full p-0.5 hover:bg-brand-navy-border/40"
+                      >
+                        <X className="size-2.5" />
+                      </button>
+                    </Badge>
+                  )}
+                  {adminFilters.sort !== 'default' && (
+                    <Badge variant="dusty" className="gap-1 pr-1">
+                      Sort: {adminFilters.sort}
+                      <button
+                        type="button"
+                        onClick={() => setAdminFilters((f) => ({ ...f, sort: 'default' }))}
+                        aria-label="Reset sort"
+                        className="rounded-full p-0.5 hover:bg-brand-dusty-border/40"
+                      >
+                        <X className="size-2.5" />
+                      </button>
+                    </Badge>
+                  )}
+                  <button
+                    type="button"
+                    onClick={resetAdminFilters}
+                    className="ml-1 text-[11px] font-medium text-brand-dusty-hover hover:text-brand-navy cursor-pointer"
+                  >
+                    Clear all
+                  </button>
                 </div>
+              )}
+            </div>
+          )}
 
-                <Table>
-                  <TableHeader>
-                    <TableRow className="hover:bg-transparent">
-                      <TableHead className="w-12">#</TableHead>
-                      <TableHead>Property</TableHead>
-                      <TableHead>Bank</TableHead>
-                      <TableHead>Reserve</TableHead>
-                      <TableHead>Legal / Notes</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredPending.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={7} className="py-10 text-center text-sm text-muted-foreground">
-                          {isSuperAdmin && queueFilter === 'admin_approval'
-                            ? 'No properties awaiting final Admin approval.'
-                            : 'Verification queue is clear.'}
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      filteredPending.map((prop, idx) => {
-                        const statusKey = prop.status || 'PENDING_REVIEW';
-                        const legalOk = prop.verificationDimensions?.legal_title_checked?.status === 'COMPLETED';
-                        return (
-                          <TableRow key={prop.id}>
-                            <TableCell className="tabular-nums text-xs text-muted-foreground">
-                              {idx + 1}
-                            </TableCell>
-                            <TableCell className="max-w-xs">
-                              <p className="font-medium text-foreground truncate">{prop.title}</p>
-                              <p className="text-xs text-muted-foreground truncate">
-                                {formatLocation(prop.locality) || 'Tamil Nadu'} · {formatScrapedAt(prop)}
-                              </p>
-                            </TableCell>
-                            <TableCell className="text-xs text-muted-foreground">{prop.bank}</TableCell>
-                            <TableCell className="tabular-nums text-xs font-medium text-foreground">
-                              {prop.reserve ? formatPriceShort(prop.reserve) : '—'}
-                            </TableCell>
-                            <TableCell className="max-w-[200px] text-xs">
-                              {legalOk ? (
-                                <span className="inline-flex items-center gap-1 text-verified font-medium">
-                                  <FileCheck2 className="size-3.5 shrink-0" />
-                                  Legal OK
-                                </span>
-                              ) : (
-                                <span className="text-muted-foreground">Pending Legal Check</span>
-                              )}
-                              {prop.reviewNotes && (
-                                <p className="text-[11px] text-muted-foreground truncate mt-0.5" title={prop.reviewNotes}>
-                                  {prop.reviewNotes}
-                                </p>
-                              )}
-                            </TableCell>
-                            <TableCell>
-                              <Badge
-                                variant="outline"
-                                className={`text-[11px] ${PROPERTY_STATUS_BADGE[statusKey] || PROPERTY_STATUS_BADGE.PENDING_REVIEW}`}
-                              >
-                                {statusKey}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="text-right">
-                              <div className="inline-flex items-center gap-1.5">
-                                {(prop.source_pdf_url || prop.sourcePdfUrl || prop.sourceUrl) && (
-                                  <Button variant="ghost" size="xs" onClick={() => handleOpenPdfViewer(prop)}>
-                                    <FileText className="size-3.5" />
-                                    PDF
-                                  </Button>
-                                )}
-                                <Button
-                                  variant="outline"
-                                  size="xs"
-                                  onClick={() => {
-                                    setPreviewTab('photos');
-                                    setPreviewImgIdx(0);
-                                    setEditingProperty({
-                                      ...prop,
-                                      legalCheckOk: legalOk,
-                                      reviewNotes: prop.reviewNotes || '',
-                                      imagesText: Array.isArray(prop.images) ? prop.images.join('\n') : '',
-                                      docsText: Array.isArray(prop.docs) ? prop.docs.join('\n') : '',
-                                    });
-                                  }}
-                                >
-                                  <Edit3 className="size-3.5" />
-                                  Edit
-                                </Button>
-                                {isSuperAdmin ? (
-                                  <>
-                                    <Button size="xs" onClick={() => setConfirmVerifyTarget(prop)}>
-                                      <ShieldCheck className="size-3.5" />
-                                      Publish
-                                    </Button>
-                                    <Button
-                                      variant="outline"
-                                      size="xs"
-                                      onClick={() => onVerifyProperty?.(prop.id, { status: 'REJECTED' })}
-                                      title="Hold / Reject listing"
-                                    >
-                                      <Ban className="size-3.5" />
-                                      Hold
-                                    </Button>
-                                    <Button
-                                      variant="ghost"
-                                      size="xs"
-                                      onClick={() => setConfirmDeleteTarget(prop)}
-                                      className="text-destructive hover:bg-destructive-soft hover:text-destructive"
-                                      aria-label="Delete listing"
-                                    >
-                                      <Trash2 className="size-3.5" />
-                                    </Button>
-                                  </>
-                                ) : (
-                                  statusKey !== 'PENDING_ADMIN_APPROVAL' && (
-                                    <Button
-                                      size="xs"
-                                      onClick={() => {
-                                        setStaffCheckOk(true);
-                                        setStaffNotes(prop.reviewNotes || '');
-                                        setConfirmStaffTarget(prop);
-                                      }}
-                                    >
-                                      <Send className="size-3.5" />
-                                      Send to Admin
-                                    </Button>
-                                  )
-                                )}
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })
-                    )}
-                  </TableBody>
-                </Table>
-              </Card>
-            )}
-
-            {/* TAB 2: PUBLISHED PROPERTIES */}
-            {activeTab === 'published' && (
-              <Card className="rounded-lg py-0 gap-0 overflow-hidden">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
-                  <div>
-                    <h2 className="font-serif text-xl font-medium text-foreground">
-                      Published Properties
-                    </h2>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      Live listings visible on the customer marketplace.
-                    </p>
-                  </div>
-                  <Badge variant="outline" className="border-verified-border bg-verified-soft text-verified-foreground tabular-nums">
-                    {filteredPublished.length} Published
-                  </Badge>
+          {/* TAB 1: VERIFICATION QUEUE (Staff) / ADMIN APPROVAL QUEUE (Admin) */}
+          {activeTab === 'staff-candidates' && !isSuperAdmin && (
+            <div className="staff-console-body">
+              <StaffWorkspace
+                readOnly={!canReviewCandidates}
+                onConfirmed={async () => {
+                  await onCandidateConfirmed?.();
+                  setQueueFilter('staff_pending');
+                  setActiveTab('verification');
+                }}
+              />
+            </div>
+          )}
+          {activeTab === 'verification' && queueFilter === 'staff_pending' && isSuperAdmin && (
+            <StaffWorkspace allowAll onConfirmed={onCandidateConfirmed} />
+          )}
+          {activeTab === 'verification' && (
+            <Card className="py-0 gap-0 overflow-hidden">
+              <div className="fintech-toolbar flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Queue View
+                  </span>
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    · {filteredPending.length} shown
+                  </span>
                 </div>
+                <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-card p-1">
+                  {(isSuperAdmin
+                    ? [
+                        { id: 'admin_approval', label: `Ready for Admin (${adminApprovalProperties.length})` },
+                        { id: 'staff_pending', label: `With Staff (${staffPendingProperties.length})` },
+                        { id: 'held', label: `Held / Rejected (${heldRejectedProperties.length})` },
+                        { id: 'all', label: `All (${pendingProperties.length})` },
+                      ]
+                    : [
+                        { id: 'staff_pending', label: `Pending Check (${staffPendingProperties.length})` },
+                        { id: 'admin_approval', label: `Sent to Admin (${adminApprovalProperties.length})` },
+                      ]
+                  ).map((qTab) => (
+                    <Button
+                      key={qTab.id}
+                      type="button"
+                      size="xs"
+                      variant={queueFilter === qTab.id ? 'default' : 'ghost'}
+                      onClick={() => setQueueFilter(qTab.id)}
+                    >
+                      {qTab.label}
+                    </Button>
+                  ))}
+                </div>
+              </div>
 
-                <Table>
-                  <TableHeader>
+              <Table>
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="w-9 px-2 pl-4">#</TableHead>
+                    <TableHead className="px-2">Property</TableHead>
+                    <TableHead className="px-2">Bank</TableHead>
+                    <TableHead className="px-2">Reserve</TableHead>
+                    <TableHead className="px-2">Legal / Notes</TableHead>
+                    <TableHead className="px-2">Status</TableHead>
+                    <TableHead className="px-2 pr-4 text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredPending.length === 0 ? (
                     <TableRow className="hover:bg-transparent">
-                      <TableHead className="w-12">#</TableHead>
-                      <TableHead>Property</TableHead>
-                      <TableHead>Bank</TableHead>
-                      <TableHead>Reserve</TableHead>
-                      <TableHead>Scraped</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
+                      <TableCell colSpan={7} className="py-12 text-center text-sm text-muted-foreground">
+                        {isSuperAdmin && queueFilter === 'admin_approval'
+                          ? 'No properties awaiting final Admin approval.'
+                          : 'Verification queue is clear.'}
+                      </TableCell>
                     </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredPublished.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={7} className="py-10 text-center text-sm text-muted-foreground">
-                          No published listings match your search.
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      filteredPublished.map((prop, idx) => (
+                  ) : (
+                    filteredPending.map((prop, idx) => {
+                      const statusKey = prop.status || 'PENDING_REVIEW';
+                      const legalOk = prop.verificationDimensions?.legal_title_checked?.status === 'COMPLETED';
+                      const locationLabel = `${formatLocation(prop.locality) || 'Tamil Nadu'} · ${formatScrapedAt(prop)}`;
+                      return (
                         <TableRow key={prop.id}>
-                          <TableCell className="tabular-nums text-xs text-muted-foreground">
+                          <TableCell className="px-2 pl-4 tabular-nums text-xs text-muted-foreground">
                             {idx + 1}
                           </TableCell>
-                          <TableCell className="max-w-xs">
-                            <p className="font-medium text-foreground truncate">{prop.title}</p>
-                            <p className="text-xs text-muted-foreground truncate">
-                              {formatLocation(prop.locality) || 'Tamil Nadu'}
+                          <TableCell className="px-2 max-w-[175px] xl:max-w-[200px]">
+                            <p className="font-medium text-foreground truncate" title={prop.title}>
+                              {prop.title}
+                            </p>
+                            <p className="mt-0.5 text-xs text-muted-foreground truncate" title={locationLabel}>
+                              {locationLabel}
                             </p>
                           </TableCell>
-                          <TableCell className="text-xs text-muted-foreground">{prop.bank}</TableCell>
-                          <TableCell className="tabular-nums text-xs font-medium text-foreground">
+                          <TableCell className="px-2 max-w-[115px] xl:max-w-[135px] text-xs font-medium text-muted-foreground">
+                            <span className="block truncate" title={prop.bank}>
+                              {prop.bank}
+                            </span>
+                          </TableCell>
+                          <TableCell className="px-2 tabular-nums text-xs font-semibold text-foreground whitespace-nowrap">
                             {prop.reserve ? formatPriceShort(prop.reserve) : '—'}
                           </TableCell>
-                          <TableCell className="text-xs text-muted-foreground whitespace-nowrap tabular-nums">
-                            {formatScrapedAt(prop)}
+                          <TableCell className="px-2 max-w-[135px] xl:max-w-[155px] text-xs">
+                            {legalOk ? (
+                              <Badge variant="verified" className="text-[11px]">
+                                <FileCheck2 className="size-3 shrink-0" />
+                                Legal OK
+                              </Badge>
+                            ) : (
+                              <span className="inline-flex max-w-full items-center gap-1.5 text-muted-foreground">
+                                <Clock className="size-3.5 shrink-0 text-brand-dusty-hover" aria-hidden="true" />
+                                <span className="truncate">Pending Legal Check</span>
+                              </span>
+                            )}
+                            {prop.reviewNotes && (
+                              <p
+                                className="mt-1 text-[11px] text-muted-foreground truncate"
+                                title={prop.reviewNotes}
+                              >
+                                {prop.reviewNotes}
+                              </p>
+                            )}
                           </TableCell>
-                          <TableCell>
-                            <Badge variant="outline" className={PROPERTY_STATUS_BADGE.PUBLISHED}>
-                              PUBLISHED
+                          <TableCell className="px-2">
+                            <Badge
+                              variant={PROPERTY_STATUS_VARIANT[statusKey] || 'pending'}
+                              className="text-[11px]"
+                            >
+                              <span className="fintech-badge-dot" aria-hidden="true" />
+                              {statusKey}
                             </Badge>
                           </TableCell>
-                          <TableCell className="text-right">
-                            <div className="inline-flex items-center gap-1.5">
-                              <Button variant="ghost" size="xs" onClick={() => onViewProperty?.(prop.id)}>
-                                <Eye className="size-3.5" />
-                                View
-                              </Button>
+                          <TableCell className="px-2 pr-4 text-right">
+                            <div className="inline-flex items-center justify-end gap-1">
+                              {(prop.source_pdf_url || prop.sourcePdfUrl || prop.sourceUrl) && (
+                                <Button
+                                  variant="ghost"
+                                  size="xs"
+                                  onClick={() => handleOpenPdfViewer(prop)}
+                                  className="text-brand-dusty-hover hover:text-brand-navy"
+                                >
+                                  <FileText className="size-3.5" />
+                                  PDF
+                                </Button>
+                              )}
                               <Button
                                 variant="outline"
                                 size="xs"
-                                onClick={() => {
-                                  setPreviewTab('photos');
-                                  setPreviewImgIdx(0);
-                                  setEditingProperty({
-                                    ...prop,
-                                    legalCheckOk: prop.verificationDimensions?.legal_title_checked?.status === 'COMPLETED',
-                                    reviewNotes: prop.reviewNotes || '',
-                                    imagesText: Array.isArray(prop.images) ? prop.images.join('\n') : '',
-                                    docsText: Array.isArray(prop.docs) ? prop.docs.join('\n') : '',
-                                  });
-                                }}
+                                onClick={() => openEditPropertyModal(prop)}
                               >
                                 <Edit3 className="size-3.5" />
                                 Edit
                               </Button>
-                              <Button
-                                variant="outline"
-                                size="xs"
-                                onClick={() => onVerifyProperty?.(prop.id, { status: 'ARCHIVED' })}
-                                title="Hide / Unpublish listing"
-                              >
-                                <EyeOff className="size-3.5" />
-                                Hide
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="xs"
-                                onClick={() => setConfirmDeleteTarget(prop)}
-                                className="text-destructive hover:bg-destructive-soft hover:text-destructive"
-                                title="Delete listing"
-                              >
-                                <Trash2 className="size-3.5" />
-                              </Button>
+                              {isSuperAdmin ? (
+                                <>
+                                  <Button size="xs" onClick={() => setConfirmVerifyTarget(prop)}>
+                                    <ShieldCheck className="size-3.5" />
+                                    Publish
+                                  </Button>
+                                  <Button
+                                    variant="outline"
+                                    size="xs"
+                                    onClick={() => onVerifyProperty?.(prop.id, { status: 'REJECTED' })}
+                                    title="Hold / Reject listing"
+                                  >
+                                    <Ban className="size-3.5" />
+                                    Hold
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    onClick={() => setConfirmDeleteTarget(prop)}
+                                    className="text-destructive hover:bg-destructive-soft hover:text-destructive-soft-foreground"
+                                    aria-label="Delete listing"
+                                  >
+                                    <Trash2 className="size-3.5" />
+                                  </Button>
+                                </>
+                              ) : (
+                                statusKey !== 'PENDING_ADMIN_APPROVAL' && (
+                                  <Button
+                                    size="xs"
+                                    onClick={() => {
+                                      setStaffCheckOk(true);
+                                      setStaffNotes(prop.reviewNotes || '');
+                                      setConfirmStaffTarget(prop);
+                                    }}
+                                  >
+                                    <Send className="size-3.5" />
+                                    Send to Admin
+                                  </Button>
+                                )
+                              )}
                             </div>
                           </TableCell>
                         </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
-              </Card>
-            )}
+                      );
+                    })
+                  )}
+                </TableBody>
+              </Table>
+            </Card>
+          )}
+
+          {/* TAB 2: PUBLISHED PROPERTIES */}
+          {activeTab === 'published' && (
+            <Card className="py-0 gap-0 overflow-hidden">
+              <div className="fintech-toolbar flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Live Marketplace Inventory
+                </span>
+                <Badge variant="verified" className="tabular-nums">
+                  <span className="fintech-badge-dot" aria-hidden="true" />
+                  {filteredPublished.length} Published
+                </Badge>
+              </div>
+
+              <Table>
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="w-10 px-2.5">#</TableHead>
+                    <TableHead className="px-2.5">Property</TableHead>
+                    <TableHead className="px-2.5">Bank</TableHead>
+                    <TableHead className="px-2.5">Reserve</TableHead>
+                    <TableHead className="px-2.5">Scraped</TableHead>
+                    <TableHead className="px-2.5">Status</TableHead>
+                    <TableHead className="px-2.5 text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredPublished.length === 0 ? (
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell colSpan={7} className="py-12 text-center text-sm text-muted-foreground">
+                        No published listings match your search.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    filteredPublished.map((prop, idx) => (
+                      <TableRow key={prop.id}>
+                        <TableCell className="px-2.5 tabular-nums text-xs text-muted-foreground">
+                          {idx + 1}
+                        </TableCell>
+                        <TableCell className="px-2.5 max-w-[200px] xl:max-w-[250px]">
+                          <p className="font-medium text-foreground truncate" title={prop.title}>
+                            {prop.title}
+                          </p>
+                          <p className="mt-0.5 text-xs text-muted-foreground truncate" title={formatLocation(prop.locality) || 'Tamil Nadu'}>
+                            {formatLocation(prop.locality) || 'Tamil Nadu'}
+                          </p>
+                        </TableCell>
+                        <TableCell className="px-2.5 max-w-[135px] xl:max-w-[165px] text-xs font-medium text-muted-foreground">
+                          <span className="block truncate" title={prop.bank}>
+                            {prop.bank}
+                          </span>
+                        </TableCell>
+                        <TableCell className="px-2.5 tabular-nums text-xs font-semibold text-foreground whitespace-nowrap">
+                          {prop.reserve ? formatPriceShort(prop.reserve) : '—'}
+                        </TableCell>
+                        <TableCell className="px-2.5 max-w-[155px] text-xs text-muted-foreground whitespace-nowrap tabular-nums">
+                          <span className="block truncate" title={formatScrapedAt(prop)}>
+                            {formatScrapedAt(prop)}
+                          </span>
+                        </TableCell>
+                        <TableCell className="px-2.5">
+                          <Badge variant="verified" className="text-[11px]">
+                            <span className="fintech-badge-dot" aria-hidden="true" />
+                            PUBLISHED
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="px-2.5 text-right">
+                          <div className="inline-flex items-center justify-end gap-1">
+                            <Button
+                              variant="ghost"
+                              size="xs"
+                              onClick={() => onViewProperty?.(prop.id)}
+                              className="text-brand-dusty-hover hover:text-brand-navy"
+                            >
+                              <Eye className="size-3.5" />
+                              View
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="xs"
+                              onClick={() => openEditPropertyModal(prop)}
+                            >
+                              <Edit3 className="size-3.5" />
+                              Edit
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="xs"
+                              onClick={() => onVerifyProperty?.(prop.id, { status: 'ARCHIVED' })}
+                              title="Hide / Unpublish listing"
+                            >
+                              <EyeOff className="size-3.5" />
+                              Hide
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon-xs"
+                              onClick={() => setConfirmDeleteTarget(prop)}
+                              className="text-destructive hover:bg-destructive-soft hover:text-destructive-soft-foreground"
+                              title="Delete listing"
+                              aria-label="Delete listing"
+                            >
+                              <Trash2 className="size-3.5" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </Card>
+          )}
 
             {/* TAB 3: BUYER LEADS */}
             {activeTab === 'leads' && (
@@ -1395,32 +1864,40 @@ export default function AdminView({
 
             {activeTab === 'profile' && (
               <div className="space-y-6">
-                <div className="border-b border-border pb-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="fintech-section-header flex flex-wrap items-end justify-between gap-4">
                   <div>
-                    <h1 className="font-serif text-3xl font-medium text-foreground">
+                    <p className="text-[11px] font-semibold uppercase tracking-widest text-indigo-foreground mb-1">
+                      Operations / Account
+                    </p>
+                    <h1 className="font-serif text-2xl sm:text-3xl font-medium tracking-tight text-foreground">
                       Officer Profile
                     </h1>
                     <p className="mt-1 text-sm text-muted-foreground">
                       Manage your auction desk identity, verification jurisdiction, and session controls.
                     </p>
                   </div>
-                  <Badge variant="outline" className="gap-1.5 text-verified border-verified-border bg-verified-soft">
-                    <ShieldCheck className="size-3.5" />
+                  <Badge variant="verified" className="gap-1.5">
+                    <span className="fintech-badge-dot" aria-hidden="true" />
                     Active Session
                   </Badge>
                 </div>
 
                 {/* Officer Identity Banner */}
-                <Card className="rounded-lg py-0 gap-0 overflow-hidden">
-                  <CardContent className="p-5 flex flex-wrap items-center justify-between gap-4">
+                <Card className="py-0 gap-0 overflow-hidden">
+                  <CardContent className="p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
                     <div className="flex items-center gap-4 min-w-0">
-                      <div className="flex size-14 shrink-0 items-center justify-center rounded-full border border-border bg-secondary text-base font-semibold text-foreground">
-                        {(adminSession?.name || 'CA').slice(0, 2).toUpperCase()}
+                      <div className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-brand-navy-solid text-base font-semibold text-brand-navy-solid-foreground shadow-xs">
+                        {officerInitials}
                       </div>
-                      <div className="min-w-0">
-                        <p className="font-serif text-xl font-medium text-foreground truncate">
-                          {adminSession?.name || 'Chief Auction Officer'}
-                        </p>
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="font-serif text-xl font-medium text-foreground truncate">
+                            {officerName}
+                          </p>
+                          <Badge variant="info" className="text-[10px]">
+                            {officerRoleLabel}
+                          </Badge>
+                        </div>
                         <p className="text-xs text-muted-foreground truncate">
                           @{adminSession?.username || 'admin'} · {adminSession?.email || 'admin@skandx.com'}
                         </p>
@@ -1429,12 +1906,12 @@ export default function AdminView({
                     <div className="flex flex-wrap items-center gap-2">
                       {onSwitchToCustomer && (
                         <Button variant="outline" size="sm" onClick={onSwitchToCustomer}>
-                          <ExternalLink className="size-3.5" />
+                          <ExternalLink className="size-3.5 text-brand-dusty-hover" />
                           Customer Site
                         </Button>
                       )}
                       {onAdminLogout && (
-                        <Button variant="outline" size="sm" onClick={onAdminLogout} className="text-destructive hover:text-destructive">
+                        <Button variant="destructive-outline" size="sm" onClick={onAdminLogout}>
                           <LogOut className="size-3.5" />
                           Log out
                         </Button>
@@ -1444,14 +1921,14 @@ export default function AdminView({
                 </Card>
 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-                  <Card className="lg:col-span-2 rounded-lg py-0 gap-0 overflow-hidden">
-                    <div className="border-b border-border px-5 py-3.5">
+                  <Card className="lg:col-span-2 py-0 gap-0 overflow-hidden">
+                    <div className="fintech-toolbar px-5 py-3.5">
                       <h2 className="font-serif text-lg font-medium text-foreground">
                         Desk Credentials &amp; Jurisdiction
                       </h2>
                     </div>
                     <CardContent className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div className="rounded-md border border-border bg-secondary/20 p-3.5">
+                      <div className="rounded-lg border border-border bg-card-subtle p-3.5">
                         <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                           Assigned Role
                         </p>
@@ -1459,15 +1936,15 @@ export default function AdminView({
                           {adminSession?.role || 'Chief Auction Officer'}
                         </p>
                       </div>
-                      <div className="rounded-md border border-border bg-secondary/20 p-3.5">
+                      <div className="rounded-lg border border-border bg-card-subtle p-3.5">
                         <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                           Desk Identifier
                         </p>
-                        <p className="mt-1 text-sm font-medium text-foreground">
+                        <p className="mt-1 text-sm font-medium text-foreground break-all">
                           {adminSession?.email || adminSession?.username || 'admin@skandx.com'}
                         </p>
                       </div>
-                      <div className="rounded-md border border-border bg-secondary/20 p-3.5">
+                      <div className="rounded-lg border border-border bg-card-subtle p-3.5">
                         <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                           Jurisdiction Scope
                         </p>
@@ -1475,7 +1952,7 @@ export default function AdminView({
                           Tamil Nadu &amp; South India Bank Auctions
                         </p>
                       </div>
-                      <div className="rounded-md border border-border bg-secondary/20 p-3.5">
+                      <div className="rounded-lg border border-border bg-card-subtle p-3.5">
                         <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                           Verification Authority
                         </p>
@@ -1486,27 +1963,39 @@ export default function AdminView({
                     </CardContent>
                   </Card>
 
-                  <Card className="rounded-lg py-0 gap-0 overflow-hidden">
-                    <div className="border-b border-border px-5 py-3.5">
+                  <Card className="py-0 gap-0 overflow-hidden">
+                    <div className="fintech-toolbar px-5 py-3.5">
                       <h3 className="font-serif text-lg font-medium text-foreground">
                         Workload Snapshot
                       </h3>
                     </div>
                     <CardContent className="p-5 space-y-3 text-sm">
-                      <div className="flex items-center justify-between py-1 border-b border-border">
-                        <span className="text-muted-foreground">Pending Verification</span>
+                      <div className="flex items-center justify-between py-1.5 border-b border-border">
+                        <span className="inline-flex items-center gap-2 text-muted-foreground">
+                          <span className="size-2 rounded-full bg-brand-amber" aria-hidden="true" />
+                          Pending Verification
+                        </span>
                         <span className="font-semibold tabular-nums text-foreground">{pendingProperties.length}</span>
                       </div>
-                      <div className="flex items-center justify-between py-1 border-b border-border">
-                        <span className="text-muted-foreground">Published Live</span>
+                      <div className="flex items-center justify-between py-1.5 border-b border-border">
+                        <span className="inline-flex items-center gap-2 text-muted-foreground">
+                          <span className="size-2 rounded-full bg-verified" aria-hidden="true" />
+                          Published Live
+                        </span>
                         <span className="font-semibold tabular-nums text-foreground">{publishedProperties.length}</span>
                       </div>
-                      <div className="flex items-center justify-between py-1 border-b border-border">
-                        <span className="text-muted-foreground">Active Buyer Leads</span>
+                      <div className="flex items-center justify-between py-1.5 border-b border-border">
+                        <span className="inline-flex items-center gap-2 text-muted-foreground">
+                          <span className="size-2 rounded-full bg-brand-navy" aria-hidden="true" />
+                          Active Buyer Leads
+                        </span>
                         <span className="font-semibold tabular-nums text-foreground">{leads.length}</span>
                       </div>
-                      <div className="flex items-center justify-between py-1">
-                        <span className="text-muted-foreground">Scrape Runs Logged</span>
+                      <div className="flex items-center justify-between py-1.5">
+                        <span className="inline-flex items-center gap-2 text-muted-foreground">
+                          <span className="size-2 rounded-full bg-brand-dusty" aria-hidden="true" />
+                          Scrape Runs Logged
+                        </span>
                         <span className="font-semibold tabular-nums text-foreground">{scrapeRuns.length}</span>
                       </div>
                     </CardContent>
@@ -1520,8 +2009,8 @@ export default function AdminView({
       {/* Centered Edit Property Popup Dialog with Live Customer View Preview */}
       <Dialog open={Boolean(editingProperty)} onOpenChange={(open) => { if (!open) setEditingProperty(null); }}>
         <DialogContent className="w-[96vw] max-w-6xl sm:max-w-6xl max-h-[92vh] overflow-y-auto p-6">
-          <DialogHeader className="border-b border-border pb-3">
-            <DialogTitle className="font-serif text-2xl">Edit &amp; Preview Property Notice</DialogTitle>
+          <DialogHeader className="border-b border-border pb-3.5">
+            <DialogTitle className="font-serif text-2xl font-medium">Edit &amp; Preview Property Notice</DialogTitle>
             <DialogDescription>
               Live customer-angle preview on the left updates as you edit fields, photos, video, PDF, and documents on the right.
             </DialogDescription>
@@ -1539,16 +2028,17 @@ export default function AdminView({
             const safeVideoUrl = safeHttpUrl(editingProperty.videoUrl);
             const ytEmbed = getYoutubeEmbedUrl(safeVideoUrl);
             const pdfUrl = getRawPdfUrl(editingProperty);
+            const previewStatus = editingProperty.status || 'PUBLISHED';
 
             return (
               <div className="mt-3 grid gap-6 lg:grid-cols-[440px_1fr] lg:items-start">
                 {/* LEFT: LIVE CUSTOMER PREVIEW */}
-                <div className="lg:sticky lg:top-0 space-y-3 rounded-lg border border-border bg-background p-4">
-                  <div className="flex items-center justify-between gap-2">
+                <div className="lg:sticky lg:top-0 space-y-3 rounded-xl border border-border bg-card-subtle p-4">
+                  <div className="flex flex-col gap-2">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                       Customer View Preview
                     </span>
-                    <div role="tablist" aria-label="Preview mode" className="inline-flex rounded-md border border-border bg-card p-0.5 text-[11px]">
+                    <div role="tablist" aria-label="Preview mode" className="inline-flex w-full overflow-x-auto rounded-lg border border-border bg-secondary/80 p-0.5 text-[11px]">
                       {[
                         { id: 'photos', label: `Photos (${previewImages.length})`, icon: ImageIcon },
                         { id: 'video', label: 'Video', icon: Video },
@@ -1563,13 +2053,13 @@ export default function AdminView({
                             role="tab"
                             aria-selected={previewTab === t.id}
                             onClick={() => setPreviewTab(t.id)}
-                            className={`inline-flex items-center gap-1 rounded px-2 py-1 font-medium transition-colors ${
+                            className={`inline-flex flex-1 shrink-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-md px-2 py-1 font-medium transition-all ${
                               previewTab === t.id
-                                ? 'bg-secondary text-foreground'
+                                ? 'bg-card text-primary font-semibold shadow-xs'
                                 : 'text-muted-foreground hover:text-foreground'
                             }`}
                           >
-                            <TIcon className="size-3" />
+                            <TIcon className="size-3 shrink-0" />
                             <span>{t.label}</span>
                           </button>
                         );
@@ -1578,7 +2068,7 @@ export default function AdminView({
                   </div>
 
                   {/* Preview Media Stage */}
-                  <div className="relative overflow-hidden rounded-lg border border-border bg-card">
+                  <div className="relative overflow-hidden rounded-xl border border-border bg-card shadow-xs">
                     {previewTab === 'photos' && (
                       <>
                         <div className="relative aspect-[16/10] w-full bg-secondary flex items-center justify-center overflow-hidden">
@@ -1627,8 +2117,8 @@ export default function AdminView({
                                 type="button"
                                 onClick={() => setPreviewImgIdx(idx)}
                                 aria-label={`View photo ${idx + 1}`}
-                                className={`shrink-0 overflow-hidden rounded border-2 ${
-                                  idx === safeImgIdx ? 'border-foreground' : 'border-transparent opacity-70 hover:opacity-100'
+                                className={`shrink-0 overflow-hidden rounded border-2 cursor-pointer ${
+                                  idx === safeImgIdx ? 'border-primary' : 'border-transparent opacity-70 hover:opacity-100'
                                 }`}
                               >
                                 <img src={src} alt="" className="h-10 w-14 object-cover" />
@@ -1668,7 +2158,7 @@ export default function AdminView({
                                 Streaming authenticated PDF notice...
                               </div>
                             ) : editPdfPreview.error ? (
-                              <div className="flex-1 flex items-center justify-center text-xs text-destructive px-3 text-center">
+                              <div className="flex-1 flex items-center justify-center text-xs text-destructive-soft-foreground px-3 text-center">
                                 {editPdfPreview.error}
                               </div>
                             ) : editPdfPreview.blobUrl ? (
@@ -1684,7 +2174,7 @@ export default function AdminView({
                                 href={pdfUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="shrink-0 font-medium text-foreground underline ml-2"
+                                className="shrink-0 font-medium text-brand-navy underline ml-2"
                               >
                                 Open PDF
                               </a>
@@ -1703,13 +2193,13 @@ export default function AdminView({
                         {previewDocs.length > 0 ? (
                           previewDocs.map((docUrl, i) => (
                             <div key={`${docUrl}-${i}`} className="rounded-md border border-border overflow-hidden">
-                              <div className="flex items-center justify-between bg-secondary/50 px-3 py-2 text-xs">
+                              <div className="flex items-center justify-between bg-card-subtle px-3 py-2 text-xs">
                                 <span className="font-medium text-foreground truncate">Document {i + 1}</span>
                                 <a
                                   href={docUrl}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="shrink-0 font-medium text-foreground underline ml-2"
+                                  className="shrink-0 font-medium text-brand-navy underline ml-2"
                                 >
                                   Open / Download
                                 </a>
@@ -1731,17 +2221,16 @@ export default function AdminView({
                   </div>
 
                   {/* Live Customer Card / Details Preview */}
-                  <div className="rounded-lg border border-border bg-card p-4 space-y-3">
+                  <div className="rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-card)] space-y-3">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Badge
-                        variant="outline"
-                        className={`text-[10px] ${
-                          PROPERTY_STATUS_BADGE[editingProperty.status || 'PUBLISHED'] || PROPERTY_STATUS_BADGE.PUBLISHED
-                        }`}
+                        variant={PROPERTY_STATUS_VARIANT[previewStatus] || 'verified'}
+                        className="text-[10px]"
                       >
-                        {editingProperty.status || 'PUBLISHED'}
+                        <span className="fintech-badge-dot" aria-hidden="true" />
+                        {previewStatus}
                       </Badge>
-                      <Badge variant="secondary" className="text-[10px] uppercase">
+                      <Badge variant="beige" className="text-[10px] uppercase">
                         {editingProperty.type || 'residential'}
                       </Badge>
                       <Badge variant="outline" className="text-[10px]">
@@ -1762,13 +2251,13 @@ export default function AdminView({
 
                     <div className="space-y-1 text-xs text-muted-foreground">
                       <p className="flex items-center gap-1.5">
-                        <MapPin className="size-3.5 shrink-0" />
+                        <MapPin className="size-3.5 shrink-0 text-brand-dusty-hover" />
                         <span className="truncate">
                           {formatLocation(editingProperty.locality) || editingProperty.address || 'Location not set'}
                         </span>
                       </p>
                       <p className="flex items-center gap-1.5">
-                        <Building2 className="size-3.5 shrink-0" />
+                        <Building2 className="size-3.5 shrink-0 text-brand-dusty-hover" />
                         <span className="truncate">
                           {editingProperty.bank || 'Bank not set'}
                           {editingProperty.branch ? ` · ${editingProperty.branch}` : ''}
@@ -1776,7 +2265,7 @@ export default function AdminView({
                       </p>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2 rounded-md border border-border bg-secondary/40 px-3 py-2 text-xs">
+                    <div className="grid grid-cols-2 gap-2 rounded-lg border border-brand-beige-border/80 bg-brand-beige/45 dark:border-border dark:bg-card-subtle px-3 py-2 text-xs">
                       <div>
                         <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">EMD</span>
                         <span className="tabular-nums font-medium text-foreground">
@@ -1805,7 +2294,7 @@ export default function AdminView({
                 <form onSubmit={handleSaveEdit} className="space-y-5">
                   {/* Section 1: Property & Status */}
                   <div className="space-y-3">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground border-b border-border pb-1.5">
+                    <h3 className="text-[11px] font-semibold uppercase tracking-wider text-brand-navy border-b border-border pb-1.5">
                       Property &amp; Status
                     </h3>
                     <div className="grid gap-3 sm:grid-cols-6">
@@ -1828,7 +2317,7 @@ export default function AdminView({
                           }
                           onValueChange={(val) => setEditingProperty({ ...editingProperty, status: val })}
                         >
-                          <SelectTrigger id="edit-status">
+                          <SelectTrigger id="edit-status" className="w-full">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -1849,7 +2338,7 @@ export default function AdminView({
                           value={editingProperty.type || 'residential'}
                           onValueChange={(val) => setEditingProperty({ ...editingProperty, type: val })}
                         >
-                          <SelectTrigger id="edit-type">
+                          <SelectTrigger id="edit-type" className="w-full">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -1866,7 +2355,7 @@ export default function AdminView({
                           value={editingProperty.possessionType || 'Physical'}
                           onValueChange={(val) => setEditingProperty({ ...editingProperty, possessionType: val })}
                         >
-                          <SelectTrigger id="edit-possession">
+                          <SelectTrigger id="edit-possession" className="w-full">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -1898,7 +2387,7 @@ export default function AdminView({
 
                   {/* Section 2: Bank & Officer */}
                   <div className="space-y-3">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground border-b border-border pb-1.5">
+                    <h3 className="text-[11px] font-semibold uppercase tracking-wider text-brand-navy border-b border-border pb-1.5">
                       Bank &amp; Officer Details
                     </h3>
                     <div className="grid gap-3 sm:grid-cols-6">
@@ -1947,7 +2436,7 @@ export default function AdminView({
 
                   {/* Section 3: Location */}
                   <div className="space-y-3">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground border-b border-border pb-1.5">
+                    <h3 className="text-[11px] font-semibold uppercase tracking-wider text-brand-navy border-b border-border pb-1.5">
                       Location Details
                     </h3>
                     <div className="grid gap-3 sm:grid-cols-6">
@@ -1988,7 +2477,7 @@ export default function AdminView({
 
                   {/* Section 4: Pricing, Area & Dates */}
                   <div className="space-y-3">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground border-b border-border pb-1.5">
+                    <h3 className="text-[11px] font-semibold uppercase tracking-wider text-brand-navy border-b border-border pb-1.5">
                       Pricing, Area &amp; Dates
                     </h3>
                     <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
@@ -2060,7 +2549,7 @@ export default function AdminView({
 
                   {/* Section 5: Media, Video, PDF & Docs */}
                   <div className="space-y-3">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground border-b border-border pb-1.5">
+                    <h3 className="text-[11px] font-semibold uppercase tracking-wider text-brand-navy border-b border-border pb-1.5">
                       Media, Video, PDF &amp; Documents
                     </h3>
                     <div className="grid gap-3 sm:grid-cols-3">
@@ -2101,7 +2590,7 @@ export default function AdminView({
                           rows={2}
                           value={editingProperty.imagesText || ''}
                           onChange={(e) => setEditingProperty({ ...editingProperty, imagesText: e.target.value })}
-                          className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                          className={`${adminTextareaClass} text-xs`}
                         />
                       </div>
                       <div className="space-y-1.5">
@@ -2112,7 +2601,7 @@ export default function AdminView({
                           value={editingProperty.docsText || ''}
                           onChange={(e) => setEditingProperty({ ...editingProperty, docsText: e.target.value })}
                           placeholder="https://.../title-deed.docx"
-                          className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                          className={`${adminTextareaClass} text-xs`}
                         />
                       </div>
                     </div>
@@ -2124,14 +2613,14 @@ export default function AdminView({
                         rows={2}
                         value={editingProperty.desc || ''}
                         onChange={(e) => setEditingProperty({ ...editingProperty, desc: e.target.value })}
-                        className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                        className={adminTextareaClass}
                       />
                     </div>
                   </div>
 
                   {/* Section 6: Legal & Verification Check */}
-                  <div className="space-y-3">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground border-b border-border pb-1.5">
+                  <div className="rounded-xl border border-border bg-card-subtle p-4 space-y-3">
+                    <h3 className="text-[11px] font-semibold uppercase tracking-wider text-brand-navy border-b border-border pb-1.5">
                       Legal &amp; Verification Check
                     </h3>
                     <label className="flex items-center gap-2.5 text-sm font-medium text-foreground cursor-pointer">
@@ -2151,7 +2640,7 @@ export default function AdminView({
                         value={editingProperty.reviewNotes || ''}
                         onChange={(e) => setEditingProperty({ ...editingProperty, reviewNotes: e.target.value })}
                         placeholder="e.g., EC clear, physical possession confirmed, notice PDF matches reserve price."
-                        className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                        className={adminTextareaClass}
                       />
                     </div>
                   </div>
@@ -2177,14 +2666,14 @@ export default function AdminView({
       <Dialog open={Boolean(confirmStaffTarget)} onOpenChange={(open) => { if (!open) setConfirmStaffTarget(null); }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="font-serif text-xl">Send to Admin for Approval</DialogTitle>
+            <DialogTitle className="font-serif text-xl font-medium">Send to Admin for Approval</DialogTitle>
             <DialogDescription>
               Confirm Legal &amp; Document verification for{' '}
               <strong className="text-foreground">{confirmStaffTarget?.title}</strong> before forwarding to Business Admin.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-3 py-2">
-            <label className="flex items-center gap-2.5 text-sm font-medium text-foreground cursor-pointer">
+          <div className="space-y-3 py-1">
+            <label className="flex items-center gap-2.5 rounded-lg border border-border bg-card-subtle p-3 text-sm font-medium text-foreground cursor-pointer">
               <input
                 type="checkbox"
                 checked={staffCheckOk}
@@ -2201,7 +2690,7 @@ export default function AdminView({
                 value={staffNotes}
                 onChange={(e) => setStaffNotes(e.target.value)}
                 placeholder="Note legal clearance, encumbrance check, or any caveats for Admin..."
-                className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                className={adminTextareaClass}
               />
             </div>
           </div>
@@ -2231,16 +2720,16 @@ export default function AdminView({
       <Dialog open={Boolean(confirmVerifyTarget)} onOpenChange={(open) => { if (!open) setConfirmVerifyTarget(null); }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="font-serif text-xl">Approve &amp; Publish Listing</DialogTitle>
+            <DialogTitle className="font-serif text-xl font-medium">Approve &amp; Publish Listing</DialogTitle>
             <DialogDescription>
               Confirm business approval to publish{' '}
               <strong className="text-foreground">{confirmVerifyTarget?.title}</strong> to the live customer marketplace.
             </DialogDescription>
           </DialogHeader>
           {confirmVerifyTarget?.reviewNotes && (
-            <div className="rounded-md border border-border bg-secondary/40 p-3 text-xs">
-              <p className="font-semibold text-foreground mb-1">Staff Legal / Verification Notes</p>
-              <p className="text-muted-foreground">{confirmVerifyTarget.reviewNotes}</p>
+            <div className="rounded-lg border border-brand-navy-border bg-brand-navy-soft/65 p-3.5 text-xs">
+              <p className="font-semibold text-brand-navy mb-1">Staff Legal / Verification Notes</p>
+              <p className="text-foreground leading-relaxed">{confirmVerifyTarget.reviewNotes}</p>
             </div>
           )}
           <DialogFooter>
@@ -2257,6 +2746,7 @@ export default function AdminView({
                 setActiveTab('published');
               }}
             >
+              <ShieldCheck className="size-3.5" />
               Confirm &amp; Publish
             </Button>
           </DialogFooter>
@@ -2267,12 +2757,16 @@ export default function AdminView({
       <Dialog open={Boolean(confirmDeleteTarget)} onOpenChange={(open) => { if (!open) setConfirmDeleteTarget(null); }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="font-serif text-xl">Delete Listing</DialogTitle>
+            <DialogTitle className="font-serif text-xl font-medium">Delete Listing</DialogTitle>
             <DialogDescription>
               Permanently delete <strong className="text-foreground">{confirmDeleteTarget?.title}</strong>?
               This action cannot be undone.
             </DialogDescription>
           </DialogHeader>
+          <div className="flex items-start gap-2.5 rounded-lg border border-destructive-border bg-destructive-soft px-3.5 py-2.5 text-xs text-destructive-soft-foreground">
+            <AlertTriangle className="size-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <span>This removes the auction notice and all associated verification metadata from the desk.</span>
+          </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirmDeleteTarget(null)}>
               Cancel
@@ -2293,24 +2787,24 @@ export default function AdminView({
       {/* PDF Stream Modal */}
       <Dialog open={Boolean(pdfModalData)} onOpenChange={(open) => { if (!open) handleClosePdfViewer(); }}>
         <DialogContent className="sm:max-w-3xl h-[80vh] flex flex-col">
-          <DialogHeader>
-            <DialogTitle className="font-serif text-lg">
+          <DialogHeader className="border-b border-border pb-3">
+            <DialogTitle className="font-serif text-lg font-medium">
               {pdfModalData?.property?.title} · Notice PDF
             </DialogTitle>
           </DialogHeader>
           {pdfModalData?.isLoading ? (
-            <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground">
+            <div className="flex-1 flex items-center justify-center rounded-lg border border-border bg-card-subtle text-sm text-muted-foreground">
               Streaming authenticated PDF notice...
             </div>
           ) : pdfModalData?.error ? (
-            <div className="flex-1 flex items-center justify-center text-sm text-destructive">
+            <div className="flex-1 flex items-center justify-center rounded-lg border border-destructive-border bg-destructive-soft px-4 text-sm text-destructive-soft-foreground">
               {pdfModalData.error}
             </div>
           ) : (
             <iframe
               src={pdfModalData?.blobUrl}
               title="Official Notice PDF"
-              className="flex-1 w-full rounded-md border border-border"
+              className="flex-1 w-full rounded-lg border border-border bg-card"
             />
           )}
         </DialogContent>

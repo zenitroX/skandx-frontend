@@ -21,11 +21,13 @@ export default function AboutView({ onNavigate }) {
 
       <div className="grid gap-5 md:grid-cols-3">
         {ABOUT_CONTENT.principles.map((p) => (
-          <Card key={p.title} className="rounded-lg">
+          <Card key={p.title} variant="pastelBlue" className="rounded-lg">
             <CardHeader className="pb-2">
-              <CardTitle className="text-base font-semibold">{p.title}</CardTitle>
+              <CardTitle className="text-base font-semibold text-card-pastel-blue-foreground">
+                {p.title}
+              </CardTitle>
             </CardHeader>
-            <CardContent className="text-sm leading-relaxed text-muted-foreground">
+            <CardContent className="text-sm leading-relaxed text-card-pastel-blue-muted">
               {p.desc}
             </CardContent>
           </Card>

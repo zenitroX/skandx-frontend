@@ -4,20 +4,30 @@ import { cn } from "@/lib/utils"
 import { Slot } from "radix-ui"
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,transform] duration-150 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25 active:translate-y-[0.5px] disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/35 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: "liquid-glass-primary text-primary-foreground",
-        destructive:
-          "bg-destructive text-destructive-foreground hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40",
-        outline:
-          "liquid-glass-primary text-primary-foreground",
+        default:
+          "bg-primary text-primary-foreground shadow-xs hover:bg-primary-hover",
         secondary:
-          "liquid-glass-primary text-primary-foreground",
+          "border border-border bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary-hover hover:border-border-strong",
+        dusty:
+          "bg-brand-dusty text-brand-dusty-foreground shadow-xs hover:bg-brand-dusty-hover",
+        soft:
+          "border border-brand-navy-border bg-brand-navy-soft text-brand-navy hover:bg-brand-navy-soft/80",
+        outline:
+          "border border-border bg-card text-foreground shadow-xs hover:bg-surface-hover hover:border-border-strong",
         ghost:
-          "text-primary hover:bg-primary/10 hover:text-primary",
-        link: "text-primary underline-offset-4 hover:underline",
+          "text-foreground hover:bg-secondary hover:text-foreground",
+        destructive:
+          "bg-destructive-solid text-white shadow-xs hover:bg-destructive-solid-hover focus-visible:ring-destructive/25",
+        "destructive-outline":
+          "border border-destructive-border bg-destructive-soft text-destructive hover:bg-destructive-soft/80 focus-visible:ring-destructive/25",
+        amber:
+          "border border-brand-amber-border bg-brand-amber-soft text-brand-amber-foreground hover:bg-brand-amber-soft/80",
+        link:
+          "text-primary underline-offset-4 hover:underline active:translate-y-0",
       },
       size: {
         default: "h-9 px-4 py-2 has-[>svg]:px-3",

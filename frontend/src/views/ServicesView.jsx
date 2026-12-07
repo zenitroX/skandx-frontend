@@ -40,16 +40,18 @@ export default function ServicesView({ onOpenAuth, onNavigate }) {
         {SERVICES_CONTENT.items.map((s) => {
           const Icon = ICON_MAP[s.iconKey] || Scale;
           return (
-            <Card key={s.title} className="rounded-lg">
+            <Card key={s.title} variant="pastelBlue" className="rounded-lg">
               <CardHeader className="pb-2">
                 <div className="flex items-center gap-3">
-                  <div className="inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-secondary text-foreground">
+                  <div className="fintech-card-pastel-blue-icon inline-flex size-9 shrink-0 items-center justify-center rounded-md">
                     <Icon className="size-4" />
                   </div>
-                  <CardTitle className="text-base font-semibold">{s.title}</CardTitle>
+                  <CardTitle className="text-base font-semibold text-card-pastel-blue-foreground">
+                    {s.title}
+                  </CardTitle>
                 </div>
               </CardHeader>
-              <CardContent className="text-sm leading-relaxed text-muted-foreground">
+              <CardContent className="text-sm leading-relaxed text-card-pastel-blue-muted">
                 {s.desc}
               </CardContent>
             </Card>

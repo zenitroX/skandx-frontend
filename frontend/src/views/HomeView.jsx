@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, ChevronLeft, ChevronRight, ShieldCheck, Scale, Landmark } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import HeroSearchBar from '../components/home/HeroSearchBar';
+import HeroSkylineBackdrop from '../components/home/HeroSkylineBackdrop';
 import ExploreByCity from '../components/home/ExploreByCity';
 import PlatformStatsBand from '../components/home/PlatformStatsBand';
 import PropertyCard from '../components/PropertyCard';
@@ -18,45 +19,10 @@ const TRUST_ICON_MAP = {
   landmark: Landmark,
 };
 
-const HERO_BACKGROUNDS = [
-  'https://p0.piqsels.com/preview/108/456/1011/white-and-brown-concrete-building.jpg',
-  'https://c4.wallpaperflare.com/wallpaper/377/82/449/5bf55b183fa85-wallpaper-preview.jpg',
-  'https://c4.wallpaperflare.com/wallpaper/487/98/444/house-road-trees-sky-wallpaper-preview.jpg',
-];
-
 const TRUST_POINTS = HOME_CONTENT.trustPoints.map((tp) => ({
   ...tp,
   icon: TRUST_ICON_MAP[tp.iconKey] || ShieldCheck,
 }));
-
-function HeroBackdrop() {
-  const [bgIndex, setBgIndex] = useState(
-    () => Math.floor(Math.random() * HERO_BACKGROUNDS.length)
-  );
-
-  useEffect(() => {
-    const id = setInterval(() => {
-      setBgIndex((prev) => (prev + 1) % HERO_BACKGROUNDS.length);
-    }, 6000);
-    return () => clearInterval(id);
-  }, []);
-
-  return (
-    <>
-      {HERO_BACKGROUNDS.map((src, idx) => (
-        <img
-          key={src}
-          src={src}
-          alt=""
-          aria-hidden="true"
-          className={`pointer-events-none absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-1000 ease-in-out ${
-            idx === bgIndex ? 'opacity-100' : 'opacity-0'
-          }`}
-        />
-      ))}
-    </>
-  );
-}
 
 export default function HomeView({
   properties = [],
@@ -79,39 +45,36 @@ export default function HomeView({
 
   const handleExplore = (queryString) => {
     navigate(queryString ? `/properties?${queryString}` : '/properties');
-    scrollMainToTop();
+    scrollMainToTop(true);
   };
 
   const handleSelectCity = (slug, tab) => {
     navigate(`/properties?city=${encodeURIComponent(slug)}&tab=${encodeURIComponent(tab)}`);
-    scrollMainToTop();
+    scrollMainToTop(true);
   };
 
   const handleViewAllCities = () => {
     navigate('/properties');
-    scrollMainToTop();
+    scrollMainToTop(true);
   };
 
   return (
     <div className="bg-background">
-      {/* Hero + Stats + Trust Points Top Backdrop */}
-      <div className="relative overflow-hidden">
-        <HeroBackdrop />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-glass-surface-strong via-glass-surface/45 to-transparent"
-        />
-
+      {/* Hero + Stats */}
+      <div className="relative overflow-hidden border-b border-border bg-background">
+        <HeroSkylineBackdrop />
         {/* 1. Hero Search Bar */}
         <HeroSearchBar
           properties={properties}
           user={user}
+          loading={loading}
+          apiError={apiError}
           onExplore={handleExplore}
           onViewProperty={onViewProperty}
         />
 
         {/* 2. Platform Stats Band */}
-        <div className="pb-6">
+        <div className="relative z-10 pb-6">
           <PlatformStatsBand />
         </div>
       </div>
@@ -125,15 +88,15 @@ export default function HomeView({
               return (
                 <div
                   key={item.title}
-                  className="rounded-md border border-border bg-card p-5 space-y-2.5"
+                  className="fintech-card-pastel-blue rounded-md p-5 space-y-2.5"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-secondary text-foreground">
+                    <div className="fintech-card-pastel-blue-icon inline-flex size-8 shrink-0 items-center justify-center rounded-md">
                       <Icon className="size-4" />
                     </div>
-                    <h2 className="text-sm font-semibold text-foreground">{item.title}</h2>
+                    <h2 className="text-sm font-semibold text-card-pastel-blue-foreground">{item.title}</h2>
                   </div>
-                  <p className="text-sm leading-relaxed text-muted-foreground">{item.desc}</p>
+                  <p className="text-sm leading-relaxed text-card-pastel-blue-muted">{item.desc}</p>
                 </div>
               );
             })}
@@ -188,7 +151,7 @@ export default function HomeView({
               {loading && featured.length === 0
                 ? Array.from({ length: 4 }).map((_, i) => (
                     <div key={i} className="shrink-0 w-[320px] sm:w-[400px] snap-start flex [&>*]:w-full">
-                      <PropertyCardSkeleton />
+                      <PropertyCardSkeleton variant="home" />
                     </div>
                   ))
                 : featured.map((property) => (
@@ -264,9 +227,9 @@ export default function HomeView({
 
           <div className="grid gap-4 sm:grid-cols-3">
             {ABOUT_CONTENT.principles.map((p) => (
-              <div key={p.title} className="rounded-lg border border-border bg-card p-4 space-y-1.5">
-                <h3 className="text-sm font-semibold text-foreground">{p.title}</h3>
-                <p className="text-xs leading-relaxed text-muted-foreground">{p.desc}</p>
+              <div key={p.title} className="fintech-card-pastel-blue rounded-lg p-4 space-y-1.5">
+                <h3 className="text-sm font-semibold text-card-pastel-blue-foreground">{p.title}</h3>
+                <p className="text-xs leading-relaxed text-card-pastel-blue-muted">{p.desc}</p>
               </div>
             ))}
           </div>

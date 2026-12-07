@@ -8,6 +8,7 @@ import {
   ChevronsUpDown,
 } from 'lucide-react';
 import PropertyCard from '../PropertyCard';
+import PropertyCardSkeleton from '../PropertyCardSkeleton';
 import { Button } from '@/components/ui/button';
 import {
   Select,
@@ -49,7 +50,7 @@ const BUDGET_RANGES = [
   { value: '30000000-100000000', label: 'Above ₹3 Cr' },
 ];
 
-function HeroLocationSpotlight({ properties = [], user = null, onViewProperty }) {
+function HeroLocationSpotlight({ properties = [], user = null, loading = false, apiError = null, onViewProperty }) {
   const preferredCity = (user?.city || '').trim();
 
   const property = useMemo(() => {
@@ -72,12 +73,13 @@ function HeroLocationSpotlight({ properties = [], user = null, onViewProperty })
     return published[Math.floor(Math.random() * published.length)];
   }, [properties, preferredCity]);
 
+  if ((loading || apiError) && !property) return <PropertyCardSkeleton variant="home" />;
   if (!property) return null;
 
   return <PropertyCard property={property} onView={onViewProperty} variant="home" />;
 }
 
-export default function HeroSearchBar({ properties = [], user = null, onExplore, onViewProperty }) {
+export default function HeroSearchBar({ properties = [], user = null, loading = false, apiError = null, onExplore, onViewProperty }) {
   const [locationOpen, setLocationOpen] = useState(false);
   const [selectedStateOrCity, setSelectedStateOrCity] = useState('');
   const [propertyType, setPropertyType] = useState('');
@@ -140,6 +142,8 @@ export default function HeroSearchBar({ properties = [], user = null, onExplore,
           <HeroLocationSpotlight
             properties={properties}
             user={user}
+            loading={loading}
+            apiError={apiError}
             onViewProperty={onViewProperty}
           />
         </div>

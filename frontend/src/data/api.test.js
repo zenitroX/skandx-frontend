@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mapAuctionItem } from './api.js';
-import { safeHttpUrl, formatLocation } from './propertiesData.js';
+import { safeHttpUrl, formatLocation, formatCleanLocation, formatPossessionLabel } from './propertiesData.js';
 
 test('mapAuctionItem normalizes published property fields and EMD percentage', () => {
   const mapped = mapAuctionItem({
@@ -57,4 +57,11 @@ test('safeHttpUrl allows http/https and rejects javascript/data URLs', () => {
 test('formatLocation deduplicates comma-separated parts case-insensitively', () => {
   assert.equal(formatLocation('Chennai, chennai, Tamil Nadu'), 'Chennai, Tamil Nadu');
   assert.equal(formatLocation(''), '');
+});
+
+test('formatCleanLocation and formatPossessionLabel strip placeholder tokens', () => {
+  assert.equal(formatCleanLocation('Kanchipuram, Unknown, Tamil Nadu', 'Tamil Nadu'), 'Kanchipuram, Tamil Nadu');
+  assert.equal(formatCleanLocation('Unknown, NA', 'Tamil Nadu'), 'Tamil Nadu');
+  assert.equal(formatPossessionLabel('UNKNOWN'), 'As per notice');
+  assert.equal(formatPossessionLabel('PHYSICAL'), 'Physical');
 });

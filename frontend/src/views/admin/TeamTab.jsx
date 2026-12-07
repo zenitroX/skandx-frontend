@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { RefreshCw, UserPlus } from 'lucide-react';
+import { FolderKanban, Mail, RefreshCw, UserPlus, Users } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -21,7 +21,11 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import {
-  createAdminUserApi, fetchScrapeTemplatesApi, inviteStaffApi, updateAdminUserApi, updateStaffCandidateAssignmentApi,
+  createAdminUserApi,
+  fetchScrapeTemplatesApi,
+  inviteStaffApi,
+  updateAdminUserApi,
+  updateStaffCandidateAssignmentApi,
 } from '../../data/api';
 
 export default function TeamTab({
@@ -39,6 +43,7 @@ export default function TeamTab({
   const [staffEmail, setStaffEmail] = useState('');
   const [templateIds, setTemplateIds] = useState([]);
   const [assignmentStatus, setAssignmentStatus] = useState('');
+  const [assignmentError, setAssignmentError] = useState(false);
   const [working, setWorking] = useState(false);
   const [invites, setInvites] = useState({});
 
@@ -53,22 +58,36 @@ export default function TeamTab({
   }
 
   async function loadTemplates() {
+    setAssignmentError(false);
     try {
       const result = await fetchScrapeTemplatesApi();
       setTemplates(result.templates);
-      setTemplateIds((selected) => selected.filter((id) => result.templates.some((template) => template.id === id)));
+      setTemplateIds((selected) =>
+        selected.filter((id) => result.templates.some((template) => template.id === id))
+      );
       setAssignmentStatus(result.templates.length ? '' : 'No available templates.');
     } catch (error) {
+      setAssignmentError(true);
       setAssignmentStatus(error.message);
     }
   }
 
   async function changeAssignment(operation) {
     setWorking(true);
+    setAssignmentError(false);
     try {
-      await updateStaffCandidateAssignmentApi({ staff_email: staffEmail, template_ids: templateIds, operation });
-      setAssignmentStatus(operation === 'assign' ? 'Selected templates assigned.' : 'Selected template assignments removed.');
+      await updateStaffCandidateAssignmentApi({
+        staff_email: staffEmail,
+        template_ids: templateIds,
+        operation,
+      });
+      setAssignmentStatus(
+        operation === 'assign'
+          ? 'Selected templates assigned.'
+          : 'Selected template assignments removed.'
+      );
     } catch (error) {
+      setAssignmentError(true);
       setAssignmentStatus(error.message);
     } finally {
       setWorking(false);
@@ -77,46 +96,157 @@ export default function TeamTab({
 
   return (
     <div className="space-y-5">
-      <Card className="space-y-3 p-5">
-        <h2 className="font-serif text-xl font-medium">Staff template assignments</h2>
-        <div className="flex flex-wrap items-center gap-2">
-          <Select value={staffEmail} onValueChange={(email) => { setStaffEmail(email); setAssignmentStatus(''); }} disabled={working}>
-            <SelectTrigger aria-label="Staff account"><SelectValue placeholder="Choose staff" /></SelectTrigger>
-            <SelectContent>
-              {teamUsers.filter((user) => user.is_active && user.role !== 'SUPER_ADMIN')
-                .map((user) => <SelectItem key={user.id} value={user.email}>{user.full_name || user.email} · {user.role}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Button type="button" variant="outline" disabled={working} onClick={loadTemplates}>Load templates</Button>
-          <Button type="button" disabled={working || !staffEmail || !templateIds.length} onClick={() => changeAssignment('assign')}>Assign selected</Button>
-          <Button type="button" variant="outline" disabled={working || !staffEmail || !templateIds.length}
-            onClick={() => changeAssignment('remove')}>Remove</Button>
-        </div>
-        {!!templates.length && (
-          <fieldset className="grid gap-2 sm:grid-cols-2" disabled={working}>
-            <legend className="mb-2 text-sm font-medium">Choose templates</legend>
-            {templates.map(({ id, name }) => (
-              <label key={id} className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={templateIds.includes(id)} onChange={(event) => {
-                  const checked = event.target.checked;
-                  setTemplateIds((current) => checked ? [...current, id] : current.filter((value) => value !== id));
-                }} />
-                {name}
-              </label>
-            ))}
-          </fieldset>
-        )}
-        {assignmentStatus && <p role="status">{assignmentStatus}</p>}
-      </Card>
-      <Card className="rounded-lg py-0 gap-0 overflow-hidden">
+      <Card className="rounded-xl py-0 gap-0 overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
-          <div>
-            <h2 className="font-serif text-xl font-medium text-foreground">
-              Staff &amp; Team Management
-            </h2>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Manage verification officers, legal reviewers, and admin accounts in admin_users.
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg border border-brand-dusty-border bg-brand-dusty-soft text-brand-dusty">
+              <FolderKanban className="size-4" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="font-serif text-xl font-medium text-foreground">
+                Staff template assignments
+              </h2>
+              <p className="mt-0.5 text-xs text-text-secondary">
+                Assign Zenscrape collector templates to verification staff accounts.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-4 p-5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Select
+              value={staffEmail}
+              onValueChange={(email) => {
+                setStaffEmail(email);
+                setAssignmentStatus('');
+                setAssignmentError(false);
+              }}
+              disabled={working}
+            >
+              <SelectTrigger aria-label="Staff account" className="h-9 w-full sm:w-72 bg-card">
+                <SelectValue placeholder="Choose staff" />
+              </SelectTrigger>
+              <SelectContent>
+                {teamUsers
+                  .filter((user) => user.is_active && user.role !== 'SUPER_ADMIN')
+                  .map((user) => (
+                    <SelectItem key={user.id} value={user.email}>
+                      {user.full_name || user.email} · {user.role}
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-9"
+              disabled={working}
+              onClick={loadTemplates}
+            >
+              Load templates
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              className="h-9"
+              disabled={working || !staffEmail || !templateIds.length}
+              onClick={() => changeAssignment('assign')}
+            >
+              Assign selected
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-9"
+              disabled={working || !staffEmail || !templateIds.length}
+              onClick={() => changeAssignment('remove')}
+            >
+              Remove
+            </Button>
+          </div>
+
+          {!!templates.length && (
+            <fieldset
+              className="rounded-lg border border-border bg-card-subtle p-4"
+              disabled={working}
+            >
+              <legend className="px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Choose templates
+              </legend>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {templates.map(({ id, name }) => {
+                  const isChecked = templateIds.includes(id);
+                  return (
+                    <label
+                      key={id}
+                      className={`flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-sm transition-colors ${
+                        isChecked
+                          ? 'border-brand-navy-border bg-brand-navy-soft text-brand-navy font-medium'
+                          : 'border-border bg-card text-foreground hover:bg-surface-hover'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        className="size-4 rounded border-input accent-primary"
+                        checked={isChecked}
+                        onChange={(event) => {
+                          const checked = event.target.checked;
+                          setTemplateIds((current) =>
+                            checked
+                              ? [...current, id]
+                              : current.filter((value) => value !== id)
+                          );
+                        }}
+                      />
+                      <span className="truncate">{name}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          )}
+
+          {assignmentStatus && (
+            <p
+              role={assignmentError ? 'alert' : 'status'}
+              className={`rounded-lg border px-3.5 py-2.5 text-xs font-medium ${
+                assignmentError
+                  ? 'border-destructive-border bg-destructive-soft text-destructive-soft-foreground'
+                  : 'border-info-border bg-info-soft text-info-foreground'
+              }`}
+            >
+              {assignmentStatus}
             </p>
+          )}
+        </div>
+      </Card>
+
+      <Card className="rounded-xl py-0 gap-0 overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg border border-brand-navy-border bg-brand-navy-soft text-brand-navy">
+              <Users className="size-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-serif text-xl font-medium text-foreground">
+                  Staff &amp; Team Management
+                </h2>
+                <Badge variant="neutral" className="tabular-nums text-[11px]">
+                  {teamUsers.length} Accounts
+                </Badge>
+              </div>
+              <p className="mt-0.5 text-xs text-text-secondary">
+                Manage verification officers, legal reviewers, and admin accounts in{' '}
+                <code className="rounded bg-secondary px-1 py-0.5 font-mono text-[11px] text-foreground">
+                  admin_users
+                </code>
+                .
+              </p>
+            </div>
           </div>
           <Button variant="outline" size="xs" onClick={loadTeamUsers} disabled={loadingTeam}>
             <RefreshCw className={`size-3.5 ${loadingTeam ? 'animate-spin' : ''}`} />
@@ -125,7 +255,10 @@ export default function TeamTab({
         </div>
 
         {teamError && (
-          <div className="mx-5 mt-4 rounded-md border border-destructive-border bg-destructive-soft px-3 py-2 text-xs text-destructive">
+          <div
+            role="alert"
+            className="mx-5 mt-4 rounded-lg border border-destructive-border bg-destructive-soft px-3.5 py-2.5 text-xs font-medium text-destructive-soft-foreground"
+          >
             {teamError}
           </div>
         )}
@@ -137,7 +270,12 @@ export default function TeamTab({
             setTeamError('');
             try {
               await createAdminUserApi(newMember);
-              setNewMember({ full_name: '', email: '', role: 'VERIFICATION_OFFICER', phone: '' });
+              setNewMember({
+                full_name: '',
+                email: '',
+                role: 'VERIFICATION_OFFICER',
+                phone: '',
+              });
               await loadTeamUsers();
             } catch (err) {
               setTeamError(err instanceof Error ? err.message : 'Failed to add staff member');
@@ -145,10 +283,12 @@ export default function TeamTab({
               setCreatingMember(false);
             }
           }}
-          className="grid gap-3 border-b border-border bg-secondary/20 px-5 py-4 sm:grid-cols-5 items-end"
+          className="fintech-toolbar grid grid-cols-1 gap-3 px-5 py-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(232px,1.45fr)_minmax(0,0.9fr)_auto] items-end"
         >
-          <div className="space-y-1">
-            <Label htmlFor="team-name" className="text-xs">Full Name</Label>
+          <div className="space-y-1.5">
+            <Label htmlFor="team-name" className="text-xs font-medium text-foreground">
+              Full Name
+            </Label>
             <Input
               id="team-name"
               value={newMember.full_name}
@@ -157,8 +297,10 @@ export default function TeamTab({
               required
             />
           </div>
-          <div className="space-y-1">
-            <Label htmlFor="team-email" className="text-xs">Email</Label>
+          <div className="space-y-1.5">
+            <Label htmlFor="team-email" className="text-xs font-medium text-foreground">
+              Email
+            </Label>
             <Input
               id="team-email"
               type="email"
@@ -168,13 +310,15 @@ export default function TeamTab({
               required
             />
           </div>
-          <div className="space-y-1">
-            <Label htmlFor="team-role" className="text-xs">Role</Label>
+          <div className="space-y-1.5">
+            <Label htmlFor="team-role" className="text-xs font-medium text-foreground">
+              Role
+            </Label>
             <Select
               value={newMember.role}
               onValueChange={(val) => setNewMember({ ...newMember, role: val })}
             >
-              <SelectTrigger id="team-role">
+              <SelectTrigger id="team-role" className="h-9 w-full bg-card">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -187,8 +331,10 @@ export default function TeamTab({
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-1">
-            <Label htmlFor="team-phone" className="text-xs">Phone</Label>
+          <div className="space-y-1.5">
+            <Label htmlFor="team-phone" className="text-xs font-medium text-foreground">
+              Phone
+            </Label>
             <Input
               id="team-phone"
               value={newMember.phone}
@@ -196,7 +342,12 @@ export default function TeamTab({
               placeholder="+91 98400 ..."
             />
           </div>
-          <Button type="submit" disabled={creatingMember} size="sm">
+          <Button
+            type="submit"
+            disabled={creatingMember}
+            size="sm"
+            className="h-9 w-full sm:col-span-2 xl:col-span-1 xl:w-auto"
+          >
             <UserPlus className="size-3.5" />
             {creatingMember ? 'Adding...' : 'Add Staff'}
           </Button>
@@ -214,65 +365,85 @@ export default function TeamTab({
           </TableHeader>
           <TableBody>
             {teamUsers.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={5} className="py-8 text-center text-xs text-muted-foreground">
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={5} className="py-10 text-center text-xs text-muted-foreground">
                   {loadingTeam ? 'Loading team accounts...' : 'No team accounts found.'}
                 </TableCell>
               </TableRow>
             ) : (
-              teamUsers.map((u) => (
-                <TableRow key={u.id || u.email}>
-                  <TableCell className="font-medium text-foreground text-xs">{u.full_name}</TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{u.email}</TableCell>
-                  <TableCell>
-                    <div className="space-y-1.5">
-                      <Badge variant="outline" className="text-[11px]">
-                        {u.role}
+              teamUsers.map((u) => {
+                const inviteState = invites[u.email];
+                const isActive = u.is_active !== false;
+                return (
+                  <TableRow key={u.id || u.email}>
+                    <TableCell className="text-xs font-semibold text-foreground">
+                      {u.full_name}
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{u.email}</TableCell>
+                    <TableCell>
+                      <div className="space-y-1.5">
+                        <Badge
+                          variant={u.role === 'SUPER_ADMIN' ? 'info' : 'dusty'}
+                          className="text-[11px]"
+                        >
+                          {u.role}
+                        </Badge>
+                        {u.is_active && u.role !== 'SUPER_ADMIN' && (
+                          <div>
+                            <Button
+                              type="button"
+                              variant="soft"
+                              size="xs"
+                              disabled={inviteState?.pending}
+                              aria-label={`Send email invitation to ${u.email}`}
+                              onClick={() => inviteStaff(u.email)}
+                            >
+                              <Mail className="size-3" />
+                              {inviteState?.pending ? 'Sending…' : 'Send email invitation'}
+                            </Button>
+                            {inviteState?.message && (
+                              <p
+                                className={`mt-1 max-w-xs whitespace-normal text-xs font-medium ${
+                                  inviteState.failed
+                                    ? 'text-destructive-soft-foreground'
+                                    : 'text-verified-foreground'
+                                }`}
+                                role={inviteState.failed ? 'alert' : 'status'}
+                              >
+                                {inviteState.message}
+                              </p>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={isActive ? 'verified' : 'neutral'} className="text-[11px]">
+                        <span className="fintech-badge-dot" />
+                        {isActive ? 'Active' : 'Inactive'}
                       </Badge>
-                      {u.is_active && u.role !== 'SUPER_ADMIN' && (
-                        <div>
-                          <Button type="button" variant="outline" size="xs" disabled={invites[u.email]?.pending}
-                            aria-label={`Send email invitation to ${u.email}`} onClick={() => inviteStaff(u.email)}>
-                            {invites[u.email]?.pending ? 'Sending…' : 'Send email invitation'}
-                          </Button>
-                          {invites[u.email]?.message && (
-                            <p className="mt-1 max-w-xs whitespace-normal text-xs"
-                              role={invites[u.email].failed ? 'alert' : 'status'}>{invites[u.email].message}</p>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge
-                      variant="outline"
-                      className={`text-[11px] ${
-                        u.is_active !== false
-                          ? 'border-verified-border bg-verified-soft text-verified-foreground'
-                          : 'border-border bg-secondary text-muted-foreground'
-                      }`}
-                    >
-                      {u.is_active !== false ? 'Active' : 'Inactive'}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button
-                      variant="outline"
-                      size="xs"
-                      onClick={async () => {
-                        try {
-                          await updateAdminUserApi({ id: u.id, is_active: u.is_active === false });
-                          await loadTeamUsers();
-                        } catch (err) {
-                          setTeamError(err instanceof Error ? err.message : 'Failed to update status');
-                        }
-                      }}
-                    >
-                      {u.is_active !== false ? 'Deactivate' : 'Activate'}
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        variant={isActive ? 'outline' : 'soft'}
+                        size="xs"
+                        onClick={async () => {
+                          try {
+                            await updateAdminUserApi({ id: u.id, is_active: u.is_active === false });
+                            await loadTeamUsers();
+                          } catch (err) {
+                            setTeamError(
+                              err instanceof Error ? err.message : 'Failed to update status'
+                            );
+                          }
+                        }}
+                      >
+                        {isActive ? 'Deactivate' : 'Activate'}
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })
             )}
           </TableBody>
         </Table>

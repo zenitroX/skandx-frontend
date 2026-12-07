@@ -52,7 +52,7 @@ const PAGE_TO_PATH = {
 
 function getActivePageFromPath(pathname) {
   if (pathname === '/') return 'home';
-  if (pathname.startsWith('/auctions')) return 'auctions';
+  if (pathname.startsWith('/auctions') || pathname === '/properties' || pathname === '/properties/') return 'auctions';
   if (pathname.startsWith('/properties/')) return 'properties';
   if (pathname.startsWith('/compare')) return 'compare';
   if (pathname.startsWith('/services')) return 'services';
@@ -177,10 +177,11 @@ export default function App() {
 
   const [filters, setFilters] = useState({
     location: '',
+    cities: [],
     types: ['residential', 'commercial', 'land', 'industrial'],
     minBudget: 0,
     maxBudget: 100000000,
-    banks: ['Canara Bank', 'SBI', 'ICICI Bank', 'Indian Bank', 'Others'],
+    banks: [],
     sort: 'ending',
   });
 
@@ -188,7 +189,7 @@ export default function App() {
     const p = location.pathname;
     if (p === '/') {
       document.title = 'SKANDX — Verified Bank Auction Properties in India';
-    } else if (p.startsWith('/auctions')) {
+    } else if (p.startsWith('/auctions') || p === '/properties' || p === '/properties/') {
       document.title = 'Live Bank Auctions & SARFAESI Properties | SKANDX';
     } else if (p.startsWith('/services')) {
       document.title = 'Legal Scrutiny, Valuation & Auction Services | SKANDX';
@@ -350,7 +351,7 @@ export default function App() {
       } else {
         navigate(PAGE_TO_PATH[page] || '/');
       }
-      scrollMainToTop();
+      scrollMainToTop(true);
     },
     [navigate]
   );
@@ -364,7 +365,7 @@ export default function App() {
           .then(() => {});
       }
       navigate(`/properties/${encodeURIComponent(id)}`);
-      scrollMainToTop();
+      scrollMainToTop(true);
     },
     [navigate, user]
   );
@@ -924,7 +925,9 @@ export default function App() {
               )
             }
             aria-label={COMMON_CONTENT.floating.contactAriaLabel}
-            className="liquid-glass-primary inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={`${
+              activePage === 'properties' ? 'hidden lg:inline-flex' : 'inline-flex'
+            } liquid-glass-primary items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
           >
             <PhoneCall className="size-4" />
             <span>{COMMON_CONTENT.floating.contactLabel}</span>

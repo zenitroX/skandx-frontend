@@ -29,7 +29,8 @@ import {
   formatPriceShort,
   formatSqft,
   typeLabel,
-  formatLocation,
+  formatCleanLocation,
+  formatPossessionLabel,
   formatInrExact,
   getYoutubeEmbedUrl,
   safeHttpUrl,
@@ -61,9 +62,9 @@ export default function PropertyDetailsView({
   useEffect(() => {
     if (!property?.id) return;
     setActiveIndex(0);
-    scrollMainToTop();
+    scrollMainToTop(true);
 
-    const cleanLocality = formatLocation(property.locality) || 'Tamil Nadu';
+    const cleanLocality = formatCleanLocation(property.locality, 'Tamil Nadu');
     document.title = `${property.title} — Bank Auction in ${cleanLocality} | SKANDX`;
   }, [property]);
 
@@ -89,7 +90,17 @@ export default function PropertyDetailsView({
   if (!property) return null;
 
   const isWishlisted = wishlist.includes(property.id);
-  const cleanLocation = formatLocation(property.address || property.locality) || 'Tamil Nadu';
+  const fullAddress = formatCleanLocation(property.address || property.locality, 'Tamil Nadu');
+  const shortLocality = formatCleanLocation(property.locality, '');
+  const cleanLocation =
+    shortLocality && shortLocality.length <= 120
+      ? shortLocality
+      : formatCleanLocation(
+          [property.district, property.taluk, 'Tamil Nadu'].filter(Boolean).join(', '),
+          fullAddress
+        );
+  const hasExtendedAddress = Boolean(fullAddress && fullAddress !== cleanLocation);
+  const possessionLabel = formatPossessionLabel(property.possessionType, 'As per notice');
   const reserveNum = Number(property.reserve);
   const hasValidReserve = property.reserve != null && property.reserve !== '' && Number.isFinite(reserveNum);
   const emdAmount = property.emd || (hasValidReserve ? Math.round(reserveNum * 0.1) : null);
@@ -136,7 +147,7 @@ export default function PropertyDetailsView({
       </nav>
 
       {/* Two-Column Detail Layout */}
-      <div className="grid gap-8 lg:grid-cols-[1fr_360px] lg:items-start">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
         {/* LEFT COLUMN */}
         <div className="space-y-6 min-w-0">
           {/* Title & Status */}
@@ -169,8 +180,8 @@ export default function PropertyDetailsView({
                 </h1>
 
                 <p className="inline-flex items-start gap-1.5 text-sm text-muted-foreground">
-                  <MapPin className="size-4 shrink-0 mt-0.5" />
-                  <span>{cleanLocation}</span>
+                  <MapPin className="size-4 shrink-0 mt-0.5 text-brand-dusty" />
+                  <span className="line-clamp-2">{cleanLocation}</span>
                 </p>
               </div>
 
@@ -178,8 +189,9 @@ export default function PropertyDetailsView({
                 <button
                   type="button"
                   onClick={() => onToggleWishlist?.(property.id)}
-                  aria-label="Save property"
-                  className="liquid-glass flex size-9 items-center justify-center rounded-full text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-label={isWishlisted ? 'Remove from saved' : 'Save property'}
+                  aria-pressed={isWishlisted}
+                  className="flex size-9 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-xs transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
                 >
                   <Heart className={`size-4 ${isWishlisted ? 'fill-destructive text-destructive' : ''}`} />
                 </button>
@@ -187,7 +199,7 @@ export default function PropertyDetailsView({
                   type="button"
                   onClick={() => onOpenShare?.(property)}
                   aria-label="Share listing"
-                  className="liquid-glass flex size-9 items-center justify-center rounded-full text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex size-9 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-xs transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
                 >
                   <Share2 className="size-4" />
                 </button>
@@ -340,7 +352,7 @@ export default function PropertyDetailsView({
                   </TableRow>
                   <TableRow>
                     <TableCell className="text-muted-foreground font-medium">Possession Type</TableCell>
-                    <TableCell className="font-medium">{property.possessionType || 'Physical'}</TableCell>
+                    <TableCell className="font-medium">{possessionLabel}</TableCell>
                   </TableRow>
                   <TableRow>
                     <TableCell className="text-muted-foreground font-medium">Built-up / Plot Area</TableCell>
@@ -387,6 +399,15 @@ export default function PropertyDetailsView({
             </CardHeader>
             <CardContent className="space-y-4 text-sm leading-relaxed text-muted-foreground">
               <p className="text-foreground">{property.desc}</p>
+
+              {hasExtendedAddress && (
+                <div className="rounded-md border border-border bg-card-subtle p-3 text-xs space-y-1">
+                  <p className="font-semibold uppercase tracking-wider text-[10px] text-muted-foreground">
+                    Schedule &amp; Address Details
+                  </p>
+                  <p className="text-foreground leading-relaxed break-words">{fullAddress}</p>
+                </div>
+              )}
 
               {dimEntries.length > 0 && (
                 <div className="grid gap-2 sm:grid-cols-2 pt-2 border-t border-border">
@@ -490,7 +511,7 @@ export default function PropertyDetailsView({
             <div className="relative flex flex-col items-center justify-center gap-2.5 bg-secondary/50 px-5 py-7 text-center">
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 opacity-35 [background-image:linear-gradient(to_right,hsl(var(--border))_1px,transparent_1px),linear-gradient(to_bottom,hsl(var(--border))_1px,transparent_1px)] [background-size:24px_24px]"
+                className="pointer-events-none absolute inset-0 opacity-45 [background-image:linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] [background-size:24px_24px]"
               />
               <div className="relative flex size-10 items-center justify-center rounded-full border border-border bg-card shadow-xs text-primary">
                 <MapPin className="size-5" />
@@ -540,7 +561,7 @@ export default function PropertyDetailsView({
           <h2 className="font-serif text-2xl font-medium text-foreground mb-5">
             Similar Verified Auctions
           </h2>
-          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
             {similarProperties.map((p) => (
               <PropertyCard
                 key={p.id}

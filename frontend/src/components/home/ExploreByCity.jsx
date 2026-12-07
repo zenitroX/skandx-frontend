@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useHorizontalScroll } from '../../hooks/useHorizontalScroll';
 import { HOME_CONTENT } from '../../content/home';
+import { isPlaceholderText } from '../../data/propertiesData';
 
 const CITY_IMAGES = [
   'https://images.unsplash.com/photo-1582510003544-4d00b7f74220?auto=format&fit=crop&w=640&q=75',
@@ -79,7 +80,7 @@ export default function ExploreByCity({ properties = [], loading = false, onSele
           p.district ||
           (p.locality ? String(p.locality).split(',').slice(-2, -1)[0] || String(p.locality).split(',')[0] : '');
         const clean = String(rawCity || '').trim();
-        if (!clean || clean.toLowerCase() === 'tamil nadu') return;
+        if (isPlaceholderText(clean) || clean.toLowerCase() === 'tamil nadu') return;
         counts.set(clean, (counts.get(clean) || 0) + 1);
       });
 

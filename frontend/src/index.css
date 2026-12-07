@@ -1,36 +1,88 @@
 @import "tailwindcss";
+@import "./styles/colors.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
+  /* Typography */
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  --radius-sm: calc(var(--radius) - 2px);
-  --radius-md: var(--radius);
-  --radius-lg: calc(var(--radius) + 2px);
-  --radius-xl: calc(var(--radius) + 4px);
+  /* Border Radius Scale */
+  --radius-sm: calc(var(--radius) - 2px); /* 6px */
+  --radius-md: var(--radius);              /* 8px */
+  --radius-lg: calc(var(--radius) + 2px);  /* 10px */
+  --radius-xl: calc(var(--radius) + 4px);  /* 12px */
+  --radius-2xl: calc(var(--radius) + 8px); /* 16px */
 
-  /* Core surfaces & brand */
+  /* Elevation Shadows */
+  --shadow-xs: var(--shadow-xs);
+  --shadow-card: var(--shadow-card);
+  --shadow-card-hover: var(--shadow-card-hover);
+  --shadow-popover: var(--shadow-popover);
+
+  /* Brand Palette Tokens */
+  --color-brand-navy: var(--brand-navy);
+  --color-brand-navy-hover: var(--brand-navy-hover);
+  --color-brand-navy-solid: var(--brand-navy-solid);
+  --color-brand-navy-solid-foreground: var(--brand-navy-solid-foreground);
+  --color-brand-navy-soft: var(--brand-navy-soft);
+  --color-brand-navy-border: var(--brand-navy-border);
+
+  --color-brand-dusty: var(--brand-dusty);
+  --color-brand-dusty-hover: var(--brand-dusty-hover);
+  --color-brand-dusty-foreground: var(--brand-dusty-foreground);
+  --color-brand-dusty-soft: var(--brand-dusty-soft);
+  --color-brand-dusty-border: var(--brand-dusty-border);
+
+  --color-brand-amber: var(--brand-amber);
+  --color-brand-amber-soft: var(--brand-amber-soft);
+  --color-brand-amber-border: var(--brand-amber-border);
+  --color-brand-amber-foreground: var(--brand-amber-foreground);
+  --color-brand-amber-on-solid: var(--brand-amber-on-solid);
+
+  --color-brand-beige: var(--brand-beige);
+  --color-brand-beige-foreground: var(--brand-beige-foreground);
+  --color-brand-beige-border: var(--brand-beige-border);
+
+  /* Core Surfaces & Brand Semantics */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
+  --color-card-subtle: var(--card-subtle);
+  --color-card-pastel-blue: var(--card-pastel-blue);
+  --color-card-pastel-blue-foreground: var(--card-pastel-blue-foreground);
+  --color-card-pastel-blue-muted: var(--card-pastel-blue-muted);
+  --color-card-pastel-blue-border: var(--card-pastel-blue-border);
+  --color-card-pastel-blue-icon-bg: var(--card-pastel-blue-icon-bg);
+  --color-card-pastel-blue-icon-fg: var(--card-pastel-blue-icon-fg);
+  --color-card-pastel-blue-icon-border: var(--card-pastel-blue-icon-border);
+  --color-surface-hover: var(--surface-hover);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
+
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
+
   --color-secondary: var(--secondary);
+  --color-secondary-hover: var(--secondary-hover);
   --color-secondary-foreground: var(--secondary-foreground);
+
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-text-secondary: var(--text-secondary);
+
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  /* Semantic statuses */
+  /* Semantic Statuses */
   --color-verified: var(--verified);
   --color-verified-foreground: var(--verified-foreground);
   --color-verified-soft: var(--verified-soft);
@@ -43,8 +95,11 @@
   --color-pending-border: var(--pending-border);
 
   --color-destructive: var(--destructive);
+  --color-destructive-solid: var(--destructive-solid);
+  --color-destructive-solid-hover: var(--destructive-solid-hover);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-destructive-soft: var(--destructive-soft);
+  --color-destructive-soft-foreground: var(--destructive-soft-foreground);
   --color-destructive-border: var(--destructive-border);
 
   --color-info-foreground: var(--info-foreground);
@@ -55,6 +110,17 @@
   --color-indigo-soft: var(--indigo-soft);
   --color-indigo-border: var(--indigo-border);
 
+  --color-neutral-foreground: var(--neutral-foreground);
+  --color-neutral-soft: var(--neutral-soft);
+  --color-neutral-border: var(--neutral-border);
+
+  /* Admin & Staff Navigation Sidebar */
+  --color-sidebar-bg: var(--sidebar-bg);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-item-hover: var(--sidebar-item-hover);
+  --color-sidebar-item-active-bg: var(--sidebar-item-active-bg);
+  --color-sidebar-item-active-fg: var(--sidebar-item-active-fg);
+
   /* Glass, overlay & media tokens */
   --color-glass-surface: var(--glass-surface);
   --color-glass-surface-strong: var(--glass-surface-strong);
@@ -62,146 +128,6 @@
   --color-scrim: var(--scrim);
   --color-media-surface: var(--media-surface);
   --color-media-text: var(--media-text);
-}
-
-:root {
-  --radius: 0.375rem; /* 6px — consistent rounded-md */
-
-  /* Core surfaces & brand (Light Mode) */
-  --background: #f8fafc;
-  --foreground: #0f172a;
-  --card: #ffffff;
-  --card-foreground: #0f172a;
-  --popover: #ffffff;
-  --popover-foreground: #0f172a;
-
-  /* Primary: Deep Institutional Navy */
-  --primary: #0f2942;
-  --primary-foreground: #ffffff;
-
-  /* Secondary & Muted: Crisp Slate */
-  --secondary: #f1f5f9;
-  --secondary-foreground: #0f172a;
-  --muted: #f1f5f9;
-  --muted-foreground: #475569;
-
-  /* Accent: Warm Amber/Yellow (Minimal highlights) */
-  --accent: #fef3c7;
-  --accent-foreground: #92400e;
-
-  --border: #e2e8f0;
-  --input: #e2e8f0;
-  --ring: #0f2942;
-
-  /* Semantic Statuses */
-  --verified: #047857;
-  --verified-foreground: #065f46;
-  --verified-soft: #ecfdf5;
-  --verified-soft-hover: #d1fae5;
-  --verified-border: #a7f3d0;
-
-  --pending: #d97706;
-  --pending-foreground: #92400e;
-  --pending-soft: #fffbeb;
-  --pending-border: #fde68a;
-
-  --destructive: #dc2626;
-  --destructive-foreground: #ffffff;
-  --destructive-soft: #fef2f2;
-  --destructive-border: #fecaca;
-
-  --info-foreground: #0f2942;
-  --info-soft: #f0f9ff;
-  --info-border: #bae6fd;
-
-  --indigo-foreground: #1e3a8a;
-  --indigo-soft: #eff6ff;
-  --indigo-border: #bfdbfe;
-
-  /* Glass, overlay & media tokens */
-  --glass-surface: rgba(255, 255, 255, 0.58);
-  --glass-surface-strong: rgba(255, 255, 255, 0.72);
-  --glass-border: rgba(255, 255, 255, 0.45);
-  --scrim: rgba(15, 23, 42, 0.55);
-  --media-surface: #0f172a;
-  --media-text: #f8fafc;
-
-  --liquid-glass-bg: rgba(255, 255, 255, 0.55);
-  --liquid-glass-bg-hover: rgba(255, 255, 255, 0.75);
-  --liquid-glass-border: rgba(226, 232, 240, 0.75);
-
-  --liquid-glass-primary-bg: rgba(15, 41, 66, 0.88);
-  --liquid-glass-primary-bg-hover: rgba(30, 58, 95, 0.95);
-  --liquid-glass-primary-border: rgba(255, 255, 255, 0.2);
-}
-
-.dark {
-  /* Core surfaces & brand (Dark Mode) */
-  --background: #090d16;
-  --foreground: #f8fafc;
-  --card: #111827;
-  --card-foreground: #f8fafc;
-  --popover: #111827;
-  --popover-foreground: #f8fafc;
-
-  /* Primary: Clean Institutional Sky-Blue */
-  --primary: #38bdf8;
-  --primary-foreground: #090d16;
-
-  /* Secondary & Muted: Deep Obsidian Slate */
-  --secondary: #1e293b;
-  --secondary-foreground: #f8fafc;
-  --muted: #1e293b;
-  --muted-foreground: #94a3b8;
-
-  /* Accent: Warm Gold Yellow */
-  --accent: rgba(251, 191, 36, 0.14);
-  --accent-foreground: #fbbf24;
-
-  --border: #1f2937;
-  --input: #1f2937;
-  --ring: #38bdf8;
-
-  /* Semantic Statuses */
-  --verified: #34d399;
-  --verified-foreground: #6ee7b7;
-  --verified-soft: rgba(16, 185, 129, 0.12);
-  --verified-soft-hover: rgba(16, 185, 129, 0.2);
-  --verified-border: rgba(16, 185, 129, 0.3);
-
-  --pending: #f59e0b;
-  --pending-foreground: #fbbf24;
-  --pending-soft: rgba(245, 158, 11, 0.12);
-  --pending-border: rgba(245, 158, 11, 0.3);
-
-  --destructive: #ef4444;
-  --destructive-foreground: #ffffff;
-  --destructive-soft: rgba(239, 68, 68, 0.12);
-  --destructive-border: rgba(239, 68, 68, 0.3);
-
-  --info-foreground: #38bdf8;
-  --info-soft: rgba(56, 189, 248, 0.12);
-  --info-border: rgba(56, 189, 248, 0.28);
-
-  --indigo-foreground: #60a5fa;
-  --indigo-soft: rgba(96, 165, 250, 0.12);
-  --indigo-border: rgba(96, 165, 250, 0.28);
-
-  /* Glass, overlay & media tokens */
-  --glass-surface: rgba(17, 24, 39, 0.65);
-  --glass-surface-strong: rgba(17, 24, 39, 0.8);
-  --glass-border: rgba(255, 255, 255, 0.12);
-  --scrim: rgba(0, 0, 0, 0.75);
-  --media-surface: #090d16;
-  --media-text: #f8fafc;
-
-  --liquid-glass-bg: rgba(17, 24, 39, 0.65);
-  --liquid-glass-bg-hover: rgba(30, 41, 59, 0.8);
-  --liquid-glass-border: rgba(255, 255, 255, 0.14);
-
-  --liquid-glass-primary-bg: rgba(56, 189, 248, 0.88);
-  --liquid-glass-primary-bg-hover: rgba(14, 165, 233, 0.95);
-  --liquid-glass-primary-border: rgba(255, 255, 255, 0.2);
 }
 
 @layer base {
@@ -236,14 +162,85 @@
   }
 }
 
-/* Glass Blur Surface & Buttons */
+/* Reusable Fintech Surfaces & Glass Utilities */
 @layer components {
+  .fintech-card {
+    background-color: var(--card);
+    color: var(--card-foreground);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+  }
+
+  .fintech-card-pastel-blue {
+    background-color: var(--card-pastel-blue);
+    color: var(--card-pastel-blue-foreground);
+    border: 1px solid var(--card-pastel-blue-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+  }
+
+  .fintech-card-pastel-blue-icon {
+    background-color: var(--card-pastel-blue-icon-bg);
+    color: var(--card-pastel-blue-icon-fg);
+    border: 1px solid var(--card-pastel-blue-icon-border);
+  }
+
+  .fintech-card-interactive {
+    background-color: var(--card);
+    color: var(--card-foreground);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+    transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+  }
+
+  .fintech-card-interactive:hover {
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-card-hover);
+  }
+
+  .fintech-kpi-card {
+    background-color: var(--card);
+    color: var(--card-foreground);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-xs);
+    transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+  }
+
+  .fintech-kpi-card:hover {
+    border-color: var(--border-strong);
+    background-color: var(--surface-hover);
+    box-shadow: var(--shadow-card-hover);
+  }
+
+  .fintech-toolbar {
+    background-color: var(--card-subtle);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .fintech-section-header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 1rem;
+  }
+
+  .fintech-badge-dot {
+    display: inline-block;
+    width: 0.375rem;
+    height: 0.375rem;
+    border-radius: 9999px;
+    background-color: currentColor;
+    flex-shrink: 0;
+  }
+
   .liquid-glass {
     position: relative;
     background: var(--liquid-glass-bg);
     backdrop-filter: blur(14px) saturate(160%);
     -webkit-backdrop-filter: blur(14px) saturate(160%);
     border: 1px solid var(--liquid-glass-border);
+    box-shadow: var(--shadow-xs);
     transition: background-color 150ms ease, border-color 150ms ease;
   }
 
@@ -261,6 +258,7 @@
     backdrop-filter: blur(14px) saturate(160%);
     -webkit-backdrop-filter: blur(14px) saturate(160%);
     border: 1px solid var(--liquid-glass-primary-border);
+    box-shadow: var(--shadow-card);
     transition: background-color 150ms ease, border-color 150ms ease;
   }
 

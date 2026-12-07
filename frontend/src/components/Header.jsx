@@ -159,7 +159,7 @@ export default function Header({
       setActivePage(id);
     }
     setMobileOpen(false);
-    scrollMainToTop();
+    scrollMainToTop(true);
   };
 
   if (isAdminPortal) {
@@ -378,20 +378,25 @@ export default function Header({
                 </SheetTitle>
               </SheetHeader>
               <div className="mt-6 flex flex-col gap-1">
-                {customerNavItems.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => go(item.id)}
-                    className={`rounded-md px-3 py-2 text-left text-sm font-medium ${
-                      activePage === item.id
-                        ? 'bg-secondary text-foreground'
-                        : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground'
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
+                {customerNavItems.map((item) => {
+                  const isActive =
+                    activePage === item.id ||
+                    (item.id === 'auctions' && activePage === 'properties');
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => go(item.id)}
+                      className={`rounded-md px-3 py-2 text-left text-sm font-medium ${
+                        isActive
+                          ? 'bg-secondary text-foreground font-semibold'
+                          : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
                 <button
                   type="button"
                   onClick={() => go('dashboard')}

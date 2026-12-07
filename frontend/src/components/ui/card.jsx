@@ -1,17 +1,39 @@
 import * as React from "react"
+import { cva } from "class-variance-authority"
 import { cn } from "@/lib/utils"
+
+const cardVariants = cva(
+  "flex flex-col gap-6 rounded-xl border border-border py-6 text-card-foreground",
+  {
+    variants: {
+      variant: {
+        default: "bg-card shadow-[var(--shadow-card)]",
+        interactive:
+          "bg-card shadow-[var(--shadow-card)] transition-[border-color,box-shadow,background-color] duration-150 hover:border-border-strong hover:shadow-[var(--shadow-card-hover)]",
+        subtle: "bg-card-subtle",
+        beige:
+          "border-brand-beige-border bg-brand-beige text-brand-beige-foreground",
+        pastelBlue:
+          "border-card-pastel-blue-border bg-card-pastel-blue text-card-pastel-blue-foreground shadow-[var(--shadow-card)] [&_[data-slot=card-title]]:text-card-pastel-blue-foreground [&_[data-slot=card-description]]:text-card-pastel-blue-muted",
+        flat: "bg-card",
+      },
+    },
+    defaultVariants: {
+      variant: "default",
+    },
+  }
+)
 
 function Card({
   className,
+  variant = "default",
   ...props
 }) {
   return (
     <div
       data-slot="card"
-      className={cn(
-        "flex flex-col gap-6 rounded-xl border bg-card py-6 text-card-foreground",
-        className
-      )}
+      data-variant={variant}
+      className={cn(cardVariants({ variant }), className)}
       {...props} />
   );
 }
@@ -38,7 +60,7 @@ function CardTitle({
   return (
     <div
       data-slot="card-title"
-      className={cn("leading-none font-semibold", className)}
+      className={cn("leading-snug font-semibold tracking-tight text-foreground", className)}
       {...props} />
   );
 }
@@ -50,7 +72,7 @@ function CardDescription({
   return (
     <div
       data-slot="card-description"
-      className={cn("text-sm text-muted-foreground", className)}
+      className={cn("text-sm leading-relaxed text-muted-foreground", className)}
       {...props} />
   );
 }
@@ -97,4 +119,5 @@ export {
   CardAction,
   CardDescription,
   CardContent,
+  cardVariants,
 }

@@ -112,7 +112,41 @@ export function getYoutubeEmbedUrl(url) {
   return null;
 }
 
-export function scrollMainToTop() {
-  document.getElementById('main')?.scrollTo({ top: 0, behavior: 'smooth' });
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+const PLACEHOLDER_TOKENS = new Set(['unknown', 'na', 'n/a', 'none', 'null', 'nil', '-', '--']);
+
+export function isPlaceholderText(val) {
+  if (!val || typeof val !== 'string') return true;
+  const cleaned = val.trim().toLowerCase();
+  return !cleaned || PLACEHOLDER_TOKENS.has(cleaned);
+}
+
+export function formatCleanLocation(loc, fallback = '') {
+  if (!loc || typeof loc !== 'string') return fallback;
+  const seen = new Set();
+  const parts = loc
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => {
+      if (isPlaceholderText(s)) return false;
+      const key = s.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  return parts.length > 0 ? parts.join(', ') : fallback;
+}
+
+export function formatPossessionLabel(val, fallback = 'As per notice') {
+  if (isPlaceholderText(val)) return fallback;
+  const trimmed = String(val).trim();
+  const lower = trimmed.toLowerCase();
+  if (lower === 'physical') return 'Physical';
+  if (lower === 'symbolic') return 'Symbolic';
+  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1).toLowerCase();
+}
+
+export function scrollMainToTop(instant = false) {
+  const behavior = instant ? 'auto' : 'smooth';
+  document.getElementById('main')?.scrollTo({ top: 0, behavior });
+  window.scrollTo({ top: 0, behavior });
 }

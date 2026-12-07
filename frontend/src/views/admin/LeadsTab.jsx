@@ -1,4 +1,7 @@
 import React from 'react';
+import { Users } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
   Select,
@@ -16,6 +19,13 @@ import {
   TableRow,
 } from '@/components/ui/table';
 
+const LEAD_STATUS_DARK_FALLBACK = {
+  REQUEST_RECEIVED: 'dark:bg-info-soft dark:hover:bg-info-soft',
+  CONTACTED: 'dark:bg-indigo-soft dark:hover:bg-indigo-soft',
+  IN_PROGRESS: 'dark:bg-pending-soft dark:hover:bg-pending-soft',
+  CLOSED: 'dark:bg-neutral-soft dark:hover:bg-neutral-soft',
+};
+
 export default function LeadsTab({
   leads,
   filteredLeads,
@@ -26,17 +36,31 @@ export default function LeadsTab({
   onUpdateLeadStatus,
 }) {
   return (
-    <Card className="rounded-lg py-0 gap-0 overflow-hidden">
+    <Card className="rounded-xl py-0 gap-0 overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
-        <div>
-          <h2 className="font-serif text-xl font-medium text-foreground">Buyer Leads</h2>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Track buyer inquiries and update advisory follow-up status.
-          </p>
+        <div className="flex items-start gap-3 min-w-0">
+          <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg border border-brand-navy-border bg-brand-navy-soft text-brand-navy">
+            <Users className="size-4" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-serif text-xl font-medium text-foreground">Buyer Leads</h2>
+              <Badge variant="info" className="tabular-nums text-[11px]">
+                {filteredLeads.length}
+                {leadStatusFilter !== 'ALL' ? ` of ${leads.length}` : ''}
+              </Badge>
+            </div>
+            <p className="mt-0.5 text-xs text-text-secondary">
+              Track buyer inquiries and update advisory follow-up status.
+            </p>
+          </div>
         </div>
 
         <Select value={leadStatusFilter} onValueChange={setLeadStatusFilter}>
-          <SelectTrigger className="w-48 bg-card">
+          <SelectTrigger
+            aria-label="Filter buyer leads by status"
+            className="h-9 w-full sm:w-52 bg-card"
+          >
             <SelectValue placeholder="Filter by status" />
           </SelectTrigger>
           <SelectContent>
@@ -57,35 +81,59 @@ export default function LeadsTab({
             <TableHead>Buyer</TableHead>
             <TableHead>Property</TableHead>
             <TableHead>Service</TableHead>
-            <TableHead>Status</TableHead>
+            <TableHead className="w-48">Status</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {filteredLeads.length === 0 ? (
-            <TableRow>
-              <TableCell colSpan={5} className="py-10 text-center text-sm text-muted-foreground">
-                No buyer leads match the selected status filter.
+            <TableRow className="hover:bg-transparent">
+              <TableCell colSpan={5} className="py-12 text-center">
+                <div className="mx-auto flex max-w-xs flex-col items-center gap-2">
+                  <div className="flex size-10 items-center justify-center rounded-full border border-brand-beige-border bg-brand-beige text-brand-beige-foreground">
+                    <Users className="size-4" />
+                  </div>
+                  <p className="text-sm font-medium text-foreground">
+                    No buyer leads match the selected status filter.
+                  </p>
+                  {leadStatusFilter !== 'ALL' && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      onClick={() => setLeadStatusFilter('ALL')}
+                    >
+                      Show all statuses
+                    </Button>
+                  )}
+                </div>
               </TableCell>
             </TableRow>
           ) : (
             filteredLeads.map((lead, idx) => {
               const status = lead.status || 'REQUEST_RECEIVED';
+              const statusClass =
+                leadStatusStyle[status] || leadStatusStyle.REQUEST_RECEIVED || '';
               return (
                 <TableRow key={lead.id}>
-                  <TableCell className="tabular-nums text-xs text-muted-foreground">
+                  <TableCell className="tabular-nums text-xs font-medium text-muted-foreground">
                     {idx + 1}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="min-w-[180px]">
                     <p className="font-medium text-foreground">{lead.customerName}</p>
-                    <p className="tabular-nums text-xs text-muted-foreground">
+                    <p className="mt-0.5 tabular-nums text-xs text-muted-foreground">
                       {lead.phone} {lead.email ? `· ${lead.email}` : ''}
                     </p>
                   </TableCell>
-                  <TableCell className="text-xs text-muted-foreground max-w-xs truncate">
+                  <TableCell
+                    className="max-w-xs truncate text-xs text-foreground/90"
+                    title={lead.propertyTitle}
+                  >
                     {lead.propertyTitle}
                   </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">
-                    {lead.inquiryType || 'Site Inspection'}
+                  <TableCell>
+                    <Badge variant="neutral" className="text-[11px] font-medium">
+                      {lead.inquiryType || 'Site Inspection'}
+                    </Badge>
                   </TableCell>
                   <TableCell>
                     <Select
@@ -93,9 +141,11 @@ export default function LeadsTab({
                       onValueChange={(val) => onUpdateLeadStatus?.(lead.id, val)}
                     >
                       <SelectTrigger
-                        className={`h-8 w-40 text-xs font-medium ${
-                          leadStatusStyle[status] || leadStatusStyle.REQUEST_RECEIVED
-                        }`}
+                        size="sm"
+                        aria-label={`Lead status for ${lead.customerName || 'buyer'}`}
+                        className={`h-8 w-48 text-xs font-medium ${
+                          LEAD_STATUS_DARK_FALLBACK[status] || ''
+                        } ${statusClass}`}
                       >
                         <SelectValue />
                       </SelectTrigger>

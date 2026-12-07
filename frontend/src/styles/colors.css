@@ -1,156 +1,280 @@
 /*
- * Central Color Palette
- * ---------------------
- * Edit the CSS variables below to re-theme the entire application.
- * All tokens are mapped to Tailwind utilities via `@theme inline` in `../index.css`.
+ * SKANDX Central Design System Tokens
+ * -----------------------------------
+ * Single source of truth for light mode (:root) and dark mode (.dark) tokens.
+ * Imported into `../index.css` and mapped to Tailwind v4 utilities via `@theme inline`.
+ *
+ * Brand Palette:
+ * - Primary Color:         #1C71AF (hsl(205, 72%, 40%), rgb(28, 113, 175))
+ * - Secondary Dusty Blue:  #547792
+ * - Accent Amber:          #FAB95B (sparingly for pending/attention highlights only)
+ * - Warm Beige:            #E8E2DB (subtle decorative backgrounds & secondary surfaces)
+ * - Main Background:       #F7F8FA
+ * - Surface / Cards:       #FFFFFF
+ * - Primary Text:          #1A263B
+ * - Secondary Text:        #64748B (--muted-foreground uses #52627A for >=4.5:1 across all surfaces)
+ * - Borders:               #E4E8EF
+ * - Light Primary Tint:    #EBF4FB
+ * - Light Amber:           #FFF4E2 (paired with >=4.5:1 dark text #7C4A03 / #1A263B)
  */
 
 :root {
-  /* Core surfaces & brand */
-  --background: #F8FAFC;
-  --foreground: #0F172A;
+  /* Radius & typography rhythm */
+  --radius: 0.5rem; /* 8px crisp fintech radius */
+
+  /* Brand Palette Primitives */
+  --brand-navy: #1C71AF;
+  --brand-navy-hover: #165A8C;
+  --brand-navy-solid: #1C71AF;
+  --brand-navy-solid-foreground: #FFFFFF;
+  --brand-navy-soft: #EBF4FB;
+  --brand-navy-border: #B9D8F0;
+
+  --brand-dusty: #547792;
+  --brand-dusty-hover: #46657D;
+  --brand-dusty-foreground: #FFFFFF;
+  --brand-dusty-soft: #EEF4F8;
+  --brand-dusty-border: #C5D6E3;
+
+  --brand-amber: #FAB95B;
+  --brand-amber-soft: #FFF4E2;
+  --brand-amber-border: #F4C77E;
+  --brand-amber-foreground: #7C4A03;
+  --brand-amber-on-solid: #1A263B;
+
+  --brand-beige: #E8E2DB;
+  --brand-beige-foreground: #1A263B;
+  --brand-beige-border: #D9D1C7;
+
+  /* Core Surfaces & Text */
+  --background: #F7F8FA;
+  --foreground: #1A263B;
   --card: #FFFFFF;
-  --card-foreground: #0F172A;
+  --card-foreground: #1A263B;
+  --card-subtle: #F7F8FA;
+  --card-pastel-blue: #b9c9e0;
+  --card-pastel-blue-foreground: #1A263B;
+  --card-pastel-blue-muted: #2B3D57;
+  --card-pastel-blue-border: #9EB3D1;
+  --card-pastel-blue-icon-bg: #FFFFFF;
+  --card-pastel-blue-icon-fg: #1C71AF;
+  --card-pastel-blue-icon-border: #B5C8E3;
+  --surface-hover: #F1F4F9;
   --popover: #FFFFFF;
-  --popover-foreground: #0F172A;
-  --primary: #0F2942;
+  --popover-foreground: #1A263B;
+
+  --primary: #1C71AF;
+  --primary-hover: #165A8C;
   --primary-foreground: #FFFFFF;
-  --secondary: #F1F5F9;
-  --secondary-foreground: #0F172A;
-  --muted: #F1F5F9;
-  --muted-foreground: #475569;
-  --accent: rgba(217, 155, 38, 0.12);
-  --accent-foreground: #0F172A;
-  --border: #E2E8F0;
-  --input: #CBD5E1;
-  --ring: #0F2942;
 
-  /* Semantic statuses: Verified (institutional gold/amber) */
-  --verified: #D99B26;
-  --verified-foreground: #92600A;
-  --verified-soft: rgba(217, 155, 38, 0.10);
-  --verified-soft-hover: rgba(217, 155, 38, 0.18);
-  --verified-border: rgba(217, 155, 38, 0.35);
+  --secondary: #EEF2F7;
+  --secondary-hover: #E3E9F2;
+  --secondary-foreground: #1A263B;
 
-  /* Semantic statuses: Pending (amber) */
-  --pending: #b45309;
-  --pending-foreground: #92400e;
-  --pending-soft: #fffbeb;
-  --pending-border: #fde68a;
+  --muted: #F1F4F9;
+  /* #64748B passes 4.76:1 on #FFFFFF cards; #52627A ensures >=4.8:1 on #F7F8FA, #EBF4FB & #E8E2DB too */
+  --muted-foreground: #52627A;
+  --text-secondary: #64748B;
 
-  /* Semantic statuses: Destructive / Error (red) */
-  --destructive: #b91c1c;
-  --destructive-foreground: #ffffff;
-  --destructive-soft: #fef2f2;
-  --destructive-border: #fecaca;
+  /* Calm institutional Light Primary hover/selection accent */
+  --accent: #EBF4FB;
+  --accent-foreground: #1C71AF;
 
-  /* Semantic statuses: Info (sky) */
-  --info-foreground: #075985;
-  --info-soft: #f0f9ff;
-  --info-border: #bae6fd;
+  --border: #E4E8EF;
+  --border-strong: #CBD5E1;
+  --input: #D6DDE8;
+  --ring: #1C71AF;
 
-  /* Semantic statuses: Indigo */
-  --indigo-foreground: #3730a3;
-  --indigo-soft: #eef2ff;
-  --indigo-border: #c7d2fe;
+  /* Semantic Statuses: Verified / Live (emerald) */
+  --verified: #0D6E48;
+  --verified-foreground: #065F46;
+  --verified-soft: #ECFDF5;
+  --verified-soft-hover: #D1FAE5;
+  --verified-border: #A7F3D0;
 
-  /* Flat surface, overlay & media tokens */
-  --glass-surface: #FFFFFF;
-  --glass-surface-strong: #FFFFFF;
-  --glass-border: #E2E8F0;
-  --scrim: rgba(15, 23, 42, 0.5);
-  --media-surface: #0F2942;
-  --media-text: #FFFFFF;
+  /* Semantic Statuses: Pending / Attention (Light Amber + dark amber text >=4.5:1) */
+  --pending: #8A5103;
+  --pending-foreground: #7C4A03;
+  --pending-soft: #FFF4E2;
+  --pending-border: #F4C77E;
 
-  /* Flat surface & button tokens */
-  --liquid-glass-bg: #FFFFFF;
-  --liquid-glass-bg-hover: #F1F5F9;
-  --liquid-glass-border: #E2E8F0;
-  --liquid-glass-highlight: transparent;
-  --liquid-glass-highlight-hover: transparent;
-  --liquid-glass-inner: transparent;
-  --liquid-glass-inner-hover: transparent;
+  /* Semantic Statuses: Destructive / Rejected / Error */
+  --destructive: #B91C1C;
+  --destructive-solid: #B91C1C;
+  --destructive-solid-hover: #991B1B;
+  --destructive-foreground: #FFFFFF;
+  --destructive-soft: #FEF2F2;
+  --destructive-soft-foreground: #991B1B;
+  --destructive-border: #FECACA;
 
-  --liquid-glass-primary-bg: #0F2942;
-  --liquid-glass-primary-bg-hover: #1E3A5F;
-  --liquid-glass-primary-border: #0F2942;
-  --liquid-glass-primary-highlight: transparent;
-  --liquid-glass-primary-highlight-hover: transparent;
-  --liquid-glass-primary-inner: transparent;
-  --liquid-glass-primary-inner-hover: transparent;
+  /* Semantic Statuses: Info / Active Pipeline (Light Primary + Primary) */
+  --info-foreground: #1C71AF;
+  --info-soft: #EBF4FB;
+  --info-border: #B9D8F0;
+
+  /* Semantic Statuses: Secondary Review / Dusty Blue */
+  --indigo-foreground: #2F4E68;
+  --indigo-soft: #EEF4F8;
+  --indigo-border: #C5D6E3;
+
+  /* Semantic Statuses: Neutral / Archived / Closed */
+  --neutral-foreground: #334155;
+  --neutral-soft: #F1F4F9;
+  --neutral-border: #E4E8EF;
+
+  /* Admin & Staff Navigation Sidebar Tokens */
+  --sidebar-bg: #FFFFFF;
+  --sidebar-border: #E4E8EF;
+  --sidebar-item-hover: #F1F4F9;
+  --sidebar-item-active-bg: #EBF4FB;
+  --sidebar-item-active-fg: #1C71AF;
+
+  /* Subtle Linear/Stripe Elevation Shadows */
+  --shadow-xs: 0 1px 2px 0 rgba(26, 38, 59, 0.04);
+  --shadow-card: 0 1px 2px 0 rgba(26, 38, 59, 0.04), 0 1px 3px 0 rgba(26, 38, 59, 0.03);
+  --shadow-card-hover: 0 4px 12px -2px rgba(28, 113, 175, 0.10), 0 2px 4px -2px rgba(26, 38, 59, 0.04);
+  --shadow-popover: 0 10px 28px -6px rgba(26, 38, 59, 0.12), 0 4px 10px -4px rgba(26, 38, 59, 0.06);
+
+  /* Glass, overlay & media tokens (customer header, hero & gallery) */
+  --glass-surface: rgba(255, 255, 255, 0.72);
+  --glass-surface-strong: rgba(255, 255, 255, 0.88);
+  --glass-border: rgba(228, 232, 239, 0.85);
+  --scrim: rgba(26, 38, 59, 0.52);
+  --media-surface: #1A263B;
+  --media-text: #F7F8FA;
+
+  --liquid-glass-bg: rgba(255, 255, 255, 0.78);
+  --liquid-glass-bg-hover: rgba(255, 255, 255, 0.94);
+  --liquid-glass-border: rgba(228, 232, 239, 0.90);
+  --liquid-glass-primary-bg: rgba(28, 113, 175, 0.94);
+  --liquid-glass-primary-bg-hover: #165A8C;
+  --liquid-glass-primary-border: rgba(255, 255, 255, 0.18);
 }
 
 .dark {
-  /* Core surfaces & brand */
-  --background: #090D16;
-  --foreground: #F8FAFC;
-  --card: #111827;
-  --card-foreground: #F8FAFC;
-  --popover: #111827;
-  --popover-foreground: #F8FAFC;
-  --primary: #3B82F6;
-  --primary-foreground: #FFFFFF;
-  --secondary: #1E293B;
-  --secondary-foreground: #F8FAFC;
-  --muted: #1E293B;
+  /* Brand Palette Dark Counterparts (>=4.5:1 text contrast) */
+  --brand-navy: #5DB2EE;
+  --brand-navy-hover: #78C1F2;
+  --brand-navy-solid: #1C71AF;
+  --brand-navy-solid-foreground: #FFFFFF;
+  --brand-navy-soft: rgba(93, 178, 238, 0.14);
+  --brand-navy-border: rgba(93, 178, 238, 0.32);
+
+  --brand-dusty: #7FA4C2;
+  --brand-dusty-hover: #95B6D0;
+  --brand-dusty-foreground: #0B111E;
+  --brand-dusty-soft: rgba(127, 164, 194, 0.15);
+  --brand-dusty-border: rgba(127, 164, 194, 0.32);
+
+  --brand-amber: #FAB95B;
+  --brand-amber-soft: rgba(250, 185, 91, 0.14);
+  --brand-amber-border: rgba(250, 185, 91, 0.34);
+  --brand-amber-foreground: #FAB95B;
+  --brand-amber-on-solid: #1A263B;
+
+  --brand-beige: #1F242D;
+  --brand-beige-foreground: #E5E0D8;
+  --brand-beige-border: #313744;
+
+  /* Core Surfaces & Text (Deep Obsidian Navy) */
+  --background: #0B111E;
+  --foreground: #F1F5F9;
+  --card: #111A2C;
+  --card-foreground: #F1F5F9;
+  --card-subtle: #152036;
+  --card-pastel-blue: #18263D;
+  --card-pastel-blue-foreground: #F1F5F9;
+  --card-pastel-blue-muted: #CBD5E1;
+  --card-pastel-blue-border: #2C4166;
+  --card-pastel-blue-icon-bg: #223554;
+  --card-pastel-blue-icon-fg: #B9C9E0;
+  --card-pastel-blue-icon-border: #36507A;
+  --surface-hover: #18243C;
+  --popover: #131E33;
+  --popover-foreground: #F1F5F9;
+
+  --primary: #5DB2EE;
+  --primary-hover: #78C1F2;
+  --primary-foreground: #0B111E;
+
+  --secondary: #18243C;
+  --secondary-hover: #202F4D;
+  --secondary-foreground: #F1F5F9;
+
+  --muted: #172238;
   --muted-foreground: #94A3B8;
-  --accent: rgba(251, 191, 36, 0.14);
-  --accent-foreground: #F8FAFC;
-  --border: #1F2937;
-  --input: #334155;
-  --ring: #3B82F6;
+  --text-secondary: #94A3B8;
 
-  /* Semantic statuses: Verified */
-  --verified: #FBBF24;
-  --verified-foreground: #FBBF24;
-  --verified-soft: rgba(251, 191, 36, 0.12);
-  --verified-soft-hover: rgba(251, 191, 36, 0.20);
-  --verified-border: rgba(251, 191, 36, 0.35);
+  --accent: rgba(93, 178, 238, 0.14);
+  --accent-foreground: #E2F2FD;
 
-  /* Semantic statuses: Pending (amber) */
-  --pending: #F59E0B;
-  --pending-foreground: #FBBF24;
-  --pending-soft: rgba(245, 158, 11, 0.12);
-  --pending-border: rgba(245, 158, 11, 0.30);
+  --border: #23304A;
+  --border-strong: #334466;
+  --input: #2B3B59;
+  --ring: #5DB2EE;
 
-  /* Semantic statuses: Destructive / Error (red) */
-  --destructive: #EF4444;
-  --destructive-foreground: #FFFFFF;
-  --destructive-soft: rgba(239, 68, 68, 0.14);
-  --destructive-border: rgba(239, 68, 68, 0.30);
+  /* Semantic Statuses: Verified / Live */
+  --verified: #34D399;
+  --verified-foreground: #6EE7B7;
+  --verified-soft: rgba(16, 185, 129, 0.14);
+  --verified-soft-hover: rgba(16, 185, 129, 0.22);
+  --verified-border: rgba(52, 211, 153, 0.34);
 
-  /* Semantic statuses: Info (sky) */
-  --info-foreground: #38BDF8;
-  --info-soft: rgba(56, 189, 248, 0.12);
-  --info-border: rgba(56, 189, 248, 0.30);
+  /* Semantic Statuses: Pending / Attention (Brand Amber #FAB95B shines cleanly on dark) */
+  --pending: #FAB95B;
+  --pending-foreground: #FAB95B;
+  --pending-soft: rgba(250, 185, 91, 0.14);
+  --pending-border: rgba(250, 185, 91, 0.34);
 
-  /* Semantic statuses: Indigo */
-  --indigo-foreground: #818CF8;
-  --indigo-soft: rgba(129, 140, 248, 0.12);
-  --indigo-border: rgba(129, 140, 248, 0.30);
+  /* Semantic Statuses: Destructive / Rejected / Error */
+  --destructive: #F87171;
+  --destructive-solid: #C81E1E;
+  --destructive-solid-hover: #B91C1C;
+  --destructive-foreground: #0B111E;
+  --destructive-soft: rgba(239, 68, 68, 0.15);
+  --destructive-soft-foreground: #FCA5A5;
+  --destructive-border: rgba(248, 113, 113, 0.34);
 
-  /* Flat surface, overlay & media tokens */
-  --glass-surface: #111827;
-  --glass-surface-strong: #111827;
-  --glass-border: #1F2937;
-  --scrim: rgba(0, 0, 0, 0.7);
-  --media-surface: #090D16;
-  --media-text: #F8FAFC;
+  /* Semantic Statuses: Info / Active Pipeline */
+  --info-foreground: #78C1F2;
+  --info-soft: rgba(93, 178, 238, 0.14);
+  --info-border: rgba(93, 178, 238, 0.32);
 
-  /* Flat surface & button tokens */
-  --liquid-glass-bg: #111827;
-  --liquid-glass-bg-hover: #1E293B;
-  --liquid-glass-border: #1F2937;
-  --liquid-glass-highlight: transparent;
-  --liquid-glass-highlight-hover: transparent;
-  --liquid-glass-inner: transparent;
-  --liquid-glass-inner-hover: transparent;
+  /* Semantic Statuses: Secondary Review / Dusty Blue */
+  --indigo-foreground: #A5C4DD;
+  --indigo-soft: rgba(127, 164, 194, 0.15);
+  --indigo-border: rgba(165, 196, 221, 0.32);
 
-  --liquid-glass-primary-bg: #3B82F6;
-  --liquid-glass-primary-bg-hover: #2563EB;
-  --liquid-glass-primary-border: #3B82F6;
-  --liquid-glass-primary-highlight: transparent;
-  --liquid-glass-primary-highlight-hover: transparent;
-  --liquid-glass-primary-inner: transparent;
-  --liquid-glass-primary-inner-hover: transparent;
+  /* Semantic Statuses: Neutral / Archived / Closed */
+  --neutral-foreground: #CBD5E1;
+  --neutral-soft: rgba(148, 163, 184, 0.12);
+  --neutral-border: rgba(148, 163, 184, 0.24);
+
+  /* Admin & Staff Navigation Sidebar Tokens */
+  --sidebar-bg: #0E1626;
+  --sidebar-border: #23304A;
+  --sidebar-item-hover: #18243C;
+  --sidebar-item-active-bg: rgba(93, 178, 238, 0.16);
+  --sidebar-item-active-fg: #6EC0F5;
+
+  /* Elevation Shadows */
+  --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.25);
+  --shadow-card: 0 1px 2px 0 rgba(0, 0, 0, 0.30), inset 0 1px 0 0 rgba(255, 255, 255, 0.03);
+  --shadow-card-hover: 0 6px 16px -4px rgba(0, 0, 0, 0.45), inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+  --shadow-popover: 0 14px 34px -6px rgba(0, 0, 0, 0.60), 0 0 0 1px rgba(255, 255, 255, 0.06);
+
+  /* Glass, overlay & media tokens */
+  --glass-surface: rgba(17, 26, 44, 0.78);
+  --glass-surface-strong: rgba(17, 26, 44, 0.90);
+  --glass-border: rgba(255, 255, 255, 0.10);
+  --scrim: rgba(4, 8, 16, 0.76);
+  --media-surface: #0B111E;
+  --media-text: #F1F5F9;
+
+  --liquid-glass-bg: rgba(17, 26, 44, 0.78);
+  --liquid-glass-bg-hover: rgba(24, 36, 60, 0.92);
+  --liquid-glass-border: rgba(255, 255, 255, 0.12);
+  --liquid-glass-primary-bg: rgba(93, 178, 238, 0.92);
+  --liquid-glass-primary-bg-hover: #78C1F2;
+  --liquid-glass-primary-border: rgba(255, 255, 255, 0.22);
 }
