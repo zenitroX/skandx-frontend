@@ -647,10 +647,8 @@ export default function App() {
               setAdminSession(session);
               if (session.role === 'SUPER_ADMIN') {
                 setAdminActiveTab('dashboard');
-              } else if (['ACQUISITION_TEAM', 'VERIFICATION_OFFICER', 'LEGAL_REVIEWER'].includes(session.role)) {
-                setAdminActiveTab('staff-candidates');
               } else {
-                setAdminActiveTab('verification');
+                setAdminActiveTab('staff-candidates');
               }
               addToast('Authenticated', `Welcome back, ${session.name || 'User'}.`, 'success');
             }}

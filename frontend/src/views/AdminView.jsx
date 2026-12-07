@@ -156,11 +156,10 @@ export default function AdminView({
   const setActiveTab = controlledSetTab || setInternalTab;
 
   useEffect(() => {
-    if (!isSuperAdmin && !['verification', 'leads', 'profile'].includes(activeTab)
-      && !(canReviewCandidates && activeTab === 'staff-candidates')) {
-      setActiveTab(canReviewCandidates ? 'staff-candidates' : 'verification');
+    if (!isSuperAdmin && !['verification', 'staff-candidates', 'leads', 'profile'].includes(activeTab)) {
+      setActiveTab('staff-candidates');
     }
-  }, [isSuperAdmin, canReviewCandidates, activeTab, setActiveTab]);
+  }, [isSuperAdmin, activeTab, setActiveTab]);
 
   const [editingProperty, setEditingProperty] = useState(null);
   const [previewTab, setPreviewTab] = useState('photos');
@@ -652,7 +651,7 @@ export default function AdminView({
         { id: 'scrapers', label: 'Crawler', icon: Terminal },
       ]
     : [
-        ...(canReviewCandidates ? [{ id: 'staff-candidates', label: 'Imported Candidates', icon: FileText }] : []),
+        { id: 'staff-candidates', label: 'Imported Candidates', icon: FileText },
         { id: 'verification', label: 'Staff Verification', icon: FileCheck2 },
         { id: 'leads', label: 'Buyer Leads', icon: Users },
         { id: 'profile', label: 'My Profile', icon: User },
@@ -1041,15 +1040,15 @@ export default function AdminView({
             )}
 
             {/* TAB 1: VERIFICATION QUEUE (Staff) / ADMIN APPROVAL QUEUE (Admin) */}
-            {activeTab === 'staff-candidates' && canReviewCandidates && (
-              <div className="staff-console-body"><StaffWorkspace onConfirmed={async () => {
+            {activeTab === 'staff-candidates' && !isSuperAdmin && (
+              <div className="staff-console-body"><StaffWorkspace readOnly={!canReviewCandidates} onConfirmed={async () => {
                 await onCandidateConfirmed?.();
                 setQueueFilter('staff_pending');
                 setActiveTab('verification');
               }} /></div>
             )}
             {activeTab === 'verification' && queueFilter === 'staff_pending' && isSuperAdmin && (
-              <StaffWorkspace onConfirmed={onCandidateConfirmed} />
+              <StaffWorkspace allowAll onConfirmed={onCandidateConfirmed} />
             )}
             {activeTab === 'verification' && (
               <Card className="rounded-lg py-0 gap-0 overflow-hidden">
