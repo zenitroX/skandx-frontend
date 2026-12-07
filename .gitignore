@@ -1,32 +1,5 @@
 .env
-.env.*
-!.env.example
-**/.env
-**/.env.*
-!**/.env.example
-
-.venv/
-**/.venv/
-__pycache__/
-**/__pycache__/
-*.py[cod]
-.pytest_cache/
-**/.pytest_cache/
-
-.vscode/
-tmp_notices/
-**/tmp_notices/
-*.log
-
-# Node & Frontend Build
 node_modules/
-**/node_modules/
 dist/
-**/dist/
 .vite/
-
-# Runtime Data & Lead Logs
-backend/data/*.jsonl
-**/data/*.jsonl
-
-
+*.local
