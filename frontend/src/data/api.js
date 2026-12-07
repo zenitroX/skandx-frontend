@@ -95,7 +95,9 @@ export function mapAuctionItem(item, index = 0) {
     auctionDateIso: item.auction_date || null,
     featured: index < 4,
     verified: (item.publication_status || item.review_status) === 'PUBLISHED',
-    status: item.publication_status || item.review_status || 'PENDING_ADMIN_APPROVAL',
+    status: item.publication_status === 'PENDING_ADMIN_APPROVAL' && item.review_status === 'PENDING_STAFF_REVIEW'
+      ? item.review_status
+      : item.publication_status || item.review_status || 'PENDING_ADMIN_APPROVAL',
     createdAt: item.created_at || item.scraped_at || null,
     verifiedDate: item.created_at ? new Date(item.created_at).toLocaleDateString('en-IN') : 'Not yet confirmed',
     images,

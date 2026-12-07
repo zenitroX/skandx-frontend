@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -67,11 +68,17 @@ export default function StaffWorkspace({ onConfirmed }) {
       setCandidates((previous) => previous.filter(({ id }) => id !== selected));
       setSelected(null);
       setReviewStatus(operation === 'confirm' ? 'Sent to Staff Verification.' : 'Candidate dismissed.');
+      toast.success(operation === 'confirm' ? 'Sent to Staff Verification' : 'Candidate dismissed');
       if (operation === 'confirm' && onConfirmed) {
-        await onConfirmed().catch(() => setReviewStatus('Candidate confirmed. Reload Admin to refresh Staff Verification.'));
+        await onConfirmed().catch(() => {
+          const message = 'The draft was saved. Reload the page to refresh Staff Verification.';
+          setReviewStatus(message);
+          toast.info(message);
+        });
       }
     } catch (err) {
       setReviewStatus(err.message);
+      toast.error('Could not save candidate', { description: err.message });
     } finally {
       setSaving(false);
     }
@@ -121,8 +128,15 @@ export default function StaffWorkspace({ onConfirmed }) {
               </section>
               <section className="staff-form-pane">
               <h3 className="font-semibold">Property draft</h3>
-              <form className="staff-form-grid" onSubmit={(event) => {
+              <form noValidate className="staff-form-grid" onSubmit={(event) => {
                 event.preventDefault();
+                const invalid = event.currentTarget.querySelector(':invalid');
+                if (invalid) {
+                  const label = draftFields.find(([name]) => name === invalid.name)?.[1] || 'Location confirmation';
+                  toast.error(`Check ${label}`, { description: invalid.validationMessage });
+                  invalid.reportValidity();
+                  return;
+                }
                 review('confirm');
               }}>
                 {draftFields.map(([field, label]) => (
@@ -130,7 +144,7 @@ export default function StaffWorkspace({ onConfirmed }) {
                     data-missing={required.has(field) && !draft[field]?.trim()}>
                     <span className="font-medium">{label} {required.has(field) && !draft[field]?.trim()
                       && <Badge variant="outline">Required</Badge>}</span>
-                    <Input required={required.has(field)} type={field.endsWith('_url') ? 'url' : 'text'}
+                    <Input name={field} required={required.has(field)} type={field.endsWith('_url') ? 'url' : 'text'}
                       placeholder={field.endsWith('_date') ? '2026-12-31T10:00:00+05:30' : undefined}
                       value={draft[field] || ''} onChange={(event) => {
                         const value = event.target.value;
@@ -146,7 +160,7 @@ export default function StaffWorkspace({ onConfirmed }) {
                   </label>
                 )}
                 <div className="flex flex-wrap gap-2">
-                  <Button type="submit" disabled={saving}>Send to Staff Verification</Button>
+                  <Button type="submit" disabled={saving}>{saving ? 'Sending…' : 'Send to Staff Verification'}</Button>
                   {candidate.needs_location_review && <Button type="button" variant="outline" disabled={saving}
                     onClick={() => { if (window.confirm('Dismiss this location candidate?')) review('dismiss'); }}>
                     Dismiss candidate

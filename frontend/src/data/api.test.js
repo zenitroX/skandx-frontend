@@ -40,6 +40,13 @@ test('mapAuctionItem marks unpublished items as unverified with fallback gallery
   assert.equal(mapped.images.length, 3);
 });
 
+test('new staff drafts remain in Staff Verification until submitted to admin', () => {
+  const draft = { review_status: 'PENDING_STAFF_REVIEW', publication_status: 'PENDING_ADMIN_APPROVAL' };
+  assert.equal(mapAuctionItem(draft).status, 'PENDING_STAFF_REVIEW');
+  assert.equal(mapAuctionItem(draft).verified, false);
+  assert.equal(mapAuctionItem({ ...draft, publication_status: 'PUBLISHED' }).status, 'PUBLISHED');
+});
+
 test('safeHttpUrl allows http/https and rejects javascript/data URLs', () => {
   assert.equal(safeHttpUrl('https://example.com/notice.pdf'), 'https://example.com/notice.pdf');
   assert.equal(safeHttpUrl('javascript:alert(1)'), null);
