@@ -119,6 +119,7 @@ export default function Header({
   viewMode,
   onSetViewMode,
   isAdminPortal = false,
+  adminSession = null,
   showDevSwitcher = true,
 }) {
   const [scrolled, setScrolled] = useState(false);
