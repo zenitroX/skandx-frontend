@@ -885,9 +885,7 @@ export default function App() {
         )}
         </div>
         {!isAdminPortal && activePage !== 'dashboard' && (
-          <div className="pb-16">
-            <Footer setActivePage={navigateTo} />
-          </div>
+          <Footer setActivePage={navigateTo} />
         )}
       </main>
 

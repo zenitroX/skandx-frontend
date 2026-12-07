@@ -38,18 +38,6 @@ const PROPERTY_TYPES = [
   { id: 'industrial', label: 'Industrial' },
 ];
 
-const AVAILABLE_BANKS = ['Canara Bank', 'SBI', 'ICICI Bank', 'Indian Bank', 'Others'];
-
-const CITIES = [
-  'All Districts',
-  'Chennai',
-  'Coimbatore',
-  'Madurai',
-  'Tiruchirappalli',
-  'Salem',
-  'Vellore',
-];
-
 const BUDGET_PRESETS = [
   { label: 'Any budget', min: 0, max: 100000000 },
   { label: 'Under ₹50 Lakhs', min: 0, max: 5000000 },
@@ -72,8 +60,36 @@ export default function PropertiesView({
   onRetry,
 }) {
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [showAllCities, setShowAllCities] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [searchParams, setSearchParams] = useSearchParams();
+
+  const publishedProperties = useMemo(
+    () => (properties || []).filter((p) => p.verified && p.status === 'PUBLISHED'),
+    [properties]
+  );
+
+  const cityOptions = useMemo(() => {
+    const seen = new Map();
+    for (const p of publishedProperties) {
+      const raw = String(p.district || '').trim() || String(p.locality || '').split(',').pop()?.trim() || '';
+      if (!raw || raw.toLowerCase() === 'tamil nadu') continue;
+      const key = raw.toLowerCase();
+      if (!seen.has(key)) seen.set(key, raw);
+    }
+    return ['All Districts', ...Array.from(seen.values()).sort((a, b) => a.localeCompare(b))];
+  }, [publishedProperties]);
+
+  const bankOptions = useMemo(() => {
+    const seen = new Map();
+    for (const p of publishedProperties) {
+      const raw = String(p.bank || '').trim();
+      if (!raw || raw.toLowerCase() === 'not available') continue;
+      const key = raw.toLowerCase();
+      if (!seen.has(key)) seen.set(key, raw);
+    }
+    return Array.from(seen.values()).sort((a, b) => a.localeCompare(b));
+  }, [publishedProperties]);
 
   useEffect(() => {
     setCurrentPage(1);
@@ -117,13 +133,29 @@ export default function PropertiesView({
   }, [searchParams, setFilters]);
 
   const filteredProperties = useMemo(() => {
-    let result = (properties || []).filter((p) => p.verified && p.status === 'PUBLISHED');
+    let result = [...publishedProperties];
 
     if (filters.location && filters.location.trim()) {
-      const q = filters.location.toLowerCase().trim();
+      const terms = filters.location
+        .split(',')
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean);
       result = result.filter((p) =>
-        [p.locality, p.district, p.address, p.title, p.bank].some((field) =>
-          (field || '').toLowerCase().includes(q)
+        terms.some((q) =>
+          [p.locality, p.district, p.address, p.title, p.bank].some((field) =>
+            (field || '').toLowerCase().includes(q)
+          )
+        )
+      );
+    }
+
+    if (filters.cities && filters.cities.length > 0) {
+      const selectedCities = filters.cities.map((c) => c.toLowerCase());
+      result = result.filter((p) =>
+        selectedCities.some(
+          (c) =>
+            (p.district || '').toLowerCase().includes(c) ||
+            (p.locality || '').toLowerCase().includes(c)
         )
       );
     }
@@ -140,13 +172,8 @@ export default function PropertiesView({
     }
 
     if (filters.banks.length > 0) {
-      result = result.filter((p) => {
-        if (filters.banks.includes(p.bank)) return true;
-        if (filters.banks.includes('Others')) {
-          return !['Canara Bank', 'SBI', 'ICICI Bank', 'Indian Bank'].includes(p.bank);
-        }
-        return false;
-      });
+      const selectedBanks = filters.banks.map((b) => b.toLowerCase());
+      result = result.filter((p) => selectedBanks.includes(String(p.bank || '').toLowerCase()));
     }
 
     if (filters.sort === 'ending') {
@@ -165,6 +192,21 @@ export default function PropertiesView({
 
     return result;
   }, [properties, filters]);
+
+  const handleToggleCity = (city) => {
+    if (city === 'All Districts') {
+      setFilters((prev) => ({ ...prev, cities: [] }));
+      return;
+    }
+    setFilters((prev) => {
+      const current = prev.cities || [];
+      const exists = current.some((c) => c.toLowerCase() === city.toLowerCase());
+      const next = exists
+        ? current.filter((c) => c.toLowerCase() !== city.toLowerCase())
+        : [...current, city];
+      return { ...prev, cities: next };
+    });
+  };
 
   const handleToggleType = (typeId) => {
     setFilters((prev) => {
@@ -190,15 +232,19 @@ export default function PropertiesView({
     setSearchParams({}, { replace: true });
     setFilters({
       location: '',
+      cities: [],
       types: ['residential', 'commercial', 'land', 'industrial'],
       minBudget: 0,
       maxBudget: 100000000,
-      banks: ['Canara Bank', 'SBI', 'ICICI Bank', 'Indian Bank', 'Others'],
+      banks: [],
       sort: 'ending',
     });
   };
 
   const activeBudgetKey = `${filters.minBudget}-${filters.maxBudget}`;
+  const hasExtraCities = cityOptions.length > 4;
+  const visibleCities = hasExtraCities && !showAllCities ? cityOptions.slice(0, 3) : cityOptions;
+  const selectedCities = (filters.cities || []).map((c) => c.toLowerCase());
 
   const renderFiltersContent = () => (
     <div className="space-y-6">
@@ -207,60 +253,45 @@ export default function PropertiesView({
         <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           City / District
         </Label>
-        <div className="flex flex-wrap gap-1.5">
-          {CITIES.map((city) => {
+        <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
+          {visibleCities.map((city) => {
             const isAll = city === 'All Districts';
             const selected = isAll
-              ? !filters.location
-              : filters.location.toLowerCase() === city.toLowerCase();
+              ? selectedCities.length === 0
+              : selectedCities.includes(city.toLowerCase());
             return (
-              <button
+              <label
                 key={city}
-                type="button"
-                onClick={() =>
-                  setFilters((prev) => ({ ...prev, location: isAll ? '' : city }))
-                }
-                className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
-                  selected
-                    ? 'border-foreground bg-foreground text-background'
-                    : 'border-border bg-card text-muted-foreground hover:text-foreground'
-                }`}
+                className="flex items-center gap-2 text-sm text-foreground cursor-pointer truncate"
               >
-                {city}
-              </button>
+                <input
+                  type="checkbox"
+                  checked={selected}
+                  onChange={() => handleToggleCity(city)}
+                  className="rounded border-input shrink-0"
+                />
+                <span className="truncate" title={city}>{city}</span>
+              </label>
             );
           })}
+          {hasExtraCities && (
+            <button
+              type="button"
+              onClick={() => setShowAllCities((prev) => !prev)}
+              className="flex items-center text-left text-xs font-medium text-primary hover:underline cursor-pointer"
+            >
+              {showAllCities ? 'Show less' : `Show more (+${cityOptions.length - 3})`}
+            </button>
+          )}
         </div>
       </div>
 
       {/* Budget Range */}
-      <div className="space-y-2">
+      <div className="space-y-2.5">
         <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           Reserve Budget
         </Label>
         <div className="space-y-1.5">
-          {BUDGET_PRESETS.map((b) => {
-            const key = `${b.min}-${b.max}`;
-            const active = activeBudgetKey === key;
-            return (
-              <button
-                key={b.label}
-                type="button"
-                onClick={() =>
-                  setFilters((prev) => ({ ...prev, minBudget: b.min, maxBudget: b.max }))
-                }
-                className={`w-full rounded-md border px-3 py-1.5 text-left text-xs font-medium transition-colors ${
-                  active
-                    ? 'border-foreground bg-secondary text-foreground font-semibold'
-                    : 'border-border bg-card text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                {b.label}
-              </button>
-            );
-          })}
-        </div>
-        <div className="pt-2 space-y-1.5">
           <div className="flex items-center justify-between text-xs">
             <span className="text-muted-foreground">Adjust Max Budget</span>
             <span className="tabular-nums font-medium text-foreground">
@@ -294,6 +325,28 @@ export default function PropertiesView({
             <span>₹5 Cr+</span>
           </div>
         </div>
+        <div className="space-y-1.5 pt-1">
+          {BUDGET_PRESETS.map((b) => {
+            const key = `${b.min}-${b.max}`;
+            const active = activeBudgetKey === key;
+            return (
+              <button
+                key={b.label}
+                type="button"
+                onClick={() =>
+                  setFilters((prev) => ({ ...prev, minBudget: b.min, maxBudget: b.max }))
+                }
+                className={`w-full rounded-md border px-3 py-1.5 text-left text-xs font-medium transition-colors ${
+                  active
+                    ? 'border-foreground bg-secondary text-foreground font-semibold'
+                    : 'border-border bg-card text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {b.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Property Type */}
@@ -301,16 +354,16 @@ export default function PropertiesView({
         <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           Property Type
         </Label>
-        <div className="space-y-1.5">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
           {PROPERTY_TYPES.map((t) => (
-            <label key={t.id} className="flex items-center gap-2 text-sm text-foreground cursor-pointer">
+            <label key={t.id} className="flex items-center gap-2 text-sm text-foreground cursor-pointer truncate">
               <input
                 type="checkbox"
                 checked={filters.types.includes(t.id)}
                 onChange={() => handleToggleType(t.id)}
-                className="rounded border-input"
+                className="rounded border-input shrink-0"
               />
-              <span>{t.label}</span>
+              <span className="truncate">{t.label}</span>
             </label>
           ))}
         </div>
@@ -322,17 +375,21 @@ export default function PropertiesView({
           Authorizing Bank
         </Label>
         <div className="space-y-1.5">
-          {AVAILABLE_BANKS.map((bank) => (
-            <label key={bank} className="flex items-center gap-2 text-sm text-foreground cursor-pointer">
-              <input
-                type="checkbox"
-                checked={filters.banks.includes(bank)}
-                onChange={() => handleToggleBank(bank)}
-                className="rounded border-input"
-              />
-              <span>{bank}</span>
-            </label>
-          ))}
+          {bankOptions.length === 0 ? (
+            <p className="text-xs text-muted-foreground">No banks loaded yet</p>
+          ) : (
+            bankOptions.map((bank) => (
+              <label key={bank} className="flex items-center gap-2 text-sm text-foreground cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={filters.banks.includes(bank)}
+                  onChange={() => handleToggleBank(bank)}
+                  className="rounded border-input"
+                />
+                <span>{bank}</span>
+              </label>
+            ))
+          )}
         </div>
       </div>
     </div>
@@ -340,89 +397,90 @@ export default function PropertiesView({
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6">
-      {/* Page Header */}
-      <div className="mb-4 border-b border-border pb-4">
-        <h1 className="font-serif text-3xl font-medium text-foreground">
-          Verified Bank Auction Listings
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          SARFAESI &amp; DRT notices verified by SKANDX. Contact our advisory desk for title
-          scrutiny and inspection scheduling.
-        </p>
+      {/* Page Header + Search & Sort */}
+      <div className="mb-4 flex flex-col gap-4 border-b border-border pb-4 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <h1 className="font-serif text-3xl font-medium text-foreground">
+            Verified Bank Auction Listings
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            SARFAESI &amp; DRT notices verified by SKANDX. Contact our advisory desk for title
+            scrutiny and inspection scheduling.
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center lg:w-[540px] lg:shrink-0">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={filters.location}
+              onChange={(e) => setFilters({ ...filters, location: e.target.value })}
+              placeholder="Search by city, locality, or bank..."
+              className="pl-9 pr-8 bg-card"
+            />
+            {filters.location && (
+              <button
+                type="button"
+                onClick={() => setFilters({ ...filters, location: '' })}
+                aria-label="Clear search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              >
+                <X className="size-4" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Sheet open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
+              <SheetTrigger asChild>
+                <Button variant="outline" size="default" className="lg:hidden">
+                  <SlidersHorizontal className="size-4" />
+                  Filters
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="left" className="w-80 overflow-y-auto">
+                <SheetHeader>
+                  <SheetTitle className="font-serif text-lg">Filter Listings</SheetTitle>
+                </SheetHeader>
+                <div className="mt-5">{mobileFiltersOpen && renderFiltersContent()}</div>
+              </SheetContent>
+            </Sheet>
+
+            <Select
+              value={filters.sort}
+              onValueChange={(val) => setFilters({ ...filters, sort: val })}
+            >
+              <SelectTrigger className="w-44 sm:w-48 bg-card" aria-label="Sort listings">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ending">Sort: Ending Soon</SelectItem>
+                <SelectItem value="featured">Sort: Featured</SelectItem>
+                <SelectItem value="price-asc">Reserve: Low to High</SelectItem>
+                <SelectItem value="price-desc">Reserve: High to Low</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-[310px_1fr] lg:items-start">
+      <div className="grid gap-8 lg:grid-cols-[330px_1fr] lg:items-start">
         {/* Desktop Sidebar */}
-        <aside className="hidden lg:block lg:sticky lg:top-24">
-          <div className="max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-lg border border-border bg-card p-5">
-            <div className="mb-4 flex items-center justify-between gap-2">
+        <aside className="hidden lg:block lg:sticky lg:top-[60px]">
+          <div className="h-[calc(100dvh-4.75rem)] overflow-y-auto rounded-lg border border-border bg-card p-5 flex flex-col">
+            <div className="mb-4 flex items-center justify-between gap-2 shrink-0">
               <h2 className="text-sm font-semibold text-foreground">Filters</h2>
               <Button variant="outline" size="xs" onClick={handleResetFilters}>
                 <RotateCcw className="size-3" />
                 Reset
               </Button>
             </div>
-            {renderFiltersContent()}
+            <div className="flex-1">{renderFiltersContent()}</div>
           </div>
         </aside>
 
         {/* Main Listings Area */}
-        <div className="space-y-5 min-w-0">
-          {/* Search + Sort + Mobile Filter Trigger */}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={filters.location}
-                onChange={(e) => setFilters({ ...filters, location: e.target.value })}
-                placeholder="Search by city, locality, or bank..."
-                className="pl-9 pr-8 bg-card"
-              />
-              {filters.location && (
-                <button
-                  type="button"
-                  onClick={() => setFilters({ ...filters, location: '' })}
-                  aria-label="Clear search"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                >
-                  <X className="size-4" />
-                </button>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Sheet open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
-                <SheetTrigger asChild>
-                  <Button variant="outline" size="default" className="lg:hidden">
-                    <SlidersHorizontal className="size-4" />
-                    Filters
-                  </Button>
-                </SheetTrigger>
-                <SheetContent side="left" className="w-80 overflow-y-auto">
-                  <SheetHeader>
-                    <SheetTitle className="font-serif text-lg">Filter Listings</SheetTitle>
-                  </SheetHeader>
-                  <div className="mt-5">{mobileFiltersOpen && renderFiltersContent()}</div>
-                </SheetContent>
-              </Sheet>
-
-              <Select
-                value={filters.sort}
-                onValueChange={(val) => setFilters({ ...filters, sort: val })}
-              >
-                <SelectTrigger className="w-48 bg-card" aria-label="Sort listings">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ending">Sort: Ending Soon</SelectItem>
-                  <SelectItem value="featured">Sort: Featured</SelectItem>
-                  <SelectItem value="price-asc">Reserve: Low to High</SelectItem>
-                  <SelectItem value="price-desc">Reserve: High to Low</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
+        <div className="space-y-4 min-w-0">
           <p className="text-xs text-muted-foreground tabular-nums">
             {filteredProperties.length > ITEMS_PER_PAGE ? (
               <>

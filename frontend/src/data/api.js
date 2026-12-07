@@ -1,4 +1,4 @@
-import { GALLERY_POOL } from './propertiesData.js';
+import { GALLERY_POOL, formatLocation } from './propertiesData.js';
 import { supabase } from '../lib/supabaseClient.js';
 import { encryptHybridPayload, supportsHybridCrypto } from '../lib/hybridCrypto.js';
 
@@ -99,7 +99,7 @@ export function mapAuctionItem(item, index = 0) {
     createdAt: item.created_at || item.scraped_at || null,
     verifiedDate: item.created_at ? new Date(item.created_at).toLocaleDateString('en-IN') : 'Not yet confirmed',
     images,
-    desc: item.desc || meta.desc || cleanAreaDesc || `SARFAESI bank auction notice for ${item.property_title || 'Bank Foreclosure Asset'} in ${locality} issued by ${item.bank_name || 'authorized bank'}. Review verification status and risk disclosures before participating.`,
+    desc: item.desc || meta.desc || cleanAreaDesc || `SARFAESI bank auction notice for ${item.property_title || 'Bank Foreclosure Asset'} in ${formatLocation(locality) || locality} issued by ${item.bank_name || 'authorized bank'}. Review verification status and risk disclosures before participating.`,
     isLiveApi: true,
     sourcePortal: item.source_portal || null,
     sourceUrl: item.source_pdf_url || null,

@@ -9,6 +9,7 @@ import PropertyCard from '../components/PropertyCard';
 import PropertyCardSkeleton from '../components/PropertyCardSkeleton';
 import { useHorizontalScroll } from '../hooks/useHorizontalScroll';
 import { HOME_CONTENT } from '../content/home';
+import { ABOUT_CONTENT } from '../content/about';
 import { scrollMainToTop } from '../data/propertiesData';
 
 const TRUST_ICON_MAP = {
@@ -235,6 +236,38 @@ export default function HomeView({
           )}
         </section>
       )}
+
+      {/* Minimal About Section */}
+      <section className="mx-auto max-w-[1440px] px-4 py-10 sm:px-6 border-t border-border">
+        <div className="grid gap-8 lg:grid-cols-[1.1fr_1.4fr] lg:items-start">
+          <div className="space-y-2.5 max-w-xl">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              {ABOUT_CONTENT.eyebrow}
+            </p>
+            <h2 className="font-serif text-2xl font-medium tracking-tight text-foreground">
+              {ABOUT_CONTENT.heading}
+            </h2>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {ABOUT_CONTENT.subtitle}
+            </p>
+            <div className="pt-1">
+              <Button variant="link" size="sm" onClick={() => onNavigate('about')} className="px-0 h-auto text-foreground">
+                Read more about SKANDX
+                <ArrowRight className="size-3.5" />
+              </Button>
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            {ABOUT_CONTENT.principles.map((p) => (
+              <div key={p.title} className="rounded-lg border border-border bg-card p-4 space-y-1.5">
+                <h3 className="text-sm font-semibold text-foreground">{p.title}</h3>
+                <p className="text-xs leading-relaxed text-muted-foreground">{p.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

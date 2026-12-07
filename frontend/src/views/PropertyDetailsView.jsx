@@ -13,6 +13,7 @@ import {
   FileText,
   Calendar,
   AlertTriangle,
+  ExternalLink,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -421,7 +422,7 @@ export default function PropertyDetailsView({
         </div>
 
         {/* RIGHT STICKY SIDEBAR */}
-        <aside className="lg:sticky lg:top-24 space-y-4">
+        <aside className="lg:sticky lg:top-20 space-y-4">
           <Card className="rounded-lg">
             <CardHeader className="pb-3 border-b border-border">
               <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
@@ -486,24 +487,34 @@ export default function PropertyDetailsView({
           </Card>
 
           <Card className="rounded-lg overflow-hidden py-0 gap-0">
-            <div className="bg-secondary">
-              <iframe
-                title={`Map of ${property.title}`}
-                src={`https://maps.google.com/maps?q=${encodeURIComponent(cleanLocation)}&t=&z=14&ie=UTF8&iwloc=&output=embed`}
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-                className="h-52 w-full border-0"
+            <div className="relative flex flex-col items-center justify-center gap-2.5 bg-secondary/50 px-5 py-7 text-center">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 opacity-35 [background-image:linear-gradient(to_right,hsl(var(--border))_1px,transparent_1px),linear-gradient(to_bottom,hsl(var(--border))_1px,transparent_1px)] [background-size:24px_24px]"
               />
+              <div className="relative flex size-10 items-center justify-center rounded-full border border-border bg-card shadow-xs text-primary">
+                <MapPin className="size-5" />
+              </div>
+              <div className="relative space-y-0.5 max-w-full">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Asset Location
+                </p>
+                <p className="text-xs font-medium text-foreground line-clamp-2">
+                  {cleanLocation}
+                </p>
+              </div>
             </div>
-            <div className="px-4 py-2.5 border-t border-border flex items-center justify-between text-xs">
-              <a
-                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cleanLocation)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground"
-              >
-                Open in Google Maps
-              </a>
+            <div className="px-4 py-2.5 border-t border-border bg-card">
+              <Button asChild variant="outline" size="sm" className="w-full text-xs">
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cleanLocation)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <ExternalLink className="size-3.5" />
+                  Open in Google Maps
+                </a>
+              </Button>
             </div>
           </Card>
         </aside>

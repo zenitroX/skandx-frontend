@@ -1560,14 +1560,14 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
 
             data, source = get_raw_auctions()
             published = [p for p in data if _is_published_auction(p)]
-            assets_listed = len(published) if published else None
-            auctions_tracked = len(data) if data else None
+            assets_listed = len(published)
+            auctions_tracked = len(data)
             reserve_sum = sum(
                 float(p.get("reserve_price_inr") or 0)
                 for p in published
                 if p.get("reserve_price_inr") is not None
             )
-            auctioned_asset_value = reserve_sum if reserve_sum > 0 else None
+            auctioned_asset_value = reserve_sum
             registered_buyers = None
             fetched_live_count = False
             if SUPABASE_URL and SUPABASE_KEY and circuit_breaker.allow_request():
@@ -1588,8 +1588,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
                     if "/" in content_range:
                         tail = content_range.rsplit("/", 1)[-1].strip()
                         if tail.isdigit():
-                            count_val = int(tail)
-                            registered_buyers = count_val if count_val > 0 else None
+                            registered_buyers = int(tail)
                             fetched_live_count = True
                 except Exception:
                     circuit_breaker.record_failure()
@@ -1601,7 +1600,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
                     for l in leads_list
                     if (l.get("userId") or l.get("email") or l.get("phone"))
                 }
-                registered_buyers = len(distinct_buyers) if distinct_buyers else None
+                registered_buyers = len(distinct_buyers)
             stats_payload = {
                 "status": "success",
                 "source": source,

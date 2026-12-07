@@ -7,75 +7,150 @@
 
 :root {
   /* Core surfaces & brand */
-  --background: #fafaf9; /* Warm off-white (stone-50) */
-  --foreground: #0f172a; /* Deep ink / navy (slate-900) */
-  --card: #ffffff;
-  --card-foreground: #0f172a;
-  --popover: #ffffff;
-  --popover-foreground: #0f172a;
-  --primary: #0f172a; /* Deep navy/ink */
-  --primary-foreground: #fafaf9;
-  --secondary: #f5f5f4; /* stone-100 */
-  --secondary-foreground: #0f172a;
-  --muted: #f5f5f4;
-  --muted-foreground: #57534e; /* stone-600 — WCAG AA on white & stone-50 */
-  --accent: #f5f5f4;
-  --accent-foreground: #0f172a;
-  --border: #e7e5e4; /* stone-200 */
-  --input: #d6d3d1; /* stone-300 */
-  --ring: #0f172a;
+  --background: #F8FAFC;
+  --foreground: #0F172A;
+  --card: #FFFFFF;
+  --card-foreground: #0F172A;
+  --popover: #FFFFFF;
+  --popover-foreground: #0F172A;
+  --primary: #0F2942;
+  --primary-foreground: #FFFFFF;
+  --secondary: #F1F5F9;
+  --secondary-foreground: #0F172A;
+  --muted: #F1F5F9;
+  --muted-foreground: #475569;
+  --accent: rgba(217, 155, 38, 0.12);
+  --accent-foreground: #0F172A;
+  --border: #E2E8F0;
+  --input: #CBD5E1;
+  --ring: #0F2942;
 
-  /* Semantic statuses: Verified (emerald) */
-  --verified: #047857; /* emerald-700 */
-  --verified-foreground: #065f46; /* emerald-800 */
-  --verified-soft: #ecfdf5; /* emerald-50 */
-  --verified-soft-hover: #d1fae5; /* emerald-100 */
-  --verified-border: #a7f3d0; /* emerald-200 */
+  /* Semantic statuses: Verified (institutional gold/amber) */
+  --verified: #D99B26;
+  --verified-foreground: #92600A;
+  --verified-soft: rgba(217, 155, 38, 0.10);
+  --verified-soft-hover: rgba(217, 155, 38, 0.18);
+  --verified-border: rgba(217, 155, 38, 0.35);
 
   /* Semantic statuses: Pending (amber) */
-  --pending: #b45309; /* amber-700 */
-  --pending-foreground: #92400e; /* amber-800 */
-  --pending-soft: #fffbeb; /* amber-50 */
-  --pending-border: #fde68a; /* amber-200 */
+  --pending: #b45309;
+  --pending-foreground: #92400e;
+  --pending-soft: #fffbeb;
+  --pending-border: #fde68a;
 
   /* Semantic statuses: Destructive / Error (red) */
-  --destructive: #b91c1c; /* red-700 */
+  --destructive: #b91c1c;
   --destructive-foreground: #ffffff;
-  --destructive-soft: #fef2f2; /* red-50 */
-  --destructive-border: #fecaca; /* red-200 */
+  --destructive-soft: #fef2f2;
+  --destructive-border: #fecaca;
 
   /* Semantic statuses: Info (sky) */
-  --info-foreground: #075985; /* sky-800 */
-  --info-soft: #f0f9ff; /* sky-50 */
-  --info-border: #bae6fd; /* sky-200 */
+  --info-foreground: #075985;
+  --info-soft: #f0f9ff;
+  --info-border: #bae6fd;
 
   /* Semantic statuses: Indigo */
-  --indigo-foreground: #3730a3; /* indigo-800 */
-  --indigo-soft: #eef2ff; /* indigo-50 */
-  --indigo-border: #c7d2fe; /* indigo-200 */
+  --indigo-foreground: #3730a3;
+  --indigo-soft: #eef2ff;
+  --indigo-border: #c7d2fe;
 
-  /* Glass, overlay & media tokens */
-  --glass-surface: rgba(255, 255, 255, 0.68);
-  --glass-surface-strong: rgba(255, 255, 255, 0.78);
-  --glass-border: rgba(255, 255, 255, 0.6);
-  --scrim: rgba(0, 0, 0, 0.5);
-  --media-surface: #0f172a;
-  --media-text: #ffffff;
+  /* Flat surface, overlay & media tokens */
+  --glass-surface: #FFFFFF;
+  --glass-surface-strong: #FFFFFF;
+  --glass-border: #E2E8F0;
+  --scrim: rgba(15, 23, 42, 0.5);
+  --media-surface: #0F2942;
+  --media-text: #FFFFFF;
 
-  /* Liquid glass surface & button tokens */
-  --liquid-glass-bg: rgba(255, 255, 255, 0.45);
-  --liquid-glass-bg-hover: rgba(255, 255, 255, 0.65);
-  --liquid-glass-border: rgba(255, 255, 255, 0.45);
-  --liquid-glass-highlight: rgba(255, 255, 255, 0.7);
-  --liquid-glass-highlight-hover: rgba(255, 255, 255, 0.85);
-  --liquid-glass-inner: rgba(255, 255, 255, 0.25);
-  --liquid-glass-inner-hover: rgba(255, 255, 255, 0.35);
+  /* Flat surface & button tokens */
+  --liquid-glass-bg: #FFFFFF;
+  --liquid-glass-bg-hover: #F1F5F9;
+  --liquid-glass-border: #E2E8F0;
+  --liquid-glass-highlight: transparent;
+  --liquid-glass-highlight-hover: transparent;
+  --liquid-glass-inner: transparent;
+  --liquid-glass-inner-hover: transparent;
 
-  --liquid-glass-primary-bg: rgba(15, 23, 42, 0.86);
-  --liquid-glass-primary-bg-hover: rgba(15, 23, 42, 0.94);
-  --liquid-glass-primary-border: rgba(255, 255, 255, 0.18);
-  --liquid-glass-primary-highlight: rgba(255, 255, 255, 0.28);
-  --liquid-glass-primary-highlight-hover: rgba(255, 255, 255, 0.35);
-  --liquid-glass-primary-inner: rgba(0, 0, 0, 0.35);
-  --liquid-glass-primary-inner-hover: rgba(0, 0, 0, 0.4);
+  --liquid-glass-primary-bg: #0F2942;
+  --liquid-glass-primary-bg-hover: #1E3A5F;
+  --liquid-glass-primary-border: #0F2942;
+  --liquid-glass-primary-highlight: transparent;
+  --liquid-glass-primary-highlight-hover: transparent;
+  --liquid-glass-primary-inner: transparent;
+  --liquid-glass-primary-inner-hover: transparent;
+}
+
+.dark {
+  /* Core surfaces & brand */
+  --background: #090D16;
+  --foreground: #F8FAFC;
+  --card: #111827;
+  --card-foreground: #F8FAFC;
+  --popover: #111827;
+  --popover-foreground: #F8FAFC;
+  --primary: #3B82F6;
+  --primary-foreground: #FFFFFF;
+  --secondary: #1E293B;
+  --secondary-foreground: #F8FAFC;
+  --muted: #1E293B;
+  --muted-foreground: #94A3B8;
+  --accent: rgba(251, 191, 36, 0.14);
+  --accent-foreground: #F8FAFC;
+  --border: #1F2937;
+  --input: #334155;
+  --ring: #3B82F6;
+
+  /* Semantic statuses: Verified */
+  --verified: #FBBF24;
+  --verified-foreground: #FBBF24;
+  --verified-soft: rgba(251, 191, 36, 0.12);
+  --verified-soft-hover: rgba(251, 191, 36, 0.20);
+  --verified-border: rgba(251, 191, 36, 0.35);
+
+  /* Semantic statuses: Pending (amber) */
+  --pending: #F59E0B;
+  --pending-foreground: #FBBF24;
+  --pending-soft: rgba(245, 158, 11, 0.12);
+  --pending-border: rgba(245, 158, 11, 0.30);
+
+  /* Semantic statuses: Destructive / Error (red) */
+  --destructive: #EF4444;
+  --destructive-foreground: #FFFFFF;
+  --destructive-soft: rgba(239, 68, 68, 0.14);
+  --destructive-border: rgba(239, 68, 68, 0.30);
+
+  /* Semantic statuses: Info (sky) */
+  --info-foreground: #38BDF8;
+  --info-soft: rgba(56, 189, 248, 0.12);
+  --info-border: rgba(56, 189, 248, 0.30);
+
+  /* Semantic statuses: Indigo */
+  --indigo-foreground: #818CF8;
+  --indigo-soft: rgba(129, 140, 248, 0.12);
+  --indigo-border: rgba(129, 140, 248, 0.30);
+
+  /* Flat surface, overlay & media tokens */
+  --glass-surface: #111827;
+  --glass-surface-strong: #111827;
+  --glass-border: #1F2937;
+  --scrim: rgba(0, 0, 0, 0.7);
+  --media-surface: #090D16;
+  --media-text: #F8FAFC;
+
+  /* Flat surface & button tokens */
+  --liquid-glass-bg: #111827;
+  --liquid-glass-bg-hover: #1E293B;
+  --liquid-glass-border: #1F2937;
+  --liquid-glass-highlight: transparent;
+  --liquid-glass-highlight-hover: transparent;
+  --liquid-glass-inner: transparent;
+  --liquid-glass-inner-hover: transparent;
+
+  --liquid-glass-primary-bg: #3B82F6;
+  --liquid-glass-primary-bg-hover: #2563EB;
+  --liquid-glass-primary-border: #3B82F6;
+  --liquid-glass-primary-highlight: transparent;
+  --liquid-glass-primary-highlight-hover: transparent;
+  --liquid-glass-primary-inner: transparent;
+  --liquid-glass-primary-inner-hover: transparent;
 }

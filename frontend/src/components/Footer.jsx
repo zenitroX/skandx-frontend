@@ -11,7 +11,7 @@ export default function Footer({ setActivePage }) {
 
   return (
     <footer className="border-t border-border bg-card text-foreground">
-      <div className="w-full px-4 pt-8 pb-5 sm:px-6">
+      <div className="w-full px-4 py-6 sm:px-6">
         <div className="grid gap-10 md:grid-cols-4">
           <div className="md:col-span-2 space-y-3">
             <button
