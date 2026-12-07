@@ -40,18 +40,15 @@ export default function TeamTab({
   const [templateId, setTemplateId] = useState('');
   const [assignmentStatus, setAssignmentStatus] = useState('');
   const [working, setWorking] = useState(false);
-  const [inviteStatus, setInviteStatus] = useState('');
+  const [invites, setInvites] = useState({});
 
-  async function inviteStaff() {
-    setWorking(true);
-    setInviteStatus('');
+  async function inviteStaff(email) {
+    setInvites((current) => ({ ...current, [email]: { pending: true } }));
     try {
-      await inviteStaffApi(staffEmail);
-      setInviteStatus('Invitation sent.');
+      await inviteStaffApi(email);
+      setInvites((current) => ({ ...current, [email]: { message: 'Invitation sent.' } }));
     } catch (error) {
-      setInviteStatus(error.message);
-    } finally {
-      setWorking(false);
+      setInvites((current) => ({ ...current, [email]: { message: error.message, failed: true } }));
     }
   }
 
@@ -99,12 +96,8 @@ export default function TeamTab({
           <Button type="button" disabled={working || !staffEmail || !templateId} onClick={() => changeAssignment('assign')}>Assign</Button>
           <Button type="button" variant="outline" disabled={working || !staffEmail || !templateId}
             onClick={() => changeAssignment('remove')}>Remove</Button>
-          <Button type="button" variant="outline" disabled={working || !staffEmail} onClick={inviteStaff}>
-            Send email invitation
-          </Button>
         </div>
         {assignmentStatus && <p role="status">{assignmentStatus}</p>}
-        {inviteStatus && <p role="status">{inviteStatus}</p>}
       </Card>
       <Card className="rounded-lg py-0 gap-0 overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
@@ -223,9 +216,23 @@ export default function TeamTab({
                   <TableCell className="font-medium text-foreground text-xs">{u.full_name}</TableCell>
                   <TableCell className="text-xs text-muted-foreground">{u.email}</TableCell>
                   <TableCell>
-                    <Badge variant="outline" className="text-[11px]">
-                      {u.role}
-                    </Badge>
+                    <div className="space-y-1.5">
+                      <Badge variant="outline" className="text-[11px]">
+                        {u.role}
+                      </Badge>
+                      {u.is_active && u.role !== 'SUPER_ADMIN' && (
+                        <div>
+                          <Button type="button" variant="outline" size="xs" disabled={invites[u.email]?.pending}
+                            aria-label={`Send email invitation to ${u.email}`} onClick={() => inviteStaff(u.email)}>
+                            {invites[u.email]?.pending ? 'Sending…' : 'Send email invitation'}
+                          </Button>
+                          {invites[u.email]?.message && (
+                            <p className="mt-1 max-w-xs whitespace-normal text-xs"
+                              role={invites[u.email].failed ? 'alert' : 'status'}>{invites[u.email].message}</p>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </TableCell>
                   <TableCell>
                     <Badge
