@@ -37,7 +37,7 @@ export default function TeamTab({
 }) {
   const [templates, setTemplates] = useState([]);
   const [staffEmail, setStaffEmail] = useState('');
-  const [templateId, setTemplateId] = useState('');
+  const [templateIds, setTemplateIds] = useState([]);
   const [assignmentStatus, setAssignmentStatus] = useState('');
   const [working, setWorking] = useState(false);
   const [invites, setInvites] = useState({});
@@ -56,6 +56,7 @@ export default function TeamTab({
     try {
       const result = await fetchScrapeTemplatesApi();
       setTemplates(result.templates);
+      setTemplateIds((selected) => selected.filter((id) => result.templates.some((template) => template.id === id)));
       setAssignmentStatus(result.templates.length ? '' : 'No available templates.');
     } catch (error) {
       setAssignmentStatus(error.message);
@@ -65,8 +66,8 @@ export default function TeamTab({
   async function changeAssignment(operation) {
     setWorking(true);
     try {
-      await updateStaffCandidateAssignmentApi({ staff_email: staffEmail, template_id: Number(templateId), operation });
-      setAssignmentStatus(operation === 'assign' ? 'Template assigned.' : 'Template assignment removed.');
+      await updateStaffCandidateAssignmentApi({ staff_email: staffEmail, template_ids: templateIds, operation });
+      setAssignmentStatus(operation === 'assign' ? 'Selected templates assigned.' : 'Selected template assignments removed.');
     } catch (error) {
       setAssignmentStatus(error.message);
     } finally {
@@ -79,24 +80,32 @@ export default function TeamTab({
       <Card className="space-y-3 p-5">
         <h2 className="font-serif text-xl font-medium">Staff template assignments</h2>
         <div className="flex flex-wrap items-center gap-2">
-          <Select value={staffEmail} onValueChange={setStaffEmail}>
+          <Select value={staffEmail} onValueChange={(email) => { setStaffEmail(email); setAssignmentStatus(''); }} disabled={working}>
             <SelectTrigger aria-label="Staff account"><SelectValue placeholder="Choose staff" /></SelectTrigger>
             <SelectContent>
-              {teamUsers.filter((user) => user.is_active && ['ACQUISITION_TEAM', 'VERIFICATION_OFFICER', 'LEGAL_REVIEWER'].includes(user.role))
-                .map((user) => <SelectItem key={user.id} value={user.email}>{user.full_name || user.email}</SelectItem>)}
+              {teamUsers.filter((user) => user.is_active && user.role !== 'SUPER_ADMIN')
+                .map((user) => <SelectItem key={user.id} value={user.email}>{user.full_name || user.email} · {user.role}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Select value={templateId} onValueChange={setTemplateId}>
-            <SelectTrigger aria-label="Template"><SelectValue placeholder="Choose template" /></SelectTrigger>
-            <SelectContent>
-              {templates.map((template) => <SelectItem key={template.id} value={String(template.id)}>{template.name}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Button type="button" variant="outline" onClick={loadTemplates}>Load templates</Button>
-          <Button type="button" disabled={working || !staffEmail || !templateId} onClick={() => changeAssignment('assign')}>Assign</Button>
-          <Button type="button" variant="outline" disabled={working || !staffEmail || !templateId}
+          <Button type="button" variant="outline" disabled={working} onClick={loadTemplates}>Load templates</Button>
+          <Button type="button" disabled={working || !staffEmail || !templateIds.length} onClick={() => changeAssignment('assign')}>Assign selected</Button>
+          <Button type="button" variant="outline" disabled={working || !staffEmail || !templateIds.length}
             onClick={() => changeAssignment('remove')}>Remove</Button>
         </div>
+        {!!templates.length && (
+          <fieldset className="grid gap-2 sm:grid-cols-2" disabled={working}>
+            <legend className="mb-2 text-sm font-medium">Choose templates</legend>
+            {templates.map(({ id, name }) => (
+              <label key={id} className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={templateIds.includes(id)} onChange={(event) => {
+                  const checked = event.target.checked;
+                  setTemplateIds((current) => checked ? [...current, id] : current.filter((value) => value !== id));
+                }} />
+                {name}
+              </label>
+            ))}
+          </fieldset>
+        )}
         {assignmentStatus && <p role="status">{assignmentStatus}</p>}
       </Card>
       <Card className="rounded-lg py-0 gap-0 overflow-hidden">

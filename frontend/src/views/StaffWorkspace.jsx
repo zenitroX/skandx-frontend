@@ -3,7 +3,8 @@ import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { fetchStaffCandidatesApi, reviewStaffCandidateApi } from '@/data/api';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { fetchStaffCandidatesApi, fetchStaffCandidateTemplatesApi, reviewStaffCandidateApi } from '@/data/api';
 import './StaffDesk.css';
 
 const draftFields = [
@@ -18,8 +19,11 @@ const draftFields = [
 const required = new Set(['property_title', 'bank_name', 'location', 'state', 'asset_reference',
   'reserve_price', 'emd', 'auction_date']);
 
-export default function StaffWorkspace({ onConfirmed }) {
+export default function StaffWorkspace({ onConfirmed, allowAll = false, readOnly = false }) {
   const [candidates, setCandidates] = useState(null);
+  const [templates, setTemplates] = useState(null);
+  const [templateId, setTemplateId] = useState(allowAll ? 'all' : '');
+  const [templateError, setTemplateError] = useState('');
   const [error, setError] = useState('');
   const [selected, setSelected] = useState(null);
   const [attention, setAttention] = useState(false);
@@ -33,14 +37,34 @@ export default function StaffWorkspace({ onConfirmed }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchStaffCandidatesApi(controller.signal).then(({ candidates: rows }) => {
+    fetchStaffCandidateTemplatesApi(controller.signal).then(({ templates: items }) => {
+      if (controller.signal.aborted) return;
+      setTemplates(items);
+      setTemplateError('');
+      setTemplateId((current) => items.some((item) => String(item.id) === current) || current === 'all'
+        ? current : allowAll ? 'all' : '');
+    }).catch((err) => {
+      if (!controller.signal.aborted) setTemplateError(err.message);
+    });
+    return () => controller.abort();
+  }, [revision, allowAll]);
+
+  useEffect(() => {
+    if (!templateId) return undefined;
+    const controller = new AbortController();
+    fetchStaffCandidatesApi(controller.signal, templateId === 'all' ? '' : templateId).then(({ candidates: rows }) => {
+      if (controller.signal.aborted) return;
       setCandidates(rows);
       setError('');
     }).catch((err) => {
-      if (!controller.signal.aborted) setError(err.message);
+      if (!controller.signal.aborted) {
+        setCandidates(null);
+        setSelected(null);
+        setError(err.message);
+      }
     });
     return () => controller.abort();
-  }, [revision]);
+  }, [revision, templateId]);
 
   const candidate = candidates?.find(({ id }) => id === selected);
   const matching = candidates?.filter((item) => (
@@ -89,12 +113,32 @@ export default function StaffWorkspace({ onConfirmed }) {
       <div className="space-y-4">
         <div className="staff-section-heading">
           <h2 className="text-xl font-semibold">Staff Workspace</h2>
-          <Button variant="outline" onClick={() => setRevision((value) => value + 1)}>Refresh</Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select value={templateId} disabled={saving} onValueChange={(value) => {
+              if (value === templateId) return;
+              setTemplateId(value);
+              setSelected(null);
+              setCandidates(null);
+              setError('');
+              setReviewStatus('');
+            }}>
+              <SelectTrigger aria-label="Candidate template"><SelectValue placeholder="Choose a template" /></SelectTrigger>
+              <SelectContent>
+                {allowAll && <SelectItem value="all">All templates</SelectItem>}
+                {templates?.map((item) => <SelectItem key={item.id} value={String(item.id)}>{item.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Button variant="outline" disabled={saving} onClick={() => setRevision((value) => value + 1)}>Refresh</Button>
+          </div>
         </div>
+        {templateError && <p role="alert">{templateError}</p>}
+        {!allowAll && !templates && !templateError && <p role="status">Loading templates…</p>}
+        {!allowAll && templates?.length === 0 && <p>No templates assigned.</p>}
+        {!templateId && !!templates?.length && <p>Choose a template to see its candidates.</p>}
         {error && <p role="alert">{error}</p>}
         {reviewStatus && <p role="status">{reviewStatus}</p>}
-        {!candidates && !error && <p role="status">Loading candidates…</p>}
-        {candidate ? (
+        {templateId && !candidates && !error && <p role="status">Loading candidates…</p>}
+        {!!templateId && (candidate ? (
           <>
             <Button variant="outline" onClick={() => setSelected(null)}>Back to candidates</Button>
             <div className="staff-property-workspace">
@@ -130,6 +174,7 @@ export default function StaffWorkspace({ onConfirmed }) {
               <h3 className="font-semibold">Property draft</h3>
               <form noValidate className="staff-form-grid" onSubmit={(event) => {
                 event.preventDefault();
+                if (readOnly) return;
                 const invalid = event.currentTarget.querySelector(':invalid');
                 if (invalid) {
                   const label = draftFields.find(([name]) => name === invalid.name)?.[1] || 'Location confirmation';
@@ -144,7 +189,7 @@ export default function StaffWorkspace({ onConfirmed }) {
                     data-missing={required.has(field) && !draft[field]?.trim()}>
                     <span className="font-medium">{label} {required.has(field) && !draft[field]?.trim()
                       && <Badge variant="outline">Required</Badge>}</span>
-                    <Input name={field} required={required.has(field)} type={field.endsWith('_url') ? 'url' : 'text'}
+                    <Input name={field} readOnly={readOnly} required={required.has(field)} type={field.endsWith('_url') ? 'url' : 'text'}
                       placeholder={field.endsWith('_date') ? '2026-12-31T10:00:00+05:30' : undefined}
                       value={draft[field] || ''} onChange={(event) => {
                         const value = event.target.value;
@@ -152,20 +197,20 @@ export default function StaffWorkspace({ onConfirmed }) {
                       }} />
                   </label>
                 ))}
-                {candidate.needs_location_review && (
+                {candidate.needs_location_review && !readOnly && (
                   <label className="staff-location-confirm">
                     <input type="checkbox" checked={locationConfirmed} required
                       onChange={(event) => setLocationConfirmed(event.target.checked)} />
                     I verified the property location against the original source.
                   </label>
                 )}
-                <div className="flex flex-wrap gap-2">
+                {!readOnly && <div className="flex flex-wrap gap-2">
                   <Button type="submit" disabled={saving}>{saving ? 'Sending…' : 'Send to Staff Verification'}</Button>
                   {candidate.needs_location_review && <Button type="button" variant="outline" disabled={saving}
                     onClick={() => { if (window.confirm('Dismiss this location candidate?')) review('dismiss'); }}>
                     Dismiss candidate
                   </Button>}
-                </div>
+                </div>}
               </form>
               </section>
             </div>
@@ -197,7 +242,7 @@ export default function StaffWorkspace({ onConfirmed }) {
               ))}
             </ul>
           </>
-        )}
+        ))}
       </div>
     </section>
   );

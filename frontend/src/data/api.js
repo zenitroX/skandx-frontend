@@ -212,8 +212,13 @@ export function updateStaffCandidateAssignmentApi(payload) {
   });
 }
 
-export function fetchStaffCandidatesApi(signal) {
-  return requestJson('/api/admin/staff-candidates', { adminAuth: true, cache: 'no-store', signal });
+export function fetchStaffCandidateTemplatesApi(signal) {
+  return requestJson('/api/admin/staff-candidate-templates', { adminAuth: true, cache: 'no-store', signal });
+}
+
+export function fetchStaffCandidatesApi(signal, templateId) {
+  const query = templateId ? `?template_id=${encodeURIComponent(templateId)}` : '';
+  return requestJson(`/api/admin/staff-candidates${query}`, { adminAuth: true, cache: 'no-store', signal });
 }
 
 export function reviewStaffCandidateApi(payload) {
