@@ -645,7 +645,13 @@ export default function App() {
                   : tokenOrSession;
               sessionStorage.setItem('skandx_admin_session', JSON.stringify(session));
               setAdminSession(session);
-              setAdminActiveTab(session.role === 'SUPER_ADMIN' ? 'dashboard' : 'verification');
+              if (session.role === 'SUPER_ADMIN') {
+                setAdminActiveTab('dashboard');
+              } else if (['ACQUISITION_TEAM', 'VERIFICATION_OFFICER', 'LEGAL_REVIEWER'].includes(session.role)) {
+                setAdminActiveTab('staff-candidates');
+              } else {
+                setAdminActiveTab('verification');
+              }
               addToast('Authenticated', `Welcome back, ${session.name || 'User'}.`, 'success');
             }}
             onReturnToCustomer={() => {
