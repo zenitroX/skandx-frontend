@@ -14,6 +14,25 @@ function formatAuctionDate(ts) {
   });
 }
 
+function WishlistOverlayButton({ isWishlisted, onToggle, propertyId }) {
+  if (!onToggle) return null;
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onToggle(propertyId);
+      }}
+      aria-label={isWishlisted ? 'Remove from saved' : 'Save property'}
+      className="absolute top-2.5 right-2.5 z-10 inline-flex size-8 items-center justify-center rounded-full bg-background/85 text-foreground backdrop-blur-sm border border-border/60 shadow-sm transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <Heart
+        className={`size-4 ${isWishlisted ? 'fill-destructive text-destructive' : ''}`}
+      />
+    </button>
+  );
+}
+
 export default function PropertyCard({
   property,
   onView,
@@ -41,7 +60,12 @@ export default function PropertyCard({
         }}
         className="group flex flex-col gap-0 py-0 overflow-hidden rounded-lg border border-border bg-card transition-colors hover:border-muted-foreground/50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <div className="aspect-[16/10] w-full overflow-hidden bg-secondary flex items-center justify-center">
+        <div className="relative aspect-[16/10] w-full overflow-hidden bg-secondary flex items-center justify-center">
+          <WishlistOverlayButton
+            isWishlisted={isWishlisted}
+            onToggle={onToggleWishlist}
+            propertyId={property.id}
+          />
           {imgSrc && !imgFailed ? (
             <img
               src={imgSrc}
@@ -83,8 +107,13 @@ export default function PropertyCard({
     <Card className="group flex flex-col justify-between gap-0 py-0 overflow-hidden rounded-lg border border-border bg-card transition-colors hover:border-input">
       <div
         onClick={() => onView?.(property.id)}
-        className="aspect-[16/10] w-full overflow-hidden bg-secondary flex items-center justify-center cursor-pointer"
+        className="relative aspect-[16/10] w-full overflow-hidden bg-secondary flex items-center justify-center cursor-pointer"
       >
+        <WishlistOverlayButton
+          isWishlisted={isWishlisted}
+          onToggle={onToggleWishlist}
+          propertyId={property.id}
+        />
         {imgSrc && !imgFailed ? (
           <img
             src={imgSrc}
@@ -116,26 +145,9 @@ export default function PropertyCard({
             </Badge>
           )}
 
-          <div className="flex items-center gap-1.5">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              {typeLabel(property.type)}
-            </span>
-            {onToggleWishlist && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onToggleWishlist(property.id);
-                }}
-                aria-label={isWishlisted ? 'Remove from saved' : 'Save property'}
-                className="rounded-md p-1 text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <Heart
-                  className={`size-4 ${isWishlisted ? 'fill-destructive text-destructive' : ''}`}
-                />
-              </button>
-            )}
-          </div>
+          <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+            {typeLabel(property.type)}
+          </span>
         </div>
 
         <button

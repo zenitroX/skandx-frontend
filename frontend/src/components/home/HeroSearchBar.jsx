@@ -1,5 +1,13 @@
 import React, { useState, useMemo } from 'react';
-import { MapPin, Home, IndianRupee, ArrowRight, Check, ChevronsUpDown } from 'lucide-react';
+import {
+  MapPin,
+  Home,
+  IndianRupee,
+  ArrowRight,
+  Check,
+  ChevronsUpDown,
+} from 'lucide-react';
+import PropertyCard from '../PropertyCard';
 import { Button } from '@/components/ui/button';
 import {
   Select,
@@ -41,7 +49,35 @@ const BUDGET_RANGES = [
   { value: '30000000-100000000', label: 'Above ₹3 Cr' },
 ];
 
-export default function HeroSearchBar({ properties = [], onExplore }) {
+function HeroLocationSpotlight({ properties = [], user = null, onViewProperty }) {
+  const preferredCity = (user?.city || '').trim();
+
+  const property = useMemo(() => {
+    const published = (properties || []).filter(
+      (p) => p.verified && p.status === 'PUBLISHED'
+    );
+    if (published.length === 0) return null;
+
+    if (preferredCity) {
+      const needle = preferredCity.toLowerCase();
+      const matched = published.filter((p) => {
+        const hay = `${p.locality || ''} ${p.district || ''} ${p.state || ''} ${p.city || ''}`.toLowerCase();
+        return hay.includes(needle);
+      });
+      if (matched.length > 0) {
+        return matched[Math.floor(Math.random() * matched.length)];
+      }
+    }
+
+    return published[Math.floor(Math.random() * published.length)];
+  }, [properties, preferredCity]);
+
+  if (!property) return null;
+
+  return <PropertyCard property={property} onView={onViewProperty} variant="home" />;
+}
+
+export default function HeroSearchBar({ properties = [], user = null, onExplore, onViewProperty }) {
   const [locationOpen, setLocationOpen] = useState(false);
   const [selectedStateOrCity, setSelectedStateOrCity] = useState('');
   const [propertyType, setPropertyType] = useState('');
@@ -87,17 +123,25 @@ export default function HeroSearchBar({ properties = [], onExplore }) {
 
   return (
     <section className="relative z-10 bg-transparent text-foreground">
-      <div className="mx-auto max-w-[1440px] px-4 pt-20 pb-8 sm:px-6 sm:pt-24 sm:pb-10">
-        <div className="max-w-3xl space-y-3 mb-16 sm:mb-20">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-            {HOME_CONTENT.hero.eyebrow}
-          </p>
-          <h1 className="font-serif text-3xl font-medium tracking-tight text-foreground sm:text-5xl leading-[1.12]">
-            {HOME_CONTENT.hero.headline}
-          </h1>
-          <p className="text-sm leading-relaxed text-muted-foreground sm:text-base max-w-2xl">
-            {HOME_CONTENT.hero.subtitle}
-          </p>
+      <div className="mx-auto max-w-[1440px] px-4 pt-24 pb-0 sm:px-6">
+        <div className="mx-auto max-w-6xl grid grid-cols-1 lg:grid-cols-[1fr_440px] xl:grid-cols-[1fr_480px] gap-8 items-center mb-12">
+          <div className="max-w-3xl space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              {HOME_CONTENT.hero.eyebrow}
+            </p>
+            <h1 className="font-serif text-3xl font-medium tracking-tight text-foreground sm:text-5xl leading-[1.12]">
+              {HOME_CONTENT.hero.headline}
+            </h1>
+            <p className="text-sm leading-relaxed text-muted-foreground sm:text-base max-w-2xl">
+              {HOME_CONTENT.hero.subtitle}
+            </p>
+          </div>
+
+          <HeroLocationSpotlight
+            properties={properties}
+            user={user}
+            onViewProperty={onViewProperty}
+          />
         </div>
 
         {/* Search Bar */}

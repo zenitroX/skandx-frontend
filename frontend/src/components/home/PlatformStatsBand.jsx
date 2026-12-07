@@ -115,7 +115,7 @@ export default function PlatformStatsBand() {
 
   return (
     <section ref={bandRef} className="relative z-10 w-full bg-transparent text-foreground">
-      <div className="mx-auto max-w-5xl px-4 py-4 sm:px-6 sm:py-5">
+      <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           {items.map((item) => (
             <div

@@ -108,6 +108,17 @@ function UserAvatar({ avatarUrl, initials, sizeClass = 'size-6', textClass = 'te
   );
 }
 
+function BrandWordmark() {
+  const name = COMMON_CONTENT.brand.name;
+  const splitIdx = Math.max(0, name.length - 1);
+  return (
+    <span className="font-serif text-2xl font-semibold tracking-tight">
+      <span className="text-[#0f2942] dark:text-[#38bdf8]">{name.slice(0, splitIdx)}</span>
+      <span className="text-[#f59e0b]">{name.slice(splitIdx)}</span>
+    </span>
+  );
+}
+
 export default function Header({
   activePage,
   setActivePage,
@@ -164,9 +175,7 @@ export default function Header({
             onClick={() => go('verification')}
             className="flex items-baseline gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md px-1"
           >
-            <span className="font-serif text-2xl font-semibold tracking-tight text-foreground">
-              {COMMON_CONTENT.brand.name}
-            </span>
+            <BrandWordmark />
             <span className="hidden sm:inline-block border-l border-border pl-2.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
               {adminSession?.role && adminSession.role !== 'SUPER_ADMIN'
                 ? 'Staff Verification Desk'
@@ -214,9 +223,7 @@ export default function Header({
           className="flex items-baseline gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md px-1"
           aria-label="SKANDX home"
         >
-          <span className="font-serif text-2xl font-semibold tracking-tight text-foreground">
-            {COMMON_CONTENT.brand.name}
-          </span>
+          <BrandWordmark />
         </button>
 
         {/* Primary Nav */}

@@ -60,6 +60,7 @@ function HeroBackdrop() {
 
 export default function HomeView({
   properties = [],
+  user = null,
   loading = false,
   apiError = null,
   onRetry,
@@ -102,40 +103,43 @@ export default function HomeView({
         />
 
         {/* 1. Hero Search Bar */}
-        <HeroSearchBar properties={properties} onExplore={handleExplore} />
+        <HeroSearchBar
+          properties={properties}
+          user={user}
+          onExplore={handleExplore}
+          onViewProperty={onViewProperty}
+        />
 
         {/* 2. Platform Stats Band */}
-        <PlatformStatsBand />
-
-        {/* 3. Trust Points */}
-        <section className="relative z-10 border-b border-border bg-transparent">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 border-t border-border bg-background"
-          />
-          <div className="relative z-10 mx-auto max-w-[1440px] px-4 py-8 sm:px-6">
-            <div className="grid gap-5 md:grid-cols-3">
-              {TRUST_POINTS.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <div
-                    key={item.title}
-                    className="rounded-md border border-glass-border bg-glass-surface-strong p-5 space-y-2.5 backdrop-blur-md backdrop-saturate-150"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-secondary text-foreground">
-                        <Icon className="size-4" />
-                      </div>
-                      <h2 className="text-sm font-semibold text-foreground">{item.title}</h2>
-                    </div>
-                    <p className="text-sm leading-relaxed text-muted-foreground">{item.desc}</p>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </section>
+        <div className="pb-6">
+          <PlatformStatsBand />
+        </div>
       </div>
+
+      {/* 3. Trust Points */}
+      <section className="border-b border-border bg-background">
+        <div className="mx-auto max-w-[1440px] px-4 py-10 sm:px-6">
+          <div className="grid gap-5 md:grid-cols-3">
+            {TRUST_POINTS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.title}
+                  className="rounded-md border border-border bg-card p-5 space-y-2.5"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-secondary text-foreground">
+                      <Icon className="size-4" />
+                    </div>
+                    <h2 className="text-sm font-semibold text-foreground">{item.title}</h2>
+                  </div>
+                  <p className="text-sm leading-relaxed text-muted-foreground">{item.desc}</p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
 
       {/* 4. Explore by City */}
       <ExploreByCity

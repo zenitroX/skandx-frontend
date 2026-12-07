@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "./styles/colors.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
@@ -67,6 +66,142 @@
 
 :root {
   --radius: 0.375rem; /* 6px — consistent rounded-md */
+
+  /* Core surfaces & brand (Light Mode) */
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+
+  /* Primary: Deep Institutional Navy */
+  --primary: #0f2942;
+  --primary-foreground: #ffffff;
+
+  /* Secondary & Muted: Crisp Slate */
+  --secondary: #f1f5f9;
+  --secondary-foreground: #0f172a;
+  --muted: #f1f5f9;
+  --muted-foreground: #475569;
+
+  /* Accent: Warm Amber/Yellow (Minimal highlights) */
+  --accent: #fef3c7;
+  --accent-foreground: #92400e;
+
+  --border: #e2e8f0;
+  --input: #e2e8f0;
+  --ring: #0f2942;
+
+  /* Semantic Statuses */
+  --verified: #047857;
+  --verified-foreground: #065f46;
+  --verified-soft: #ecfdf5;
+  --verified-soft-hover: #d1fae5;
+  --verified-border: #a7f3d0;
+
+  --pending: #d97706;
+  --pending-foreground: #92400e;
+  --pending-soft: #fffbeb;
+  --pending-border: #fde68a;
+
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --destructive-soft: #fef2f2;
+  --destructive-border: #fecaca;
+
+  --info-foreground: #0f2942;
+  --info-soft: #f0f9ff;
+  --info-border: #bae6fd;
+
+  --indigo-foreground: #1e3a8a;
+  --indigo-soft: #eff6ff;
+  --indigo-border: #bfdbfe;
+
+  /* Glass, overlay & media tokens */
+  --glass-surface: rgba(255, 255, 255, 0.58);
+  --glass-surface-strong: rgba(255, 255, 255, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.45);
+  --scrim: rgba(15, 23, 42, 0.55);
+  --media-surface: #0f172a;
+  --media-text: #f8fafc;
+
+  --liquid-glass-bg: rgba(255, 255, 255, 0.55);
+  --liquid-glass-bg-hover: rgba(255, 255, 255, 0.75);
+  --liquid-glass-border: rgba(226, 232, 240, 0.75);
+
+  --liquid-glass-primary-bg: rgba(15, 41, 66, 0.88);
+  --liquid-glass-primary-bg-hover: rgba(30, 58, 95, 0.95);
+  --liquid-glass-primary-border: rgba(255, 255, 255, 0.2);
+}
+
+.dark {
+  /* Core surfaces & brand (Dark Mode) */
+  --background: #090d16;
+  --foreground: #f8fafc;
+  --card: #111827;
+  --card-foreground: #f8fafc;
+  --popover: #111827;
+  --popover-foreground: #f8fafc;
+
+  /* Primary: Clean Institutional Sky-Blue */
+  --primary: #38bdf8;
+  --primary-foreground: #090d16;
+
+  /* Secondary & Muted: Deep Obsidian Slate */
+  --secondary: #1e293b;
+  --secondary-foreground: #f8fafc;
+  --muted: #1e293b;
+  --muted-foreground: #94a3b8;
+
+  /* Accent: Warm Gold Yellow */
+  --accent: rgba(251, 191, 36, 0.14);
+  --accent-foreground: #fbbf24;
+
+  --border: #1f2937;
+  --input: #1f2937;
+  --ring: #38bdf8;
+
+  /* Semantic Statuses */
+  --verified: #34d399;
+  --verified-foreground: #6ee7b7;
+  --verified-soft: rgba(16, 185, 129, 0.12);
+  --verified-soft-hover: rgba(16, 185, 129, 0.2);
+  --verified-border: rgba(16, 185, 129, 0.3);
+
+  --pending: #f59e0b;
+  --pending-foreground: #fbbf24;
+  --pending-soft: rgba(245, 158, 11, 0.12);
+  --pending-border: rgba(245, 158, 11, 0.3);
+
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --destructive-soft: rgba(239, 68, 68, 0.12);
+  --destructive-border: rgba(239, 68, 68, 0.3);
+
+  --info-foreground: #38bdf8;
+  --info-soft: rgba(56, 189, 248, 0.12);
+  --info-border: rgba(56, 189, 248, 0.28);
+
+  --indigo-foreground: #60a5fa;
+  --indigo-soft: rgba(96, 165, 250, 0.12);
+  --indigo-border: rgba(96, 165, 250, 0.28);
+
+  /* Glass, overlay & media tokens */
+  --glass-surface: rgba(17, 24, 39, 0.65);
+  --glass-surface-strong: rgba(17, 24, 39, 0.8);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --scrim: rgba(0, 0, 0, 0.75);
+  --media-surface: #090d16;
+  --media-text: #f8fafc;
+
+  --liquid-glass-bg: rgba(17, 24, 39, 0.65);
+  --liquid-glass-bg-hover: rgba(30, 41, 59, 0.8);
+  --liquid-glass-border: rgba(255, 255, 255, 0.14);
+
+  --liquid-glass-primary-bg: rgba(56, 189, 248, 0.88);
+  --liquid-glass-primary-bg-hover: rgba(14, 165, 233, 0.95);
+  --liquid-glass-primary-border: rgba(255, 255, 255, 0.2);
 }
 
 @layer base {
@@ -101,11 +236,13 @@
   }
 }
 
-/* Flat Institutional Surface & Buttons */
+/* Glass Blur Surface & Buttons */
 @layer components {
   .liquid-glass {
     position: relative;
     background: var(--liquid-glass-bg);
+    backdrop-filter: blur(14px) saturate(160%);
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
     border: 1px solid var(--liquid-glass-border);
     transition: background-color 150ms ease, border-color 150ms ease;
   }
@@ -121,6 +258,8 @@
   .liquid-glass-primary {
     position: relative;
     background: var(--liquid-glass-primary-bg);
+    backdrop-filter: blur(14px) saturate(160%);
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
     border: 1px solid var(--liquid-glass-primary-border);
     transition: background-color 150ms ease, border-color 150ms ease;
   }
