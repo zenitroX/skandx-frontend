@@ -480,12 +480,12 @@ export default function App() {
     }
   };
 
-  const handleTriggerScrape = async (portal = 'all') => {
+  const handleTriggerScrape = async (selection = 'all') => {
     try {
-      const res = await triggerScrapeApi(portal);
+      const res = await triggerScrapeApi(selection);
       addToast(
         'Scraper Pipeline Triggered',
-        'Bank portal crawlers and RapidOCR / PyMuPDF are processing raw notices.',
+        'The scraper job is queued. Follow its progress in the Admin Desk.',
         'info'
       );
       return res;

@@ -295,11 +295,11 @@ export async function updateLeadStatusApi(id, status, notes = undefined) {
 /**
  * Admin: Trigger on-demand scraper run.
  */
-export async function triggerScrapeApi(portal = 'all') {
+export async function triggerScrapeApi(selection = 'all') {
   return requestJson('/api/scrape/trigger', {
     method: 'POST',
     adminAuth: true,
-    body: JSON.stringify({ portal }),
+    body: JSON.stringify(typeof selection === "number" ? { template_id: selection } : { portal: selection }),
   });
 }
 
@@ -385,6 +385,15 @@ export async function fetchScrapeRunsApi(limit = 10) {
 /**
  * Admin: Fetch admin-configurable auto-scrape schedule.
  */
+export async function fetchScrapeTemplatesApi() {
+  try {
+    return await requestJson('/api/scrape/templates', { cache: 'no-store', adminAuth: true });
+  } catch (error) {
+    if (error.status === 404) return { enabled: false, templates: [] };
+    throw error;
+  }
+}
+
 export async function fetchScrapeScheduleApi() {
   const data = await requestJson('/api/scrape/schedule', {
     cache: 'no-store',

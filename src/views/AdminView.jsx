@@ -76,6 +76,7 @@ import {
   fetchAdminPdfBlobApi,
   fetchScrapeRunsStatusApi,
   fetchScrapeScheduleApi,
+  fetchScrapeTemplatesApi,
   getAdminAuthHeader,
   updateScrapeScheduleApi,
   fetchAdminUsersApi,
@@ -196,10 +197,14 @@ export default function AdminView({
     enabled: true,
     interval_hours: 8,
     portal: 'all',
+    template_id: null,
   });
+  const [templateCatalog, setTemplateCatalog] = useState(null);
+  const [templateError, setTemplateError] = useState('');
+  const [manualTemplate, setManualTemplate] = useState('');
   const [isSavingSchedule, setIsSavingSchedule] = useState(false);
   const [scrapeLogs, setScrapeLogs] = useState([
-    'System ready. Decoupled GitHub Actions + PyMuPDF / RapidOCR ingestion pipeline standing by.',
+    'Ready to start a scraper run.',
   ]);
   const logEndRef = useRef(null);
 
@@ -220,6 +225,20 @@ export default function AdminView({
     }
   };
 
+  const loadScrapeTemplates = async () => {
+    setTemplateError('');
+    setTemplateCatalog(null);
+    try {
+      const catalog = await fetchScrapeTemplatesApi();
+      setTemplateCatalog(catalog);
+      setManualTemplate((current) => catalog.templates.some((item) => String(item.id) === current) ? current : '');
+    } catch (error) {
+      setTemplateError(error.message || 'Could not load scraper templates.');
+    }
+  };
+  const directScraper = templateCatalog?.enabled === true;
+  const scraperTemplates = templateCatalog?.templates || [];
+
   const loadScrapeSchedule = async () => {
     try {
       const sched = await fetchScrapeScheduleApi();
@@ -228,6 +247,7 @@ export default function AdminView({
           enabled: Boolean(sched.enabled),
           interval_hours: Number(sched.interval_hours || 8),
           portal: sched.portal || 'all',
+          template_id: sched.zenscrape_template_id ?? null,
         });
       }
     } catch {
@@ -247,6 +267,7 @@ export default function AdminView({
           enabled: Boolean(saved.enabled),
           interval_hours: Number(saved.interval_hours || 8),
           portal: saved.portal || 'all',
+          template_id: saved.zenscrape_template_id ?? null,
         });
       }
       setScrapeLogs((prev) => [
@@ -289,6 +310,7 @@ export default function AdminView({
     if (activeTab === 'scrapers' && isSuperAdmin) {
       loadScrapeRuns();
       loadScrapeSchedule();
+      loadScrapeTemplates();
     }
     if (activeTab === 'team' && isSuperAdmin) {
       loadTeamUsers();
@@ -597,10 +619,10 @@ export default function AdminView({
     setIsScrapingRunning(true);
     setScrapeLogs((prev) => [
       ...prev,
-      `[${new Date().toLocaleTimeString()}] Dispatching scraper workflow across partner portals...`,
+      `[${new Date().toLocaleTimeString()}] Queueing scraper job...`,
     ]);
     try {
-      const res = await onTriggerScrape?.(scrapeSchedule.portal);
+      const res = await onTriggerScrape?.(directScraper ? Number(manualTemplate) : scrapeSchedule.portal);
       setScrapeLogs((prev) => [
         ...prev,
         `[${new Date().toLocaleTimeString()}] Job accepted (mode: ${res?.dispatch_mode || 'async'}, status: ${res?.status || 'queued'}).`,
@@ -1392,14 +1414,32 @@ export default function AdminView({
                         Crawler &amp; OCR Pipeline
                       </h2>
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        Trigger GitHub Actions workflow_dispatch ingestion from Baanknet, IBAPI, and SBI portals.
+                        Run a template and check the results below.
                       </p>
                     </div>
-                    <Button onClick={handleTriggerScrapeClick} disabled={isScrapingRunning}>
-                      <Play className="size-3.5" />
-                      {isScrapingRunning ? 'Triggering...' : 'Trigger Scrape'}
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {directScraper && (
+                        <Select value={manualTemplate} onValueChange={setManualTemplate}>
+                          <SelectTrigger aria-label="Template to run" className="w-56">
+                            <SelectValue placeholder="Choose a template" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {scraperTemplates.map((item) => (
+                              <SelectItem key={item.id} value={String(item.id)}>{item.name}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                      <Button type="button" variant="outline" onClick={loadScrapeTemplates}>Refresh templates</Button>
+                      <Button onClick={handleTriggerScrapeClick}
+                        disabled={!templateCatalog || isScrapingRunning || (directScraper && !manualTemplate)}>
+                        <Play className="size-3.5" />
+                        {isScrapingRunning ? 'Queueing?' : 'Run Scraper'}
+                      </Button>
+                    </div>
                   </div>
+                  {templateError && <p role="alert" className="px-5 py-2 text-sm">{templateError}</p>}
+                  {directScraper && !scraperTemplates.length && <p className="px-5 py-2 text-sm">No templates are available. Create one in Zenscrape with its own schedule disabled.</p>}
                   <div className="border-b border-border bg-secondary/20 px-5 py-3.5 flex flex-wrap items-end gap-4">
                     <div className="space-y-1">
                       <Label className="text-xs text-muted-foreground">Auto-Scrape</Label>
@@ -1434,7 +1474,22 @@ export default function AdminView({
                         </SelectContent>
                       </Select>
                     </div>
-                    <div className="space-y-1 min-w-40">
+                    {directScraper ? (
+                      <div className="space-y-1 min-w-40">
+                        <Label className="text-xs text-muted-foreground">Scheduled template</Label>
+                        <Select value={scrapeSchedule.template_id ? String(scrapeSchedule.template_id) : ''}
+                          onValueChange={(value) => setScrapeSchedule((schedule) => ({ ...schedule, template_id: Number(value) }))}>
+                          <SelectTrigger aria-label="Scheduled template" className="h-9 bg-background">
+                            <SelectValue placeholder="Choose a template" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {scraperTemplates.map((item) => (
+                              <SelectItem key={item.id} value={String(item.id)}>{item.name}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    ) : <div className="space-y-1 min-w-40">
                       <Label className="text-xs text-muted-foreground">Portal Scope</Label>
                       <Select
                         value={scrapeSchedule.portal}
@@ -1454,8 +1509,10 @@ export default function AdminView({
                           <SelectItem value="eauctionsindia">eAuctionsIndia</SelectItem>
                         </SelectContent>
                       </Select>
-                    </div>
-                    <Button type="button" size="sm" onClick={handleSaveSchedule} disabled={isSavingSchedule}>
+                    </div>}
+                    <Button type="button" size="sm" onClick={handleSaveSchedule}
+                      disabled={!templateCatalog || isSavingSchedule || (directScraper && scrapeSchedule.enabled
+                        && !scraperTemplates.some((item) => item.id === scrapeSchedule.template_id))}>
                       {isSavingSchedule ? 'Saving...' : 'Save Schedule'}
                     </Button>
                   </div>
