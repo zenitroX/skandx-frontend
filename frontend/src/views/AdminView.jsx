@@ -75,11 +75,13 @@ import {
   fetchAdminPdfBlobApi,
   fetchScrapeRunsStatusApi,
   fetchScrapeScheduleApi,
+  fetchScrapeTemplatesApi,
   getAdminAuthHeader,
   updateScrapeScheduleApi,
   fetchAdminUsersApi,
 } from '../data/api';
 import LeadsTab from './admin/LeadsTab';
+import StaffWorkspace from './StaffWorkspace';
 import CrawlerTab from './admin/CrawlerTab';
 import TeamTab from './admin/TeamTab';
 
@@ -135,6 +137,7 @@ export default function AdminView({
   onVerifyProperty,
   onDeleteProperty,
   onTriggerScrape,
+  onCandidateConfirmed,
   onViewProperty,
   onUpdateLeadStatus,
   adminSession,
@@ -196,10 +199,14 @@ export default function AdminView({
     enabled: true,
     interval_hours: 8,
     portal: 'all',
+    template_id: null,
   });
+  const [templateCatalog, setTemplateCatalog] = useState(null);
+  const [templateError, setTemplateError] = useState('');
+  const [manualTemplate, setManualTemplate] = useState('');
   const [isSavingSchedule, setIsSavingSchedule] = useState(false);
   const [scrapeLogs, setScrapeLogs] = useState([
-    'System ready. Decoupled GitHub Actions + PyMuPDF / RapidOCR ingestion pipeline standing by.',
+    'Ready to start a scraper run.',
   ]);
   const logEndRef = useRef(null);
 
@@ -220,6 +227,19 @@ export default function AdminView({
     }
   };
 
+  const loadScrapeTemplates = async () => {
+    setTemplateError('');
+    setTemplateCatalog(null);
+    try {
+      const catalog = await fetchScrapeTemplatesApi();
+      setTemplateCatalog(catalog);
+      setManualTemplate((current) => catalog.templates.some((item) => String(item.id) === current) ? current : '');
+    } catch (error) {
+      setTemplateError(error.message || 'Could not load scraper templates.');
+    }
+  };
+  const directScraper = templateCatalog?.enabled === true;
+
   const loadScrapeSchedule = async () => {
     try {
       const sched = await fetchScrapeScheduleApi();
@@ -228,6 +248,7 @@ export default function AdminView({
           enabled: Boolean(sched.enabled),
           interval_hours: Number(sched.interval_hours || 8),
           portal: sched.portal || 'all',
+          template_id: sched.zenscrape_template_id ?? null,
         });
       }
     } catch {
@@ -247,6 +268,7 @@ export default function AdminView({
           enabled: Boolean(saved.enabled),
           interval_hours: Number(saved.interval_hours || 8),
           portal: saved.portal || 'all',
+          template_id: saved.zenscrape_template_id ?? null,
         });
       }
       setScrapeLogs((prev) => [
@@ -289,6 +311,7 @@ export default function AdminView({
     if (activeTab === 'scrapers' && isSuperAdmin) {
       loadScrapeRuns();
       loadScrapeSchedule();
+      loadScrapeTemplates();
     }
     if (activeTab === 'team' && isSuperAdmin) {
       loadTeamUsers();
@@ -597,10 +620,10 @@ export default function AdminView({
     setIsScrapingRunning(true);
     setScrapeLogs((prev) => [
       ...prev,
-      `[${new Date().toLocaleTimeString()}] Dispatching scraper workflow across partner portals...`,
+      `[${new Date().toLocaleTimeString()}] Queueing scraper job...`,
     ]);
     try {
-      const res = await onTriggerScrape?.(scrapeSchedule.portal);
+      const res = await onTriggerScrape?.(directScraper ? Number(manualTemplate) : scrapeSchedule.portal);
       setScrapeLogs((prev) => [
         ...prev,
         `[${new Date().toLocaleTimeString()}] Job accepted (mode: ${res?.dispatch_mode || 'async'}, status: ${res?.status || 'queued'}).`,
@@ -998,6 +1021,9 @@ export default function AdminView({
             )}
 
             {/* TAB 1: VERIFICATION QUEUE (Staff) / ADMIN APPROVAL QUEUE (Admin) */}
+            {activeTab === 'verification' && queueFilter === 'staff_pending' && isSuperAdmin && (
+              <StaffWorkspace onConfirmed={onCandidateConfirmed} />
+            )}
             {activeTab === 'verification' && (
               <Card className="rounded-lg py-0 gap-0 overflow-hidden">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
@@ -1307,6 +1333,11 @@ export default function AdminView({
               <CrawlerTab
                 isScrapingRunning={isScrapingRunning}
                 handleTriggerScrapeClick={handleTriggerScrapeClick}
+                templateCatalog={templateCatalog}
+                templateError={templateError}
+                manualTemplate={manualTemplate}
+                setManualTemplate={setManualTemplate}
+                loadScrapeTemplates={loadScrapeTemplates}
                 scrapeSchedule={scrapeSchedule}
                 setScrapeSchedule={setScrapeSchedule}
                 handleSaveSchedule={handleSaveSchedule}
