@@ -648,7 +648,6 @@ export default function AdminView({
         { id: 'leads', label: 'Buyer Leads', icon: Users },
         { id: 'team', label: 'Staff & Team', icon: UserPlus },
         { id: 'scrapers', label: 'Crawler', icon: Terminal },
-        { id: 'staff-workspace', label: 'Staff Workspace', icon: FileCheck2 },
       ]
     : [
         { id: 'verification', label: 'Staff Verification', icon: FileCheck2 },
@@ -1022,9 +1021,10 @@ export default function AdminView({
               </div>
             )}
 
-            {activeTab === 'staff-workspace' && isSuperAdmin && <StaffWorkspace onConfirmed={onCandidateConfirmed} />}
-
             {/* TAB 1: VERIFICATION QUEUE (Staff) / ADMIN APPROVAL QUEUE (Admin) */}
+            {activeTab === 'verification' && queueFilter === 'staff_pending' && isSuperAdmin && (
+              <StaffWorkspace onConfirmed={onCandidateConfirmed} />
+            )}
             {activeTab === 'verification' && (
               <Card className="rounded-lg py-0 gap-0 overflow-hidden">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
