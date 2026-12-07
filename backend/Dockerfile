@@ -42,8 +42,6 @@ RUN useradd -m -u 1000 appuser && \
 
 USER appuser
 
-RUN playwright install chromium
-
 # Copy application source code (controlled by .dockerignore)
 COPY --chown=appuser:appuser . .
 

@@ -1600,7 +1600,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
                     for l in leads_list
                     if (l.get("userId") or l.get("email") or l.get("phone"))
                 }
-                registered_buyers = len(distinct_buyers)
+                registered_buyers = len(distinct_buyers) if distinct_buyers else None
             stats_payload = {
                 "status": "success",
                 "source": source,
