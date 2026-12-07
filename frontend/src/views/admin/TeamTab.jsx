@@ -21,7 +21,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import {
-  createAdminUserApi, fetchScrapeTemplatesApi, updateAdminUserApi, updateStaffCandidateAssignmentApi,
+  createAdminUserApi, fetchScrapeTemplatesApi, inviteStaffApi, updateAdminUserApi, updateStaffCandidateAssignmentApi,
 } from '../../data/api';
 
 export default function TeamTab({
@@ -40,6 +40,20 @@ export default function TeamTab({
   const [templateId, setTemplateId] = useState('');
   const [assignmentStatus, setAssignmentStatus] = useState('');
   const [working, setWorking] = useState(false);
+  const [inviteStatus, setInviteStatus] = useState('');
+
+  async function inviteStaff() {
+    setWorking(true);
+    setInviteStatus('');
+    try {
+      await inviteStaffApi(staffEmail);
+      setInviteStatus('Invitation sent.');
+    } catch (error) {
+      setInviteStatus(error.message);
+    } finally {
+      setWorking(false);
+    }
+  }
 
   async function loadTemplates() {
     try {
@@ -85,8 +99,12 @@ export default function TeamTab({
           <Button type="button" disabled={working || !staffEmail || !templateId} onClick={() => changeAssignment('assign')}>Assign</Button>
           <Button type="button" variant="outline" disabled={working || !staffEmail || !templateId}
             onClick={() => changeAssignment('remove')}>Remove</Button>
+          <Button type="button" variant="outline" disabled={working || !staffEmail} onClick={inviteStaff}>
+            Send email invitation
+          </Button>
         </div>
         {assignmentStatus && <p role="status">{assignmentStatus}</p>}
+        {inviteStatus && <p role="status">{inviteStatus}</p>}
       </Card>
       <Card className="rounded-lg py-0 gap-0 overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">

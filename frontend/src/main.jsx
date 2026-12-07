@@ -2,6 +2,8 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
+import StaffInvite from './views/StaffInvite';
+import { isStaffInvitePage } from './lib/supabaseClient';
 import './index.css';
 
 const CHUNK_RELOAD_KEY = 'skandx_chunk_reload';
@@ -134,7 +136,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <AppErrorBoundary>
       <BrowserRouter>
-        <App />
+        {isStaffInvitePage ? <StaffInvite /> : <App />}
       </BrowserRouter>
     </AppErrorBoundary>
   </React.StrictMode>

@@ -198,6 +198,12 @@ async function getCustomerAuthHeader() {
   return {};
 }
 
+export function inviteStaffApi(email) {
+  return requestJson('/api/admin/staff-invite', {
+    adminAuth: true, method: 'POST', body: JSON.stringify({ email }),
+  });
+}
+
 export function updateStaffCandidateAssignmentApi(payload) {
   return requestJson('/api/admin/staff-candidate-assignments', {
     adminAuth: true, method: 'POST', body: JSON.stringify(payload),
