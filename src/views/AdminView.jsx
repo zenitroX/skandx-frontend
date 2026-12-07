@@ -31,6 +31,7 @@ import {
   FileCheck2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import StaffWorkspace from './StaffWorkspace';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -136,6 +137,7 @@ export default function AdminView({
   onVerifyProperty,
   onDeleteProperty,
   onTriggerScrape,
+  onCandidateConfirmed,
   onViewProperty,
   onUpdateLeadStatus,
   adminSession,
@@ -646,6 +648,7 @@ export default function AdminView({
         { id: 'leads', label: 'Buyer Leads', icon: Users },
         { id: 'team', label: 'Staff & Team', icon: UserPlus },
         { id: 'scrapers', label: 'Crawler', icon: Terminal },
+        { id: 'staff-workspace', label: 'Staff Workspace', icon: FileCheck2 },
       ]
     : [
         { id: 'verification', label: 'Staff Verification', icon: FileCheck2 },
@@ -1018,6 +1021,8 @@ export default function AdminView({
                 </div>
               </div>
             )}
+
+            {activeTab === 'staff-workspace' && isSuperAdmin && <StaffWorkspace onConfirmed={onCandidateConfirmed} />}
 
             {/* TAB 1: VERIFICATION QUEUE (Staff) / ADMIN APPROVAL QUEUE (Admin) */}
             {activeTab === 'verification' && (

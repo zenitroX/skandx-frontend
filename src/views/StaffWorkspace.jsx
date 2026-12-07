@@ -1,0 +1,187 @@
+import { useEffect, useState } from 'react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { fetchStaffCandidatesApi, reviewStaffCandidateApi } from '@/data/api';
+
+const draftFields = [
+  ['property_title', 'Property title'], ['bank_name', 'Bank'], ['property_type', 'Property type'],
+  ['location', 'Locality'], ['district', 'District'], ['state', 'State'],
+  ['asset_reference', 'Survey, patta or door number'], ['reserve_price', 'Reserve price'],
+  ['emd', 'EMD'], ['auction_date', 'Auction date'], ['submission_date', 'Submission deadline'],
+  ['property_description', 'Property description'], ['source_listing_url', 'Original listing URL'],
+  ['source_pdf_url', 'Notice PDF URL'],
+];
+
+const required = new Set(['property_title', 'bank_name', 'location', 'state', 'asset_reference',
+  'reserve_price', 'emd', 'auction_date']);
+
+export default function StaffWorkspace({ onConfirmed }) {
+  const [candidates, setCandidates] = useState(null);
+  const [error, setError] = useState('');
+  const [selected, setSelected] = useState(null);
+  const [attention, setAttention] = useState(false);
+  const [search, setSearch] = useState('');
+  const [revision, setRevision] = useState(0);
+  const [copyStatus, setCopyStatus] = useState('');
+  const [draft, setDraft] = useState({});
+  const [locationConfirmed, setLocationConfirmed] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [reviewStatus, setReviewStatus] = useState('');
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchStaffCandidatesApi(controller.signal).then(({ candidates: rows }) => {
+      setCandidates(rows);
+      setError('');
+    }).catch((err) => {
+      if (!controller.signal.aborted) setError(err.message);
+    });
+    return () => controller.abort();
+  }, [revision]);
+
+  const candidate = candidates?.find(({ id }) => id === selected);
+  const matching = candidates?.filter((item) => (
+    (!attention || item.needs_location_review)
+    && [item.external_ref, item.draft_fields.property_title, item.draft_fields.location, item.draft_fields.district]
+      .some((value) => value?.toLowerCase().includes(search.trim().toLowerCase()))
+  ));
+
+  async function copy(value) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopyStatus('Copied.');
+    } catch {
+      setCopyStatus('Copy unavailable. Select the source value to copy it.');
+    }
+  }
+
+  async function review(operation) {
+    setSaving(true);
+    setReviewStatus('');
+    try {
+      await reviewStaffCandidateApi({
+        candidate_id: selected, operation, fields: draft, location_confirmed: locationConfirmed,
+      });
+      setCandidates((previous) => previous.filter(({ id }) => id !== selected));
+      setSelected(null);
+      setReviewStatus(operation === 'confirm' ? 'Sent to Staff Verification.' : 'Candidate dismissed.');
+      if (operation === 'confirm' && onConfirmed) {
+        await onConfirmed().catch(() => setReviewStatus('Candidate confirmed. Reload Admin to refresh Staff Verification.'));
+      }
+    } catch (err) {
+      setReviewStatus(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Card>
+      <CardContent className="space-y-4 p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-semibold">Staff Workspace</h2>
+          <Button variant="outline" onClick={() => setRevision((value) => value + 1)}>Refresh</Button>
+        </div>
+        {error && <p role="alert">{error}</p>}
+        {reviewStatus && <p role="status">{reviewStatus}</p>}
+        {!candidates && !error && <p role="status">Loading candidates…</p>}
+        {candidate ? (
+          <>
+            <Button variant="outline" onClick={() => setSelected(null)}>Back to candidates</Button>
+            <div className="grid gap-5 lg:grid-cols-2">
+              <section className="space-y-3 rounded-md border p-4">
+                <h3 className="font-semibold">Raw scraped data</h3>
+                <p>Event {candidate.external_ref} · Zenscrape run {candidate.zenscrape_run_id}</p>
+                {candidate.needs_location_review && <Badge variant="outline">Location needs attention</Badge>}
+                <div className="flex flex-wrap gap-3">
+                  {[
+                    ['source_listing_url', 'Open original listing'],
+                    ['source_pdf_url', 'Open notice PDF'],
+                  ].map(([field, label]) => {
+                    const href = candidate.draft_fields[field];
+                    return /^https?:\/\//i.test(href || '') && (
+                      <a key={field} className="underline" href={href} target="_blank" rel="noreferrer">{label}</a>
+                    );
+                  })}
+                </div>
+                <p role="status">{copyStatus}</p>
+                <dl className="divide-y">
+                  {Object.entries(candidate.raw_fields).map(([field, value]) => (
+                    <div key={field} className="py-2">
+                      <dt className="font-medium">{field.replaceAll('_', ' ')}</dt>
+                      <dd className="flex items-start justify-between gap-3 break-all">
+                        <span>{value}</span>
+                        <Button size="sm" variant="outline" onClick={() => copy(value)} aria-label={`Copy ${field}`}>Copy</Button>
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+              <form className="space-y-3 rounded-md border p-4" onSubmit={(event) => {
+                event.preventDefault();
+                review('confirm');
+              }}>
+                <h3 className="font-semibold">Property draft</h3>
+                {draftFields.map(([field, label]) => (
+                  <label key={field} className="block space-y-1">
+                    <span className="font-medium">{label} {required.has(field) && !draft[field]?.trim()
+                      && <Badge variant="outline">Required</Badge>}</span>
+                    <Input required={required.has(field)} type={field.endsWith('_url') ? 'url' : 'text'}
+                      placeholder={field.endsWith('_date') ? '2026-12-31T10:00:00+05:30' : undefined}
+                      value={draft[field] || ''} onChange={(event) => {
+                        const value = event.target.value;
+                        setDraft((previous) => ({ ...previous, [field]: value }));
+                      }} />
+                  </label>
+                ))}
+                {candidate.needs_location_review && (
+                  <label className="flex items-start gap-2">
+                    <input type="checkbox" checked={locationConfirmed} required
+                      onChange={(event) => setLocationConfirmed(event.target.checked)} />
+                    I verified the property location against the original source.
+                  </label>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <Button type="submit" disabled={saving}>Send to Staff Verification</Button>
+                  {candidate.needs_location_review && <Button type="button" variant="outline" disabled={saving}
+                    onClick={() => { if (window.confirm('Dismiss this location candidate?')) review('dismiss'); }}>
+                    Dismiss candidate
+                  </Button>}
+                </div>
+              </form>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant={attention ? 'outline' : 'default'} onClick={() => setAttention(false)}>Imported Candidates</Button>
+              <Button variant={attention ? 'default' : 'outline'} onClick={() => setAttention(true)}>Needs Attention</Button>
+              <Input className="max-w-xs" aria-label="Filter candidates" placeholder="Filter by title, event or location"
+                value={search} onChange={(event) => setSearch(event.target.value)} />
+            </div>
+            {matching?.length === 0 && <p>No matching candidates.</p>}
+            <ul className="divide-y">
+              {matching?.map((item) => (
+                <li key={item.id} className="flex items-center justify-between gap-3 py-3">
+                  <div>
+                    <p className="font-medium">{item.draft_fields.property_title || `Event ${item.external_ref}`}</p>
+                    <p className="text-sm text-muted-foreground">{item.draft_fields.location || 'Location missing'}</p>
+                  </div>
+                  <Button variant="outline" onClick={() => {
+                    setCopyStatus('');
+                    setReviewStatus('');
+                    setDraft({ ...item.draft_fields });
+                    setLocationConfirmed(false);
+                    setSelected(item.id);
+                  }}>Open</Button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

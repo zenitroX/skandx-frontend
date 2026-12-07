@@ -727,6 +727,7 @@ export default function App() {
               onVerifyProperty={handleVerifyProperty}
               onDeleteProperty={handleDeleteProperty}
               onTriggerScrape={handleTriggerScrape}
+              onCandidateConfirmed={() => fetchAdminPropertiesApi().then(setAdminProperties)}
               onViewProperty={(id) => {
                 setViewMode('customer');
                 setIsSubdomainMode(false);

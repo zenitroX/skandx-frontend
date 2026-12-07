@@ -198,6 +198,18 @@ async function getCustomerAuthHeader() {
   return {};
 }
 
+export function fetchStaffCandidatesApi(signal) {
+  return requestJson('/api/admin/staff-candidates', { adminAuth: true, cache: 'no-store', signal });
+}
+
+export function reviewStaffCandidateApi(payload) {
+  return requestJson('/api/admin/staff-candidates', {
+    adminAuth: true,
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
 async function requestJson(path, { adminAuth = false, customerAuth = false, headers = {}, ...init } = {}) {
   const authHeaders = adminAuth
     ? getAdminAuthHeader()
