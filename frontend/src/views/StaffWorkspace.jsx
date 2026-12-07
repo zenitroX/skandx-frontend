@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { fetchStaffCandidatesApi, reviewStaffCandidateApi } from '@/data/api';
+import './StaffDesk.css';
 
 const draftFields = [
   ['property_title', 'Property title'], ['bank_name', 'Bank'], ['property_type', 'Property type'],
@@ -78,9 +78,9 @@ export default function StaffWorkspace({ onConfirmed }) {
   }
 
   return (
-    <Card>
-      <CardContent className="space-y-4 p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+    <section className="staff-panel">
+      <div className="space-y-4">
+        <div className="staff-section-heading">
           <h2 className="text-xl font-semibold">Staff Workspace</h2>
           <Button variant="outline" onClick={() => setRevision((value) => value + 1)}>Refresh</Button>
         </div>
@@ -90,12 +90,12 @@ export default function StaffWorkspace({ onConfirmed }) {
         {candidate ? (
           <>
             <Button variant="outline" onClick={() => setSelected(null)}>Back to candidates</Button>
-            <div className="grid gap-5 lg:grid-cols-2">
-              <section className="space-y-3 rounded-md border p-4">
+            <div className="staff-property-workspace">
+              <section className="staff-source-pane space-y-3">
                 <h3 className="font-semibold">Raw scraped data</h3>
                 <p>Event {candidate.external_ref} · Zenscrape run {candidate.zenscrape_run_id}</p>
                 {candidate.needs_location_review && <Badge variant="outline">Location needs attention</Badge>}
-                <div className="flex flex-wrap gap-3">
+                <div className="staff-sources">
                   {[
                     ['source_listing_url', 'Open original listing'],
                     ['source_pdf_url', 'Open notice PDF'],
@@ -106,8 +106,8 @@ export default function StaffWorkspace({ onConfirmed }) {
                     );
                   })}
                 </div>
-                <p role="status">{copyStatus}</p>
-                <dl className="divide-y">
+                <p className="staff-copy-status" role="status">{copyStatus}</p>
+                <dl className="staff-source-values">
                   {Object.entries(candidate.raw_fields).map(([field, value]) => (
                     <div key={field} className="py-2">
                       <dt className="font-medium">{field.replaceAll('_', ' ')}</dt>
@@ -119,13 +119,15 @@ export default function StaffWorkspace({ onConfirmed }) {
                   ))}
                 </dl>
               </section>
-              <form className="space-y-3 rounded-md border p-4" onSubmit={(event) => {
+              <section className="staff-form-pane">
+              <h3 className="font-semibold">Property draft</h3>
+              <form className="staff-form-grid" onSubmit={(event) => {
                 event.preventDefault();
                 review('confirm');
               }}>
-                <h3 className="font-semibold">Property draft</h3>
                 {draftFields.map(([field, label]) => (
-                  <label key={field} className="block space-y-1">
+                  <label key={field} className="staff-draft-field block space-y-1"
+                    data-missing={required.has(field) && !draft[field]?.trim()}>
                     <span className="font-medium">{label} {required.has(field) && !draft[field]?.trim()
                       && <Badge variant="outline">Required</Badge>}</span>
                     <Input required={required.has(field)} type={field.endsWith('_url') ? 'url' : 'text'}
@@ -137,7 +139,7 @@ export default function StaffWorkspace({ onConfirmed }) {
                   </label>
                 ))}
                 {candidate.needs_location_review && (
-                  <label className="flex items-start gap-2">
+                  <label className="staff-location-confirm">
                     <input type="checkbox" checked={locationConfirmed} required
                       onChange={(event) => setLocationConfirmed(event.target.checked)} />
                     I verified the property location against the original source.
@@ -151,20 +153,21 @@ export default function StaffWorkspace({ onConfirmed }) {
                   </Button>}
                 </div>
               </form>
+              </section>
             </div>
           </>
         ) : (
           <>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button variant={attention ? 'outline' : 'default'} onClick={() => setAttention(false)}>Imported Candidates</Button>
-              <Button variant={attention ? 'default' : 'outline'} onClick={() => setAttention(true)}>Needs Attention</Button>
+            <div className="staff-nav" role="group" aria-label="Candidate queues">
+              <button type="button" aria-pressed={!attention} onClick={() => setAttention(false)}>Imported Candidates</button>
+              <button type="button" aria-pressed={attention} onClick={() => setAttention(true)}>Needs Attention</button>
               <Input className="max-w-xs" aria-label="Filter candidates" placeholder="Filter by title, event or location"
                 value={search} onChange={(event) => setSearch(event.target.value)} />
             </div>
             {matching?.length === 0 && <p>No matching candidates.</p>}
             <ul className="divide-y">
               {matching?.map((item) => (
-                <li key={item.id} className="flex items-center justify-between gap-3 py-3">
+                <li key={item.id} className="staff-candidate flex items-center justify-between gap-3">
                   <div>
                     <p className="font-medium">{item.draft_fields.property_title || `Event ${item.external_ref}`}</p>
                     <p className="text-sm text-muted-foreground">{item.draft_fields.location || 'Location missing'}</p>
@@ -181,7 +184,7 @@ export default function StaffWorkspace({ onConfirmed }) {
             </ul>
           </>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }

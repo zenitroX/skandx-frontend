@@ -28,6 +28,7 @@ import {
   Ban,
   UserPlus,
   FileCheck2,
+  Landmark,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -148,16 +149,18 @@ export default function AdminView({
 }) {
   const userRole = adminSession?.role || 'SUPER_ADMIN';
   const isSuperAdmin = userRole === 'SUPER_ADMIN';
+  const canReviewCandidates = ['ACQUISITION_TEAM', 'VERIFICATION_OFFICER', 'LEGAL_REVIEWER'].includes(userRole);
 
   const [internalTab, setInternalTab] = useState(isSuperAdmin ? 'dashboard' : 'verification');
   const activeTab = controlledTab !== undefined ? controlledTab : internalTab;
   const setActiveTab = controlledSetTab || setInternalTab;
 
   useEffect(() => {
-    if (!isSuperAdmin && !['verification', 'leads', 'profile'].includes(activeTab)) {
-      setActiveTab('verification');
+    if (!isSuperAdmin && !['verification', 'leads', 'profile'].includes(activeTab)
+      && !(canReviewCandidates && activeTab === 'staff-candidates')) {
+      setActiveTab(canReviewCandidates ? 'staff-candidates' : 'verification');
     }
-  }, [isSuperAdmin, activeTab, setActiveTab]);
+  }, [isSuperAdmin, canReviewCandidates, activeTab, setActiveTab]);
 
   const [editingProperty, setEditingProperty] = useState(null);
   const [previewTab, setPreviewTab] = useState('photos');
@@ -649,6 +652,7 @@ export default function AdminView({
         { id: 'scrapers', label: 'Crawler', icon: Terminal },
       ]
     : [
+        ...(canReviewCandidates ? [{ id: 'staff-candidates', label: 'Imported Candidates', icon: FileText }] : []),
         { id: 'verification', label: 'Staff Verification', icon: FileCheck2 },
         { id: 'leads', label: 'Buyer Leads', icon: Users },
         { id: 'profile', label: 'My Profile', icon: User },
@@ -662,13 +666,18 @@ export default function AdminView({
   ];
 
   return (
-    <div className="bg-background text-foreground grid lg:grid-cols-[220px_1fr] lg:h-[calc(100dvh-3rem)] lg:overflow-hidden">
+    <div className={isSuperAdmin
+      ? 'bg-background text-foreground grid lg:grid-cols-[220px_1fr] lg:h-[calc(100dvh-3rem)] lg:overflow-hidden'
+      : 'staff-desk staff-console-layout grid lg:h-[calc(100dvh-3rem)] lg:overflow-hidden'}>
       {/* Left Vertical Navigation Sidebar (Non-scrollable / Locked) */}
-      <aside className="border-b lg:border-b-0 lg:border-r border-border bg-card flex flex-col justify-between lg:h-full lg:overflow-hidden">
+      <aside className={isSuperAdmin
+        ? 'border-b lg:border-b-0 lg:border-r border-border bg-card flex flex-col justify-between lg:h-full lg:overflow-hidden'
+        : 'staff-console-sidebar'}>
+        {!isSuperAdmin && <div className="staff-console-brand"><Landmark size={20} aria-hidden="true" /> SKANDX</div>}
         <div className="p-3 space-y-3">
           <div className="px-2">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Operations
+            <p className={isSuperAdmin ? 'text-[11px] font-semibold uppercase tracking-wider text-muted-foreground' : 'staff-sidebar-label'}>
+              {isSuperAdmin ? 'Operations' : 'Pipeline'}
             </p>
           </div>
           <nav className="flex flex-wrap gap-1 lg:flex-col" aria-label="Admin sections">
@@ -762,7 +771,18 @@ export default function AdminView({
       </aside>
 
       {/* Right Main Content (Scrollable) */}
-      <div className="p-4 sm:p-5 lg:p-6 space-y-5 min-w-0 lg:h-full lg:overflow-y-auto overscroll-y-contain">
+      <div className={isSuperAdmin
+        ? 'p-4 sm:p-5 lg:p-6 space-y-5 min-w-0 lg:h-full lg:overflow-y-auto overscroll-y-contain'
+        : 'staff-console-main space-y-5 lg:h-full lg:overflow-y-auto overscroll-y-contain'}>
+        {!isSuperAdmin && (
+          <header className="staff-console-top">
+            <span>Staff Workflow / {navItems.find(({ id }) => id === activeTab)?.label}</span>
+            <span className="staff-console-account">
+              <span className="staff-avatar" aria-hidden="true">{(adminSession?.name || adminSession?.email || 'S').charAt(0).toUpperCase()}</span>
+              {adminSession?.name || adminSession?.email}
+            </span>
+          </header>
+        )}
         {activeTab === 'dashboard' && (
           <div className="border-b border-border pb-4">
             <h1 className="font-serif text-3xl font-medium text-foreground">
@@ -1021,6 +1041,9 @@ export default function AdminView({
             )}
 
             {/* TAB 1: VERIFICATION QUEUE (Staff) / ADMIN APPROVAL QUEUE (Admin) */}
+            {activeTab === 'staff-candidates' && canReviewCandidates && (
+              <div className="staff-console-body"><StaffWorkspace onConfirmed={onCandidateConfirmed} /></div>
+            )}
             {activeTab === 'verification' && queueFilter === 'staff_pending' && isSuperAdmin && (
               <StaffWorkspace onConfirmed={onCandidateConfirmed} />
             )}

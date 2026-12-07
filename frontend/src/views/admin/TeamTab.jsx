@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { RefreshCw, UserPlus } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -20,7 +20,9 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { createAdminUserApi, updateAdminUserApi } from '../../data/api';
+import {
+  createAdminUserApi, fetchScrapeTemplatesApi, updateAdminUserApi, updateStaffCandidateAssignmentApi,
+} from '../../data/api';
 
 export default function TeamTab({
   teamUsers,
@@ -33,8 +35,59 @@ export default function TeamTab({
   creatingMember,
   setCreatingMember,
 }) {
+  const [templates, setTemplates] = useState([]);
+  const [staffEmail, setStaffEmail] = useState('');
+  const [templateId, setTemplateId] = useState('');
+  const [assignmentStatus, setAssignmentStatus] = useState('');
+  const [working, setWorking] = useState(false);
+
+  async function loadTemplates() {
+    try {
+      const result = await fetchScrapeTemplatesApi();
+      setTemplates(result.templates);
+      setAssignmentStatus(result.templates.length ? '' : 'No available templates.');
+    } catch (error) {
+      setAssignmentStatus(error.message);
+    }
+  }
+
+  async function changeAssignment(operation) {
+    setWorking(true);
+    try {
+      await updateStaffCandidateAssignmentApi({ staff_email: staffEmail, template_id: Number(templateId), operation });
+      setAssignmentStatus(operation === 'assign' ? 'Template assigned.' : 'Template assignment removed.');
+    } catch (error) {
+      setAssignmentStatus(error.message);
+    } finally {
+      setWorking(false);
+    }
+  }
+
   return (
     <div className="space-y-5">
+      <Card className="space-y-3 p-5">
+        <h2 className="font-serif text-xl font-medium">Staff template assignments</h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <Select value={staffEmail} onValueChange={setStaffEmail}>
+            <SelectTrigger aria-label="Staff account"><SelectValue placeholder="Choose staff" /></SelectTrigger>
+            <SelectContent>
+              {teamUsers.filter((user) => user.is_active && ['ACQUISITION_TEAM', 'VERIFICATION_OFFICER', 'LEGAL_REVIEWER'].includes(user.role))
+                .map((user) => <SelectItem key={user.id} value={user.email}>{user.full_name || user.email}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={templateId} onValueChange={setTemplateId}>
+            <SelectTrigger aria-label="Template"><SelectValue placeholder="Choose template" /></SelectTrigger>
+            <SelectContent>
+              {templates.map((template) => <SelectItem key={template.id} value={String(template.id)}>{template.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Button type="button" variant="outline" onClick={loadTemplates}>Load templates</Button>
+          <Button type="button" disabled={working || !staffEmail || !templateId} onClick={() => changeAssignment('assign')}>Assign</Button>
+          <Button type="button" variant="outline" disabled={working || !staffEmail || !templateId}
+            onClick={() => changeAssignment('remove')}>Remove</Button>
+        </div>
+        {assignmentStatus && <p role="status">{assignmentStatus}</p>}
+      </Card>
       <Card className="rounded-lg py-0 gap-0 overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
           <div>
