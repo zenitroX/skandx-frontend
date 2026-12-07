@@ -1042,7 +1042,11 @@ export default function AdminView({
 
             {/* TAB 1: VERIFICATION QUEUE (Staff) / ADMIN APPROVAL QUEUE (Admin) */}
             {activeTab === 'staff-candidates' && canReviewCandidates && (
-              <div className="staff-console-body"><StaffWorkspace onConfirmed={onCandidateConfirmed} /></div>
+              <div className="staff-console-body"><StaffWorkspace onConfirmed={async () => {
+                await onCandidateConfirmed?.();
+                setQueueFilter('staff_pending');
+                setActiveTab('verification');
+              }} /></div>
             )}
             {activeTab === 'verification' && queueFilter === 'staff_pending' && isSuperAdmin && (
               <StaffWorkspace onConfirmed={onCandidateConfirmed} />
