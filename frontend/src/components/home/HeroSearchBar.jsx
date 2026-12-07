@@ -124,7 +124,7 @@ export default function HeroSearchBar({ properties = [], user = null, onExplore,
   return (
     <section className="relative z-10 bg-transparent text-foreground">
       <div className="mx-auto max-w-[1440px] px-4 pt-24 pb-0 sm:px-6">
-        <div className="mx-auto max-w-6xl grid grid-cols-1 lg:grid-cols-[1fr_440px] xl:grid-cols-[1fr_480px] gap-8 items-center mb-12">
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_440px] xl:grid-cols-[1fr_480px] gap-8 items-center mb-12">
           <div className="max-w-3xl space-y-3">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               {HOME_CONTENT.hero.eyebrow}
