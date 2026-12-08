@@ -299,8 +299,8 @@ export default function PropertyDetailsView({
           </div>
 
           {/* Key Facts Table */}
-          <Card className="rounded-lg">
-            <CardHeader className="pb-3">
+          <Card className="rounded-lg gap-3 py-5">
+            <CardHeader className="pb-0">
               <CardTitle className="font-serif text-lg font-medium">Key Auction Facts</CardTitle>
             </CardHeader>
             <CardContent className="pt-0">
@@ -354,8 +354,8 @@ export default function PropertyDetailsView({
           </Card>
 
           {/* What Happens Next Process Strip */}
-          <Card className="rounded-lg">
-            <CardHeader className="pb-3">
+          <Card className="rounded-lg gap-3 py-5">
+            <CardHeader className="pb-0">
               <CardTitle className="font-serif text-lg font-medium">What Happens Next</CardTitle>
             </CardHeader>
             <CardContent className="pt-0">
@@ -378,18 +378,18 @@ export default function PropertyDetailsView({
           </Card>
 
           {/* Property Description & Verification */}
-          <Card className="rounded-lg">
-            <CardHeader className="pb-3">
+          <Card className="rounded-lg gap-3 py-5">
+            <CardHeader className="pb-0">
               <CardTitle className="font-serif text-lg font-medium flex items-center gap-2">
                 <span className="material-icons-outlined size-4 text-verified" aria-hidden="true">verified_user</span>
                 Notice Summary &amp; Risk Disclosures
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4 text-sm leading-relaxed text-muted-foreground">
+            <CardContent className="space-y-3 text-sm leading-relaxed text-muted-foreground">
               <p className="text-foreground">{property.desc}</p>
 
               {hasExtendedAddress && (
-                <div className="rounded-md border border-border bg-card-subtle p-3 text-xs space-y-1">
+                <div className="rounded-md bg-card-subtle p-3 text-xs space-y-1">
                   <p className="font-semibold uppercase tracking-wider text-[10px] text-muted-foreground">
                     Schedule &amp; Address Details
                   </p>
@@ -398,11 +398,11 @@ export default function PropertyDetailsView({
               )}
 
               {dimEntries.length > 0 && (
-                <div className="grid gap-2 sm:grid-cols-2 pt-2 border-t border-border">
+                <div className="grid gap-2 sm:grid-cols-2">
                   {dimEntries.map(([key, val]) => {
                     const done = val?.status === 'COMPLETED';
                     return (
-                      <div key={key} className="flex items-center justify-between rounded-md border border-border px-3 py-2 text-xs">
+                      <div key={key} className="flex items-center justify-between rounded-md bg-secondary/50 px-3 py-2 text-xs dark:bg-secondary/60">
                         <span className="capitalize text-foreground">{key.replace(/_/g, ' ')}</span>
                         <span className={done ? 'font-medium text-verified' : 'font-medium text-pending'}>
                           {done ? 'Verified' : 'Pending'}
@@ -432,12 +432,12 @@ export default function PropertyDetailsView({
 
         {/* RIGHT STICKY SIDEBAR */}
         <aside className="lg:sticky lg:top-20 space-y-4">
-          <Card className="rounded-lg">
-            <CardHeader className="pb-3 border-b border-border">
+          <Card className="rounded-lg gap-4 py-5">
+            <CardHeader className="gap-1 pb-0">
               <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                 Bank Reserve Price
               </p>
-              <p className="tabular-nums font-serif text-3xl font-semibold text-foreground">
+              <p className="tabular-nums font-serif text-3xl font-semibold leading-tight text-foreground">
                 {formatInrExact(property.reserve, 'Not available')}
               </p>
               {hasValidReserve && (
@@ -447,13 +447,12 @@ export default function PropertyDetailsView({
               )}
             </CardHeader>
 
-            <CardContent className="pt-4 space-y-3">
-              <Button size="lg" className="w-full" onClick={() => onContact?.(property)}>
-                <span className="material-icons-outlined size-4" aria-hidden="true">call</span>
-                Contact
-              </Button>
-
-              <div className="grid grid-cols-1 gap-2">
+            <CardContent className="pt-0 space-y-2.5">
+              <div className="space-y-2">
+                <Button size="lg" className="w-full" onClick={() => onContact?.(property)}>
+                  <span className="material-icons-outlined size-4" aria-hidden="true">call</span>
+                  Contact
+                </Button>
                 <Button asChild variant="outline" size="sm" className="w-full tabular-nums">
                   <a href="tel:18002027526">
                     <span className="material-icons-outlined size-3.5" aria-hidden="true">call</span>
@@ -464,7 +463,7 @@ export default function PropertyDetailsView({
                   asChild
                   variant="outline"
                   size="sm"
-                  className="w-full border-verified-border bg-verified-soft/60 text-verified-foreground hover:bg-verified-soft-hover/70"
+                  className="w-full bg-verified-soft/60 text-verified-foreground hover:bg-verified-soft-hover/70"
                 >
                   <a
                     href={`https://api.whatsapp.com/send?phone=919176011223&text=${whatsappMsg}`}
@@ -477,7 +476,7 @@ export default function PropertyDetailsView({
                 </Button>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border">
+              <div className="grid grid-cols-2 gap-2">
                 <Button variant="ghost" size="sm" onClick={() => onDownloadBrochure?.(property)} className="text-xs">
                   <span className="material-icons-outlined size-3.5" aria-hidden="true">description</span>
                   Sale Notice
