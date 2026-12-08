@@ -96,7 +96,8 @@ export function mapAuctionItem(item, index = 0) {
     auctionDateIso: item.auction_date || null,
     featured: index < 4,
     verified: (item.publication_status || item.review_status) === 'PUBLISHED',
-    status: item.publication_status === 'PENDING_ADMIN_APPROVAL' && item.review_status === 'PENDING_STAFF_REVIEW'
+    status: item.publication_status === 'PENDING_ADMIN_APPROVAL' &&
+      ['PENDING_STAFF_REVIEW', 'PENDING_REVIEW', 'NEEDS_MANUAL_REVIEW', 'needs_review'].includes(item.review_status)
       ? item.review_status
       : item.publication_status || item.review_status || 'PENDING_ADMIN_APPROVAL',
     createdAt: item.created_at || item.scraped_at || null,
