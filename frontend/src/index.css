@@ -218,8 +218,7 @@
     color: var(--foreground);
     border: 0;
     border-radius: var(--radius-2xl);
-    backdrop-filter: blur(24px) saturate(150%);
-    -webkit-backdrop-filter: blur(24px) saturate(150%);
+    @apply backdrop-blur-xl backdrop-saturate-150;
     box-shadow: 0 8px 32px rgba(26, 50, 99, 0.06);
     transition: background-color 200ms ease, box-shadow 200ms ease;
   }
@@ -260,8 +259,7 @@
   .liquid-glass {
     position: relative;
     background: var(--liquid-glass-bg);
-    backdrop-filter: blur(14px) saturate(160%);
-    -webkit-backdrop-filter: blur(14px) saturate(160%);
+    @apply backdrop-blur-md backdrop-saturate-150;
     border: 0;
     box-shadow: var(--shadow-xs);
     transition: background-color 150ms ease;
@@ -278,8 +276,7 @@
   .liquid-glass-primary {
     position: relative;
     background: var(--liquid-glass-primary-bg);
-    backdrop-filter: blur(14px) saturate(160%);
-    -webkit-backdrop-filter: blur(14px) saturate(160%);
+    @apply backdrop-blur-md backdrop-saturate-150;
     border: 0;
     box-shadow: var(--shadow-card);
     transition: background-color 150ms ease;
