@@ -52,6 +52,7 @@ import {
 } from '../data/api';
 import LeadsTab from './admin/LeadsTab';
 import StaffWorkspace from './StaffWorkspace';
+import StaffGeminiSettings from './StaffGeminiSettings';
 import CrawlerTab from './admin/CrawlerTab';
 import TeamTab from './admin/TeamTab';
 
@@ -1885,6 +1886,8 @@ export default function AdminView({
                     </div>
                   </CardContent>
                 </Card>
+
+                {canReviewCandidates && <StaffGeminiSettings />}
 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
                   <Card className="lg:col-span-2 py-0 gap-0 overflow-hidden">

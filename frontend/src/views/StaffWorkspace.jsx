@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { fetchStaffCandidatesApi, fetchStaffCandidateTemplatesApi, reviewStaffCandidateApi } from '@/data/api';
+import StaffGeminiSuggestions from './StaffGeminiSuggestions';
 import './StaffDesk.css';
 
 const draftFields = [
@@ -241,6 +242,11 @@ export default function StaffWorkspace({ onConfirmed, allowAll = false, readOnly
                     );
                   })}
                 </div>
+
+                {!allowAll && !readOnly && (
+                  <StaffGeminiSuggestions key={candidate.id} candidateId={candidate.id}
+                    fields={draftFields} draft={draft} setDraft={setDraft} disabled={saving} />
+                )}
 
                 <p className="staff-copy-status text-xs font-medium text-verified-foreground" role="status">
                   {copyStatus}

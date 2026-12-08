@@ -201,6 +201,23 @@ async function getCustomerAuthHeader() {
   return {};
 }
 
+export function getStaffGeminiKeyApi(signal) {
+  return requestJson('/api/admin/staff-gemini-key', { adminAuth: true, cache: 'no-store', signal });
+}
+
+export function updateStaffGeminiKeyApi(action, key) {
+  return requestJson('/api/admin/staff-gemini-key', {
+    adminAuth: true, method: 'POST', body: JSON.stringify({ action, key }),
+  });
+}
+
+export function suggestStaffCandidateFieldsApi(candidateId, signal) {
+  return requestJson('/api/admin/staff-candidate-ai', {
+    adminAuth: true, method: 'POST', signal,
+    body: JSON.stringify({ candidate_id: candidateId, share_source: true }),
+  });
+}
+
 export function inviteStaffApi(email) {
   return requestJson('/api/admin/staff-invite', {
     adminAuth: true, method: 'POST', body: JSON.stringify({ email }),
