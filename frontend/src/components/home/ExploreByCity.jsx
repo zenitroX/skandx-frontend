@@ -1,5 +1,4 @@
 import React, { useState, useMemo } from 'react';
-import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useHorizontalScroll } from '../../hooks/useHorizontalScroll';
@@ -100,7 +99,7 @@ export default function ExploreByCity({ properties = [], loading = false, onSele
         </h2>
         <Button variant="outline" size="sm" onClick={() => onViewAll?.()}>
           {HOME_CONTENT.exploreByCity.viewAllCta}
-          <ArrowRight className="size-3.5" />
+          <span className="material-icons-outlined size-3.5" aria-hidden="true">arrow_forward</span>
         </Button>
       </div>
 
@@ -135,7 +134,7 @@ export default function ExploreByCity({ properties = [], loading = false, onSele
               canScrollLeft ? 'opacity-100 scale-100' : 'opacity-0 scale-90 pointer-events-none'
             }`}
           >
-            <ChevronLeft className="size-4 -translate-x-px" />
+            <span className="material-icons-outlined size-4 -translate-x-px" aria-hidden="true">chevron_left</span>
           </button>
 
           <div
@@ -153,7 +152,7 @@ export default function ExploreByCity({ properties = [], loading = false, onSele
               canScrollRight ? 'opacity-100 scale-100' : 'opacity-0 scale-90 pointer-events-none'
             }`}
           >
-            <ChevronRight className="size-4 translate-x-px" />
+            <span className="material-icons-outlined size-4 translate-x-px" aria-hidden="true">chevron_right</span>
           </button>
         </div>
       ) : (

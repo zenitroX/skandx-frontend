@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Routes, Route, Navigate, useNavigate, useLocation, useParams } from 'react-router-dom';
-import { PhoneCall, Loader2 } from 'lucide-react';
 import Header from './components/Header';
 import Footer from './components/Footer';
 import ToastContainer from './components/Toast';
@@ -784,6 +783,7 @@ export default function App() {
                   onContact={handleOpenContact}
                   wishlist={wishlist}
                   onToggleWishlist={handleToggleWishlist}
+                  onOpenShare={(p) => setShareTarget(p)}
                   filters={filters}
                   setFilters={setFilters}
                   loading={isLoadingListings}
@@ -801,6 +801,7 @@ export default function App() {
                   onContact={handleOpenContact}
                   wishlist={wishlist}
                   onToggleWishlist={handleToggleWishlist}
+                  onOpenShare={(p) => setShareTarget(p)}
                   filters={filters}
                   setFilters={setFilters}
                   loading={isLoadingListings}
@@ -855,6 +856,7 @@ export default function App() {
                   onViewProperty={handleViewProperty}
                   onContact={handleOpenContact}
                   onToggleWishlist={handleToggleWishlist}
+                  onOpenShare={(p) => setShareTarget(p)}
                   onMarkAllNotificationsRead={() => {
                     setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
                     addToast('Notifications Updated', 'All alerts marked as read.', 'info');
@@ -907,7 +909,7 @@ export default function App() {
               title={apiError}
               className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50/95 px-3.5 py-2 text-xs font-medium text-amber-900 backdrop-blur-sm transition-colors hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <Loader2 className="size-3.5 animate-spin text-amber-700" />
+              <span className="material-icons-outlined size-3.5 animate-spin text-amber-700" aria-hidden="true">autorenew</span>
               <span>{COMMON_CONTENT.floating.connectingBackend}</span>
             </button>
           )}
@@ -929,7 +931,7 @@ export default function App() {
               activePage === 'properties' ? 'hidden lg:inline-flex' : 'inline-flex'
             } liquid-glass-primary items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
           >
-            <PhoneCall className="size-4" />
+            <span className="material-icons-outlined size-4" aria-hidden="true">call</span>
             <span>{COMMON_CONTENT.floating.contactLabel}</span>
           </button>
         </div>

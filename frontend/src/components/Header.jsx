@@ -1,14 +1,4 @@
-import React, { useState, useEffect } from 'react';
-import {
-  Menu,
-  PhoneCall,
-  ShieldCheck,
-  User,
-  LogOut,
-  ChevronDown,
-  Bookmark,
-  Clock,
-} from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -41,6 +31,120 @@ function formatHeaderClock(date) {
   return `${dd}-${mmm}-${yyyy} ${hh}:${min}:${ss} ${period}`;
 }
 
+let clockLottiePromise = null;
+function preloadClockLottie() {
+  if (!clockLottiePromise) {
+    clockLottiePromise = Promise.all([
+      import('lottie-web/build/player/lottie_light'),
+      import('../assets/clock-lottie.json'),
+    ]).catch(() => {
+      clockLottiePromise = null;
+      return null;
+    });
+  }
+  return clockLottiePromise;
+}
+
+function HeaderClockLottie() {
+  const containerRef = useRef(null);
+  const [lottieReady, setLottieReady] = useState(false);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return undefined;
+
+    let cancelled = false;
+    let anim = null;
+    const motionQuery =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+
+    const syncPlayback = () => {
+      if (!anim) return;
+      if (motionQuery?.matches) {
+        anim.loop = false;
+        anim.goToAndStop(0, true);
+        return;
+      }
+      anim.loop = true;
+      if (document.hidden) {
+        anim.pause();
+      } else {
+        anim.play();
+      }
+    };
+
+    document.addEventListener('visibilitychange', syncPlayback);
+    if (motionQuery) {
+      if (typeof motionQuery.addEventListener === 'function') {
+        motionQuery.addEventListener('change', syncPlayback);
+      } else if (typeof motionQuery.addListener === 'function') {
+        motionQuery.addListener(syncPlayback);
+      }
+    }
+
+    preloadClockLottie().then((mods) => {
+      if (cancelled || !mods || !containerRef.current) return;
+      const [lottieMod, dataMod] = mods;
+      const lottie = lottieMod.default || lottieMod;
+      const animationData = dataMod.default || dataMod;
+      if (!lottie || !animationData) return;
+
+      container.innerHTML = '';
+      anim = lottie.loadAnimation({
+        container,
+        renderer: 'svg',
+        loop: true,
+        autoplay: false,
+        animationData,
+        rendererSettings: {
+          preserveAspectRatio: 'xMidYMid meet',
+        },
+      });
+
+      setLottieReady(true);
+      syncPlayback();
+    });
+
+    return () => {
+      cancelled = true;
+      document.removeEventListener('visibilitychange', syncPlayback);
+      if (motionQuery) {
+        if (typeof motionQuery.removeEventListener === 'function') {
+          motionQuery.removeEventListener('change', syncPlayback);
+        } else if (typeof motionQuery.removeListener === 'function') {
+          motionQuery.removeListener(syncPlayback);
+        }
+      }
+      if (anim) {
+        anim.destroy();
+        anim = null;
+      }
+      container.innerHTML = '';
+    };
+  }, []);
+
+  return (
+    <span className="relative inline-flex size-6 shrink-0 items-center justify-center" aria-hidden="true">
+      <span
+        ref={containerRef}
+        className={`pointer-events-none block size-full [&>svg]:block [&>svg]:h-full [&>svg]:w-full transition-opacity duration-150 ${
+          lottieReady ? 'opacity-100' : 'opacity-0'
+        }`}
+      />
+      {!lottieReady && (
+        <span
+          className="material-icons-outlined absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 size-3.5 text-muted-foreground"
+          aria-hidden="true"
+        >
+          schedule
+        </span>
+      )}
+    </span>
+  );
+}
+
 function HeaderClock() {
   const [now, setNow] = useState(() => new Date());
 
@@ -51,7 +155,7 @@ function HeaderClock() {
 
   return (
     <span className="inline-flex items-center gap-1.5 tabular-nums font-medium text-foreground/85">
-      <Clock className="size-3.5 text-muted-foreground" />
+      <HeaderClockLottie />
       {formatHeaderClock(now)}
     </span>
   );
@@ -192,7 +296,7 @@ export default function Header({
                   className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-foreground/85 hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span>{language}</span>
-                  <ChevronDown className="size-3.5 text-muted-foreground" />
+                  <span className="material-icons-outlined size-3.5 text-muted-foreground" aria-hidden="true">expand_more</span>
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-32">
@@ -274,7 +378,7 @@ export default function Header({
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
-                <ShieldCheck className="size-3" />
+                <span className="material-icons-outlined size-3" aria-hidden="true">verified_user</span>
                 Admin
               </button>
             </div>
@@ -291,7 +395,7 @@ export default function Header({
                     sizeClass="size-6"
                   />
                   <span className="max-w-28 truncate">{user.name}</span>
-                  <ChevronDown className="size-3.5 text-muted-foreground" />
+                  <span className="material-icons-outlined size-3.5 text-muted-foreground" aria-hidden="true">expand_more</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-60 rounded-xl p-1.5">
@@ -314,12 +418,12 @@ export default function Header({
                   onClick={() => (onOpenProfile ? onOpenProfile() : go('dashboard'))}
                   className="gap-2.5 rounded-lg py-2"
                 >
-                  <User className="size-4 text-muted-foreground" />
+                  <span className="material-icons-outlined size-4 text-muted-foreground" aria-hidden="true">person_outline</span>
                   <span>Profile</span>
                 </DropdownMenuItem>
                 {onLogout && (
                   <DropdownMenuItem onClick={onLogout} className="gap-2.5 rounded-lg py-2">
-                    <LogOut className="size-4 text-muted-foreground" />
+                    <span className="material-icons-outlined size-4 text-muted-foreground" aria-hidden="true">logout</span>
                     <span>Log out</span>
                   </DropdownMenuItem>
                 )}
@@ -346,7 +450,7 @@ export default function Header({
                   className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-foreground/85 hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span>{language}</span>
-                  <ChevronDown className="size-3.5 text-muted-foreground" />
+                  <span className="material-icons-outlined size-3.5 text-muted-foreground" aria-hidden="true">expand_more</span>
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-32">
@@ -368,7 +472,7 @@ export default function Header({
                 className="md:hidden"
                 aria-label="Toggle navigation menu"
               >
-                <Menu className="size-4" />
+                <span className="material-icons-outlined size-4" aria-hidden="true">menu</span>
               </Button>
             </SheetTrigger>
             <SheetContent side="right" className="w-72">
@@ -434,7 +538,7 @@ export default function Header({
                         onClick={() => { setMobileOpen(false); onLogout(); }}
                         className="justify-start gap-2"
                       >
-                        <LogOut className="size-3.5" />
+                        <span className="material-icons-outlined size-3.5" aria-hidden="true">logout</span>
                         Log out
                       </Button>
                     )}
@@ -454,7 +558,7 @@ export default function Header({
                     }}
                     className="mt-2 justify-start text-xs text-muted-foreground"
                   >
-                    <ShieldCheck className="size-3.5" />
+                    <span className="material-icons-outlined size-3.5" aria-hidden="true">verified_user</span>
                     Switch to {viewMode === 'admin' ? 'Buyer Portal' : 'Admin Desk'}
                   </Button>
                 )}

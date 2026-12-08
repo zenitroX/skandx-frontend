@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { MapPin, Phone } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -67,7 +66,7 @@ export default function CompleteProfileModal({ isOpen, user, onSave, onClose }) 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="complete-city" className="flex items-center gap-1.5">
-              <MapPin className="size-3.5 text-muted-foreground" />
+              <span className="material-icons-outlined size-3.5 text-muted-foreground" aria-hidden="true">room</span>
               Location (City / District)
             </Label>
             <Input
@@ -81,7 +80,7 @@ export default function CompleteProfileModal({ isOpen, user, onSave, onClose }) 
 
           <div className="space-y-1.5">
             <Label htmlFor="complete-phone" className="flex items-center gap-1.5">
-              <Phone className="size-3.5 text-muted-foreground" />
+              <span className="material-icons-outlined size-3.5 text-muted-foreground" aria-hidden="true">phone</span>
               Phone Number
             </Label>
             <Input
