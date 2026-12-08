@@ -1,6 +1,5 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
-import { XIcon } from "lucide-react"
 import { Dialog as SheetPrimitive } from "radix-ui"
 
 function Sheet({
@@ -71,7 +70,7 @@ function SheetContent({
         {showCloseButton && (
           <SheetPrimitive.Close
             className="absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-[state=open]:bg-secondary">
-            <XIcon className="size-4" />
+            <span className="material-icons-outlined size-4" aria-hidden="true">close</span>
             <span className="sr-only">Close</span>
           </SheetPrimitive.Close>
         )}

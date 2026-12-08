@@ -1,5 +1,4 @@
 import React from 'react';
-import { ChevronLeft, ChevronRight, MoreHorizontal } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 
@@ -74,7 +73,7 @@ export function PaginationPrevious({
     >
       {children ?? (
         <>
-          <ChevronLeft className="size-4" aria-hidden="true" />
+          <span className="material-icons-outlined size-4" aria-hidden="true">chevron_left</span>
           <span className="hidden sm:block">{text}</span>
         </>
       )}
@@ -98,7 +97,7 @@ export function PaginationNext({
       {children ?? (
         <>
           <span className="hidden sm:block">{text}</span>
-          <ChevronRight className="size-4" aria-hidden="true" />
+          <span className="material-icons-outlined size-4" aria-hidden="true">chevron_right</span>
         </>
       )}
     </PaginationLink>
@@ -113,7 +112,7 @@ export function PaginationEllipsis({ className, ...props }) {
       className={cn('flex size-9 items-center justify-center', className)}
       {...props}
     >
-      <MoreHorizontal className="size-4" aria-hidden="true" />
+      <span className="material-icons-outlined size-4" aria-hidden="true">more_horiz</span>
       <span className="sr-only">More pages</span>
     </span>
   );

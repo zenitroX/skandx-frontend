@@ -279,3 +279,56 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Google Material Icons Outlined defaults & optical Tailwind size-* scaling (unlayered to override Google Fonts' 24px default) */
+.material-icons-outlined {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+  line-height: 1;
+  user-select: none;
+  flex-shrink: 0;
+  vertical-align: middle;
+  font-size: 1.1875rem;
+}
+
+.material-icons-outlined.animate-spin {
+  transform-origin: center;
+}
+
+.material-icons-outlined.size-2 { font-size: 0.625rem; }
+.material-icons-outlined.size-2\.5 { font-size: 0.75rem; }
+.material-icons-outlined.size-3,
+.material-icons-outlined.h-3,
+.material-icons-outlined.text-xs { font-size: 0.9375rem; }
+.material-icons-outlined.size-3\.5,
+.material-icons-outlined.h-3\.5 { font-size: 1.0625rem; }
+.material-icons-outlined.size-4,
+.material-icons-outlined.h-4,
+.material-icons-outlined.text-sm,
+.material-icons-outlined.text-base { font-size: 1.1875rem; }
+.material-icons-outlined.text-lg { font-size: 1.3125rem; }
+.material-icons-outlined.size-5,
+.material-icons-outlined.h-5,
+.material-icons-outlined.text-xl { font-size: 1.4375rem; }
+.material-icons-outlined.size-6,
+.material-icons-outlined.h-6,
+.material-icons-outlined.text-2xl { font-size: 1.6875rem; }
+.material-icons-outlined.size-7 { font-size: 2rem; }
+.material-icons-outlined.size-8 { font-size: 2.25rem; }
+.material-icons-outlined.size-9 { font-size: 2.5rem; }
+.material-icons-outlined.size-10 { font-size: 2.75rem; }
+.material-icons-outlined.size-12 { font-size: 3.25rem; }
+.material-icons-outlined.size-14 { font-size: 3.75rem; }
+
+[data-slot="button"][data-size="xs"] .material-icons-outlined:not([class*="size-"]),
+[data-slot="button"][data-size="icon-xs"] .material-icons-outlined:not([class*="size-"]),
+[data-slot="badge"] .material-icons-outlined:not([class*="size-"]) {
+  font-size: 0.9375rem;
+}
+
+[data-slot="command"] [cmdk-input-wrapper] .material-icons-outlined:not([class*="size-"]),
+[data-slot="command"] [cmdk-item] .material-icons-outlined:not([class*="size-"]) {
+  font-size: 1.4375rem;
+}
