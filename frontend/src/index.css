@@ -167,7 +167,7 @@
   .fintech-card {
     background-color: var(--card);
     color: var(--card-foreground);
-    border: 1px solid var(--border);
+    border: 0;
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-card);
   }
@@ -175,7 +175,7 @@
   .fintech-card-pastel-blue {
     background-color: var(--card-pastel-blue);
     color: var(--card-pastel-blue-foreground);
-    border: 1px solid var(--card-pastel-blue-border);
+    border: 0;
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-card);
   }
@@ -183,46 +183,69 @@
   .fintech-card-pastel-blue-icon {
     background-color: var(--card-pastel-blue-icon-bg);
     color: var(--card-pastel-blue-icon-fg);
-    border: 1px solid var(--card-pastel-blue-icon-border);
+    border: 0;
   }
 
   .fintech-card-interactive {
     background-color: var(--card);
     color: var(--card-foreground);
-    border: 1px solid var(--border);
+    border: 0;
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-card);
-    transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+    transition: box-shadow 150ms ease, background-color 150ms ease;
   }
 
   .fintech-card-interactive:hover {
-    border-color: var(--border-strong);
     box-shadow: var(--shadow-card-hover);
   }
 
   .fintech-kpi-card {
     background-color: var(--card);
     color: var(--card-foreground);
-    border: 1px solid var(--border);
+    border: 0;
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-xs);
-    transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+    transition: box-shadow 150ms ease, background-color 150ms ease;
   }
 
   .fintech-kpi-card:hover {
-    border-color: var(--border-strong);
     background-color: var(--surface-hover);
     box-shadow: var(--shadow-card-hover);
   }
 
+  .fintech-glass-card {
+    background-color: rgb(255 255 255 / 0.55);
+    color: var(--foreground);
+    border: 0;
+    border-radius: var(--radius-2xl);
+    backdrop-filter: blur(24px) saturate(150%);
+    -webkit-backdrop-filter: blur(24px) saturate(150%);
+    box-shadow: 0 8px 32px rgba(26, 50, 99, 0.06);
+    transition: background-color 200ms ease, box-shadow 200ms ease;
+  }
+
+  .fintech-glass-card:hover {
+    background-color: rgb(255 255 255 / 0.65);
+    box-shadow: 0 12px 36px rgba(26, 50, 99, 0.10);
+  }
+
+  .dark .fintech-glass-card {
+    background-color: rgb(15 23 42 / 0.55);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.32);
+  }
+
+  .dark .fintech-glass-card:hover {
+    background-color: rgb(15 23 42 / 0.65);
+  }
+
   .fintech-toolbar {
     background-color: var(--card-subtle);
-    border-bottom: 1px solid var(--border);
+    border-bottom: 0;
   }
 
   .fintech-section-header {
-    border-bottom: 1px solid var(--border);
-    padding-bottom: 1rem;
+    border-bottom: 0;
+    padding-bottom: 0.75rem;
   }
 
   .fintech-badge-dot {
@@ -239,9 +262,9 @@
     background: var(--liquid-glass-bg);
     backdrop-filter: blur(14px) saturate(160%);
     -webkit-backdrop-filter: blur(14px) saturate(160%);
-    border: 1px solid var(--liquid-glass-border);
+    border: 0;
     box-shadow: var(--shadow-xs);
-    transition: background-color 150ms ease, border-color 150ms ease;
+    transition: background-color 150ms ease;
   }
 
   .liquid-glass:hover {
@@ -257,9 +280,9 @@
     background: var(--liquid-glass-primary-bg);
     backdrop-filter: blur(14px) saturate(160%);
     -webkit-backdrop-filter: blur(14px) saturate(160%);
-    border: 1px solid var(--liquid-glass-primary-border);
+    border: 0;
     box-shadow: var(--shadow-card);
-    transition: background-color 150ms ease, border-color 150ms ease;
+    transition: background-color 150ms ease;
   }
 
   .liquid-glass-primary:hover {
@@ -331,4 +354,9 @@
 [data-slot="command"] [cmdk-input-wrapper] .material-icons-outlined:not([class*="size-"]),
 [data-slot="command"] [cmdk-item] .material-icons-outlined:not([class*="size-"]) {
   font-size: 1.4375rem;
+}
+
+/* Global zero-border design rule across the site */
+:where(*, ::before, ::after):not([type="checkbox"]):not([type="radio"]) {
+  border-width: var(--border-width, 0px) !important;
 }

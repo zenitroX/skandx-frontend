@@ -24,7 +24,7 @@ function TableHeader({
   return (
     <thead
       data-slot="table-header"
-      className={cn("bg-card-subtle/90 [&_tr]:border-b [&_tr]:border-border", className)}
+      className={cn("bg-card-subtle/90 [&_tr]:border-0", className)}
       {...props} />
   );
 }
@@ -36,7 +36,7 @@ function TableBody({
   return (
     <tbody
       data-slot="table-body"
-      className={cn("[&_tr:last-child]:border-0", className)}
+      className={cn("[&>tr:nth-child(even)]:bg-card-subtle/45", className)}
       {...props} />
   );
 }
@@ -48,7 +48,7 @@ function TableFooter({
   return (
     <tfoot
       data-slot="table-footer"
-      className={cn("border-t border-border bg-card-subtle font-medium [&>tr]:last:border-b-0", className)}
+      className={cn("border-0 bg-card-subtle font-medium", className)}
       {...props} />
   );
 }
@@ -61,7 +61,7 @@ function TableRow({
     <tr
       data-slot="table-row"
       className={cn(
-        "border-b border-border/80 transition-colors hover:bg-surface-hover/75 has-aria-expanded:bg-surface-hover data-[state=selected]:bg-brand-navy-soft/60",
+        "border-0 transition-colors hover:bg-surface-hover/75 has-aria-expanded:bg-surface-hover data-[state=selected]:bg-brand-navy-soft/60",
         className
       )}
       {...props} />

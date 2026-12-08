@@ -9,6 +9,8 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PhoneInput } from '@/components/ui/phone-input';
+import { isValidPhoneNumber } from '../../lib/phone';
 import {
   Select,
   SelectContent,
@@ -85,7 +87,7 @@ export default function ContactModal({
       setError('Please enter your full name.');
       return;
     }
-    if (!phone.trim() || phone.replace(/\D/g, '').length < 7) {
+    if (!isValidPhoneNumber(phone)) {
       setError('Please enter a valid contact phone number.');
       return;
     }
@@ -233,12 +235,10 @@ export default function ContactModal({
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="contact-phone">Phone Number</Label>
-                  <Input
+                  <PhoneInput
                     id="contact-phone"
-                    type="tel"
                     value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="+91 98400 00000"
+                    onChange={setPhone}
                     required
                   />
                 </div>
@@ -278,7 +278,7 @@ export default function ContactModal({
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder="Preferred inspection timing or legal questions..."
-                  className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  className="w-full rounded-md border-0 bg-secondary/75 px-3 py-2 text-sm placeholder:text-muted-foreground shadow-xs focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-secondary/80"
                 />
               </div>
 
