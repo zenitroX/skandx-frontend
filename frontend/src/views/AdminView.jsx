@@ -1495,10 +1495,10 @@ export default function AdminView({
                 <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-card p-1">
                   {(isSuperAdmin
                     ? [
+                        { id: 'all', label: `All (${pendingProperties.length})` },
                         { id: 'admin_approval', label: `Ready for Admin (${adminApprovalProperties.length})` },
                         { id: 'staff_pending', label: `With Staff (${staffPendingProperties.length})` },
                         { id: 'held', label: `Held / Rejected (${heldRejectedProperties.length})` },
-                        { id: 'all', label: `All (${pendingProperties.length})` },
                       ]
                     : [
                         { id: 'staff_pending', label: `Pending Check (${staffPendingProperties.length})` },
@@ -1618,10 +1618,20 @@ export default function AdminView({
                               </Button>
                               {isSuperAdmin ? (
                                 <>
-                                  <Button size="xs" onClick={() => setConfirmVerifyTarget(prop)}>
+                                  {statusKey === 'PENDING_ADMIN_APPROVAL' && <Button size="xs" onClick={() => setConfirmVerifyTarget(prop)}>
                                     <span className="material-icons-outlined size-3.5" aria-hidden="true">verified_user</span>
                                     Publish
-                                  </Button>
+                                  </Button>}
+                                  {isStaffQueueStatus(statusKey) && (
+                                    <Button size="xs" onClick={() => {
+                                      setStaffCheckOk(false);
+                                      setStaffNotes(prop.reviewNotes || '');
+                                      setConfirmStaffTarget(prop);
+                                    }}>
+                                      <span className="material-icons-outlined size-3.5" aria-hidden="true">verified_user</span>
+                                      Complete Staff Verification
+                                    </Button>
+                                  )}
                                   <Button
                                     variant="outline"
                                     size="xs"
@@ -2635,10 +2645,12 @@ export default function AdminView({
       <Dialog open={Boolean(confirmStaffTarget)} onOpenChange={(open) => { if (!open) setConfirmStaffTarget(null); }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="font-serif text-xl font-medium">Send to Admin for Approval</DialogTitle>
+            <DialogTitle className="font-serif text-xl font-medium">
+              {isSuperAdmin ? 'Complete Staff Verification' : 'Send to Admin for Approval'}
+            </DialogTitle>
             <DialogDescription>
               Confirm Legal &amp; Document verification for{' '}
-              <strong className="text-foreground">{confirmStaffTarget?.title}</strong> before forwarding to Business Admin.
+              <strong className="text-foreground">{confirmStaffTarget?.title}</strong> before marking it ready for Admin Approval.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-1">
@@ -2679,7 +2691,7 @@ export default function AdminView({
               }}
             >
               <span className="material-icons-outlined size-3.5" aria-hidden="true">send</span>
-              Send to Admin
+              {isSuperAdmin ? 'Mark Ready for Admin' : 'Send to Admin'}
             </Button>
           </DialogFooter>
         </DialogContent>

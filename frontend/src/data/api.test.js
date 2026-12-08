@@ -59,6 +59,12 @@ test('new staff drafts remain in Staff Verification until submitted to admin', (
   assert.equal(mapAuctionItem({ ...draft, publication_status: 'PUBLISHED' }).status, 'PUBLISHED');
 });
 
+test('legacy imports that need manual review stay with staff', () => {
+  const draft = { review_status: 'NEEDS_MANUAL_REVIEW', publication_status: 'PENDING_ADMIN_APPROVAL' };
+  assert.equal(mapAuctionItem(draft).status, 'NEEDS_MANUAL_REVIEW');
+  assert.equal(mapAuctionItem({ ...draft, review_status: 'PENDING_ADMIN_APPROVAL' }).status, 'PENDING_ADMIN_APPROVAL');
+});
+
 test('safeHttpUrl allows http/https and rejects javascript/data URLs', () => {
   assert.equal(safeHttpUrl('https://example.com/notice.pdf'), 'https://example.com/notice.pdf');
   assert.equal(safeHttpUrl('javascript:alert(1)'), null);
