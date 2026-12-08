@@ -150,6 +150,13 @@ export default function HeroSearchBar({ properties = [], user = null, loading = 
                       <PopoverContent className="w-72 p-0" align="start">
                         <Command>
                           <CommandInput placeholder={HOME_CONTENT.hero.search.locationSearchPlaceholder} />
+                          {(loading || apiError || locationOptions.length === 0) && (
+                            <p role="status" className="px-3 py-2 text-xs text-muted-foreground">
+                              {loading ? 'Loading locations…' : apiError
+                                ? 'Locations are unavailable. Refresh the page to try again.'
+                                : 'No states or districts are available in the current listings.'}
+                            </p>
+                          )}
                           <CommandList>
                             <CommandEmpty>{HOME_CONTENT.hero.search.locationEmpty}</CommandEmpty>
                             <CommandGroup>
