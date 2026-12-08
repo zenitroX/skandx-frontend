@@ -355,8 +355,9 @@ export async function triggerScrapeApi(selection = 'all') {
 /**
  * Admin: Fetch all properties (including needs_review, published, archived/hidden) from GET /api/admin/properties.
  */
-export async function fetchAdminPropertiesApi() {
-  const data = await requestJson('/api/admin/properties', { adminAuth: true });
+export async function fetchAdminPropertiesApi(id) {
+  const query = id ? `?id=${encodeURIComponent(id)}` : '';
+  const data = await requestJson(`/api/admin/properties${query}`, { adminAuth: true });
   const rows = Array.isArray(data.data) ? data.data : Array.isArray(data.properties) ? data.properties : [];
   return rows.map(mapAuctionItem);
 }

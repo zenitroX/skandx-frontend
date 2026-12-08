@@ -1467,8 +1467,8 @@ export default function AdminView({
             <div className="staff-console-body">
               <StaffWorkspace
                 readOnly={!canReviewCandidates}
-                onConfirmed={async () => {
-                  await onCandidateConfirmed?.();
+                onConfirmed={async (propertyId) => {
+                  await onCandidateConfirmed?.(propertyId);
                   setQueueFilter('staff_pending');
                   setActiveTab('verification');
                 }}

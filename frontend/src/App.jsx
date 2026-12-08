@@ -315,13 +315,18 @@ export default function App() {
           setAdminSession(null);
         }
       });
-    fetchAdminPropertiesApi()
-      .then((items) => {
-        if (Array.isArray(items)) setAdminProperties(items);
-      })
-      .catch(() => {
-        // Fallback to public properties if admin endpoint unavailable
-      });
+    let active = true;
+    const refreshAdminQueue = () => {
+      fetchAdminPropertiesApi()
+        .then((items) => { if (active && Array.isArray(items)) setAdminProperties(items); })
+        .catch(() => {});
+    };
+    refreshAdminQueue();
+    window.addEventListener('focus', refreshAdminQueue);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', refreshAdminQueue);
+    };
   }, [adminSession]);
 
   // Sync viewMode with /admin route and #admin hash so browser Back exits Admin Portal
@@ -448,12 +453,13 @@ export default function App() {
         ? 'Legal & detail check saved. Queued for Admin business approval.'
         : 'Asset details, verification notes, and media saved to database.';
       addToast(toastTitle, toastDesc, 'success');
-      fetchAdminPropertiesApi()
-        .then((items) => {
-          if (Array.isArray(items)) setAdminProperties(items);
-        })
-        .catch(() => {});
-      loadAuctions();
+      fetchAdminPropertiesApi(id).then((items) => {
+        const saved = items.find((item) => item.id === String(id));
+        if (saved) setAdminProperties((current) => current.map((item) => item.id === saved.id ? saved : item));
+      }).catch(() => {});
+      if (isVerified || previousProperties.some((property) => property.id === id)) {
+        loadAuctions();
+      }
     } catch (err) {
       setProperties(previousProperties);
       setAdminProperties(previousAdminProperties);
@@ -733,7 +739,13 @@ export default function App() {
               onVerifyProperty={handleVerifyProperty}
               onDeleteProperty={handleDeleteProperty}
               onTriggerScrape={handleTriggerScrape}
-              onCandidateConfirmed={() => fetchAdminPropertiesApi().then(setAdminProperties)}
+              onCandidateConfirmed={async (propertyId) => {
+                if (!propertyId) throw new Error('The saved draft ID was missing.');
+                const items = await fetchAdminPropertiesApi(propertyId);
+                const property = items.find(({ id }) => id === String(propertyId));
+                if (!property) throw new Error('The saved draft is not available yet.');
+                setAdminProperties((current) => [property, ...current.filter(({ id }) => id !== property.id)]);
+              }}
               onViewProperty={(id) => {
                 setViewMode('customer');
                 setIsSubdomainMode(false);
