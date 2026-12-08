@@ -20,7 +20,7 @@ export default function ServicesView({ onOpenAuth, onNavigate }) {
         aria-hidden="true"
         className="pointer-events-none sticky top-12 z-0 h-[calc(100dvh-3rem)] overflow-hidden"
       >
-        <ServicesBackdrop />
+        <ServicesBackdrop variant="cityscape" />
       </div>
 
       <div className="relative z-10 -mt-[calc(100dvh-3rem)] mx-auto max-w-[1440px] px-4 py-12 sm:px-6">

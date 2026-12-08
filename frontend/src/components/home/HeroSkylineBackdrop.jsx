@@ -21,7 +21,8 @@ function clamp01(value) {
   return Math.min(1, Math.max(0, value));
 }
 
-export default function HeroSkylineBackdrop({ className = '' }) {
+export default function HeroSkylineBackdrop({ mode = 'hero', className = '' }) {
+  const isFooter = mode === 'footer';
   const hostRef = useRef(null);
   const leftContainerRef = useRef(null);
   const rightContainerRef = useRef(null);
@@ -30,10 +31,10 @@ export default function HeroSkylineBackdrop({ className = '' }) {
     const hostEl = hostRef.current;
     const leftEl = leftContainerRef.current;
     const rightEl = rightContainerRef.current;
-    if (!hostEl || !leftEl || !rightEl) return undefined;
+    if (!hostEl || !rightEl || (!isFooter && !leftEl)) return undefined;
 
     let cancelled = false;
-    let isInView = true;
+    let isInView = !isFooter || typeof IntersectionObserver === 'undefined';
     let scrollRafId = 0;
     let lastScrubTime = 0;
     let hostHeight = hostEl.getBoundingClientRect().height || DEFAULT_HERO_HEIGHT;
@@ -48,12 +49,16 @@ export default function HeroSkylineBackdrop({ className = '' }) {
         : null;
 
     const specs = [
-      {
-        container: leftEl,
-        stopFrame: LEFT_STOP_FRAME,
-        preserveAspectRatio: 'xMaxYMax meet',
-        loadData: () => import('../../assets/skyline-building.json'),
-      },
+      ...(!isFooter
+        ? [
+            {
+              container: leftEl,
+              stopFrame: LEFT_STOP_FRAME,
+              preserveAspectRatio: 'xMaxYMax meet',
+              loadData: () => import('../../assets/skyline-building.json'),
+            },
+          ]
+        : []),
       {
         container: rightEl,
         stopFrame: RIGHT_STOP_FRAME,
@@ -95,7 +100,7 @@ export default function HeroSkylineBackdrop({ className = '' }) {
       entry.currentFrame = entry.stopFrame;
       entry.targetFrame = entry.stopFrame;
       applyEntryFrame(entry, entry.stopFrame, true);
-      if (entries.length === specs.length && entries.every((item) => item.introDone)) {
+      if (!isFooter && entries.length === specs.length && entries.every((item) => item.introDone)) {
         hasPlayedInitialEntrance = true;
       }
     };
@@ -139,6 +144,11 @@ export default function HeroSkylineBackdrop({ className = '' }) {
       entry.introDone = true;
       entry.anim.loop = false;
       entry.currentFrame = entry.stopFrame;
+      if (isFooter) {
+        entry.anim.pause();
+        applyEntryFrame(entry, entry.stopFrame, true);
+        return;
+      }
       if (entries.length === specs.length && entries.every((item) => item.introDone)) {
         hasPlayedInitialEntrance = true;
       }
@@ -153,7 +163,7 @@ export default function HeroSkylineBackdrop({ className = '' }) {
     };
 
     const handleScroll = () => {
-      if (cancelled || motionQuery?.matches || entries.length === 0) return;
+      if (isFooter || cancelled || motionQuery?.matches || entries.length === 0) return;
 
       const scrollTop = readScrollOffset();
       const progress = readProgress();
@@ -186,10 +196,10 @@ export default function HeroSkylineBackdrop({ className = '' }) {
         return;
       }
 
-      const progress = readProgress();
+      const progress = isFooter ? 0 : readProgress();
       entries.forEach((entry) => {
         if (!entry.anim) return;
-        if (entry.introDone || hasPlayedInitialEntrance) {
+        if (entry.introDone || (!isFooter && hasPlayedInitialEntrance)) {
           entry.introDone = true;
           entry.anim.pause();
           entry.targetFrame = entry.stopFrame * (1 - progress);
@@ -210,7 +220,7 @@ export default function HeroSkylineBackdrop({ className = '' }) {
       intersectionObserver = new IntersectionObserver(
         ([entry]) => {
           isInView = Boolean(entry?.isIntersecting);
-          if (!motionQuery?.matches && !hasPlayedInitialEntrance) {
+          if (!motionQuery?.matches && (isFooter || !hasPlayedInitialEntrance)) {
             entries.forEach((item) => {
               if (!item.anim || item.introDone) return;
               if (document.hidden || !isInView) item.anim.pause();
@@ -224,7 +234,7 @@ export default function HeroSkylineBackdrop({ className = '' }) {
     }
 
     let resizeObserver = null;
-    if (typeof ResizeObserver !== 'undefined') {
+    if (!isFooter && typeof ResizeObserver !== 'undefined') {
       resizeObserver = new ResizeObserver(([entry]) => {
         const nextHeight = entry?.contentRect?.height;
         if (nextHeight > 0) {
@@ -235,8 +245,10 @@ export default function HeroSkylineBackdrop({ className = '' }) {
       resizeObserver.observe(hostEl);
     }
 
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    document.addEventListener('scroll', handleScroll, { capture: true, passive: true });
+    if (!isFooter) {
+      window.addEventListener('scroll', handleScroll, { passive: true });
+      document.addEventListener('scroll', handleScroll, { capture: true, passive: true });
+    }
     document.addEventListener('visibilitychange', syncPlayback);
     if (motionQuery) {
       if (typeof motionQuery.addEventListener === 'function') {
@@ -300,7 +312,7 @@ export default function HeroSkylineBackdrop({ className = '' }) {
 
           if (motionQuery?.matches) {
             lockAtFinalFrame(entry);
-          } else if (hasPlayedInitialEntrance || readScrollOffset() > 6) {
+          } else if (!isFooter && (hasPlayedInitialEntrance || readScrollOffset() > 6)) {
             const initialFrame = entry.stopFrame * (1 - readProgress());
             entry.introDone = true;
             entry.currentFrame = initialFrame;
@@ -322,8 +334,10 @@ export default function HeroSkylineBackdrop({ className = '' }) {
       stopScrubLoop();
       intersectionObserver?.disconnect();
       resizeObserver?.disconnect();
-      window.removeEventListener('scroll', handleScroll);
-      document.removeEventListener('scroll', handleScroll, { capture: true });
+      if (!isFooter) {
+        window.removeEventListener('scroll', handleScroll);
+        document.removeEventListener('scroll', handleScroll, { capture: true });
+      }
       document.removeEventListener('visibilitychange', syncPlayback);
       if (motionQuery) {
         if (typeof motionQuery.removeEventListener === 'function') {
@@ -340,7 +354,7 @@ export default function HeroSkylineBackdrop({ className = '' }) {
         entry.anim = null;
       });
     };
-  }, []);
+  }, [isFooter]);
 
   return (
     <div
@@ -348,15 +362,21 @@ export default function HeroSkylineBackdrop({ className = '' }) {
       aria-hidden="true"
       className={`pointer-events-none absolute inset-0 overflow-hidden select-none ${className}`}
     >
-      {/* Left bottom animated skyline */}
-      <div
-        ref={leftContainerRef}
-        className="absolute bottom-0 left-0 w-[72%] sm:w-[58%] md:w-[48%] h-[220px] sm:h-[300px] md:h-[80%] -scale-x-100 dark:opacity-35 [&>svg]:block [&>svg]:h-full [&>svg]:w-full"
-      />
+      {/* Left bottom animated skyline (hero only) */}
+      {!isFooter && (
+        <div
+          ref={leftContainerRef}
+          className="absolute bottom-0 left-0 w-[72%] sm:w-[58%] md:w-[48%] h-[220px] sm:h-[300px] md:h-[80%] -scale-x-100 dark:opacity-35 [&>svg]:block [&>svg]:h-full [&>svg]:w-full"
+        />
+      )}
       {/* Right bottom animated line-art buildings */}
       <div
         ref={rightContainerRef}
-        className="absolute bottom-0 right-0 w-[105%] sm:w-[78%] md:w-[60%] lg:w-[56%] aspect-video translate-y-[22%] text-brand-navy opacity-25 dark:opacity-30 [&>svg]:block [&>svg]:h-full [&>svg]:w-full [&_path]:!stroke-current"
+        className={`absolute bottom-0 right-0 aspect-video text-brand-navy [&>svg]:block [&>svg]:h-full [&>svg]:w-full [&_path]:!stroke-current ${
+          isFooter
+            ? 'w-[90%] sm:w-[68%] md:w-[52%] lg:w-[46%] translate-y-[18%] opacity-20 dark:opacity-25'
+            : 'w-[105%] sm:w-[78%] md:w-[60%] lg:w-[56%] translate-y-[22%] opacity-25 dark:opacity-30'
+        }`}
       />
     </div>
   );

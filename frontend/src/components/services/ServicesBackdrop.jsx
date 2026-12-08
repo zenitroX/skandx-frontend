@@ -3,11 +3,27 @@ import React, { useEffect, useRef } from 'react';
 const REDUCED_MOTION_FRAME = 150;
 const ANIMATION_SPEED = 0.85;
 
+const BACKDROP_CONFIG = {
+  cityscape: {
+    load: () => import('../../assets/cityscape-motion.json'),
+    preserveAspectRatio: 'xMidYMid slice',
+    containerClass:
+      'inset-0 h-full w-full mix-blend-multiply dark:mix-blend-normal dark:invert dark:opacity-75',
+  },
+  energy: {
+    load: () => import('../../assets/wind-turbines-solar-energy.json'),
+    preserveAspectRatio: 'xMidYMax slice',
+    containerClass:
+      'inset-x-0 bottom-0 h-[300px] sm:h-[420px] lg:h-[560px] dark:brightness-110',
+  },
+};
+
 /**
- * Ambient looping Lottie backdrop for the Services screen.
+ * Ambient looping Lottie backdrop for Services and About screens.
  * Lazily loads lottie_light + vector JSON and pauses when hidden or offscreen.
  */
-export default function ServicesBackdrop({ className = '' }) {
+export default function ServicesBackdrop({ variant = 'cityscape', className = '' }) {
+  const config = BACKDROP_CONFIG[variant] || BACKDROP_CONFIG.cityscape;
   const hostRef = useRef(null);
   const animContainerRef = useRef(null);
 
@@ -63,7 +79,7 @@ export default function ServicesBackdrop({ className = '' }) {
 
     Promise.all([
       import('lottie-web/build/player/lottie_light'),
-      import('../../assets/wind-turbines-solar-energy.json'),
+      config.load(),
     ])
       .then(([lottieMod, dataMod]) => {
         if (cancelled || !containerEl) return;
@@ -78,7 +94,7 @@ export default function ServicesBackdrop({ className = '' }) {
           autoplay: false,
           animationData,
           rendererSettings: {
-            preserveAspectRatio: 'xMidYMax slice',
+            preserveAspectRatio: config.preserveAspectRatio,
           },
         });
 
@@ -105,7 +121,7 @@ export default function ServicesBackdrop({ className = '' }) {
         anim = null;
       }
     };
-  }, []);
+  }, [variant]);
 
   return (
     <div
@@ -115,7 +131,7 @@ export default function ServicesBackdrop({ className = '' }) {
     >
       <div
         ref={animContainerRef}
-        className="absolute inset-x-0 bottom-0 h-[300px] sm:h-[420px] lg:h-[560px] dark:brightness-110 [&>svg]:block [&>svg]:h-full [&>svg]:w-full"
+        className={`absolute ${config.containerClass} [&>svg]:block [&>svg]:h-full [&>svg]:w-full`}
       />
     </div>
   );

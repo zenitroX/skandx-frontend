@@ -10,7 +10,7 @@
       "SBINRAMJIUNENCITEM02"
     ],
     "patta_or_door_no": null,
-    "village_or_locality": "VIRUDHUNAGAR, Virudhunagar, Tamil Nadu, Virudhunagar, Tamil Nadu",
+    "village_or_locality": "VIRUDHUNAGAR, Virudhunagar, Tamil Nadu, Virudhunagar, Tamil Nadu, Virudhunagar, Tamil Nadu",
     "taluk": null,
     "district": "Virudhunagar",
     "state": "Tamil Nadu",
@@ -31,19 +31,24 @@
     "bidding_portal_url": "https://baanknet.com/property-detail/305953",
     "review_status": "PUBLISHED",
     "publication_status": "PUBLISHED",
-    "verification_dimensions": {},
+    "verification_dimensions": {
+      "source_checked": {
+        "status": "COMPLETED"
+      },
+      "auction_details_checked": {
+        "status": "COMPLETED"
+      }
+    },
     "risk_disclosures": [],
     "slug": "state-bank-of-india-virudhunagar-db82538e",
     "last_source_confirmed_at": null,
     "created_at": "2026-12-01T10:02:30.026277+00:00",
     "raw_extracted_json": {
+      "desc": "SARFAESI bank auction notice for Bank Foreclosure Asset in VIRUDHUNAGAR, Tamil Nadu issued by State Bank of India. Review verification status and risk disclosures before participating.",
+      "docs": [],
       "state": "Tamil Nadu",
       "taluk": null,
-      "images": [
-        "https://cdn.baanknet.com/Production/Application-Documents/Generic-Instance/Property/Images/2026/12/01/305953/697003.jpg",
-        "https://cdn.baanknet.com/Production/Application-Documents/Generic-Instance/Property/Images/2026/12/01/305953/697002.jpg",
-        "https://cdn.baanknet.com/Production/Application-Documents/Generic-Instance/Property/Images/2026/12/01/305953/697004.jpg"
-      ],
+      "images": [],
       "pincode": "626001",
       "district": "Virudhunagar",
       "area_sqft": 27215.56,
@@ -71,8 +76,8 @@
       "authorized_officer_name": null
     },
     "review_notes": "Missing or unparseable auction date",
-    "authorized_officer_name": null,
-    "contact_phone": null
+    "authorized_officer_name": "Auction Advisory Desk",
+    "contact_phone": "1800 - 202 - SKANDX"
   },
   {
     "id": "bd255c96-7fb1-4455-bfa8-1de64fdc50d9",
@@ -446,6 +451,159 @@
     "contact_phone": "9952994234"
   },
   {
+    "id": "39974a28-881f-451c-91f1-f75849dcea25",
+    "property_title": "Land in Panathady Village, Kasaragod",
+    "bank_name": "Kerala Gramin Bank",
+    "branch_name": "Not available",
+    "asset_category": "Land",
+    "possession_type": "UNKNOWN",
+    "survey_numbers": [],
+    "patta_or_door_no": "Survey No. 274/45 PT",
+    "village_or_locality": "2 acres of land situated in Survey No. 274/45 PT, Panathady Village, Hosdurg Taluk, Kasaragod District.",
+    "taluk": null,
+    "district": "Kasaragod",
+    "state": "Kerala",
+    "pincode": null,
+    "area_description": "2 acres of land situated in Survey No. 274/45 PT, Panathady Village, Hosdurg Taluk, Kasaragod District.",
+    "area_sqft": null,
+    "boundaries": null,
+    "reserve_price_inr": 1590000.0,
+    "previous_reserve_price_inr": null,
+    "price_drop_percentage": 0.0,
+    "emd_amount_inr": 159000.0,
+    "bid_increment_inr": null,
+    "emd_last_date": "2026-12-08T18:30:00+00:00",
+    "inspection_date_info": null,
+    "auction_date": "2026-12-11T05:30:00+00:00",
+    "source_portal": "Zenscrape",
+    "source_pdf_url": "https://www.bankeauctions.com/public/uploads/bank/f3666460401e00d351c3735651442da9.pdf",
+    "bidding_portal_url": "https://www.bankeauctions.com/immovable-land-kasaragod-245843",
+    "review_status": "PUBLISHED",
+    "publication_status": "PUBLISHED",
+    "verification_dimensions": {
+      "source_checked": {
+        "status": "COMPLETED"
+      },
+      "legal_title_checked": {
+        "status": "COMPLETED",
+        "reviewed_at": "2026-12-08T09:08:38.235Z",
+        "reviewed_by": "jprakashram11@gmail.com"
+      },
+      "auction_details_checked": {
+        "status": "COMPLETED"
+      }
+    },
+    "risk_disclosures": [],
+    "slug": null,
+    "last_source_confirmed_at": null,
+    "created_at": "2026-12-08T08:49:08.959041+00:00",
+    "raw_extracted_json": {
+      "emd": "159000.0",
+      "desc": "2 acres of land situated in Survey No. 274/45 PT, Panathady Village, Hosdurg Taluk, Kasaragod District.",
+      "docs": [],
+      "images": [
+        "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=900&q=75",
+        "https://images.unsplash.com/photo-1554995207-c18c203602cb?auto=format&fit=crop&w=900&q=75",
+        "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=900&q=75"
+      ],
+      "location": "Kasaragod",
+      "bank_name": "Kerala Gramin Bank",
+      "index_emd": "1,59,000.00",
+      "auction_id": "247088",
+      "auction_date": "2026-12-11T11:00:00+05:30",
+      "property_type": "Land",
+      "reserve_price": "1590000.0",
+      "property_title": "Immovable/Land/Kasaragod",
+      "source_pdf_url": "https://www.bankeauctions.com/public/uploads/bank/f3666460401e00d351c3735651442da9.pdf",
+      "location_review": "needs_attention",
+      "submission_date": "09 Dec 2026",
+      "source_listing_url": "https://www.bankeauctions.com/immovable-land-kasaragod-245843",
+      "index_reserve_price": "15,90,000.00",
+      "property_description": "2 ACRES of land and all other things attached there to in Survey No. 274/45 PT, in PANATHADY Village of HOSDURG Taluk in KASARAGOD District.",
+      "auction_documents_url": "https://www.bankeauctions.com/public/uploads/event_auction/c5bc030a1a0775a818580947a3312265.zip",
+      "location_review_state": "Tamil Nadu"
+    },
+    "review_notes": "",
+    "authorized_officer_name": "Auction Advisory Desk",
+    "contact_phone": "1800 - 202 - SKANDX"
+  },
+  {
+    "id": "6a0ae4ae-d34a-4a46-b87e-4def9b07652d",
+    "property_title": "Land and Building in Perumanallur, Tirupur",
+    "bank_name": "TruHome Finance Limited",
+    "branch_name": "Not available",
+    "asset_category": "Land",
+    "possession_type": "UNKNOWN",
+    "survey_numbers": [],
+    "patta_or_door_no": "Old S.F. No.274/B1A1A1A New SF No.369/9",
+    "village_or_locality": "1172 Sq. Ft land with building situated at Perumanallur Village, Avinashi Taluk, Tiruppur. Boundaries: West: South North Road, North: L. Rangammal house, South: Primiyammal House, East: Chinnayan House. Includes easement and pathway rights.",
+    "taluk": null,
+    "district": "Tirupur",
+    "state": "Tamil Nadu",
+    "pincode": null,
+    "area_description": "1172 Sq. Ft land with building situated at Perumanallur Village, Avinashi Taluk, Tiruppur. Boundaries: West: South North Road, North: L. Rangammal house, South: Primiyammal House, East: Chinnayan House. Includes easement and pathway rights.",
+    "area_sqft": null,
+    "boundaries": null,
+    "reserve_price_inr": 2500000.0,
+    "previous_reserve_price_inr": null,
+    "price_drop_percentage": 0.0,
+    "emd_amount_inr": 250000.0,
+    "bid_increment_inr": null,
+    "emd_last_date": "2026-12-08T18:30:00+00:00",
+    "inspection_date_info": null,
+    "auction_date": "2026-12-11T05:30:00+00:00",
+    "source_portal": "Zenscrape",
+    "source_pdf_url": "https://www.bankeauctions.com/public/uploads/bank/9cb5225cac9416d307e872c2dcf049e7.pdf",
+    "bidding_portal_url": "https://www.bankeauctions.com/immovable-land-tirupur-246629",
+    "review_status": "PUBLISHED",
+    "publication_status": "PUBLISHED",
+    "verification_dimensions": {
+      "source_checked": {
+        "status": "COMPLETED"
+      },
+      "legal_title_checked": {
+        "status": "COMPLETED",
+        "reviewed_at": "2026-12-08T08:49:45.428Z",
+        "reviewed_by": "admin@skandx.com"
+      },
+      "auction_details_checked": {
+        "status": "COMPLETED"
+      }
+    },
+    "risk_disclosures": [],
+    "slug": null,
+    "last_source_confirmed_at": null,
+    "created_at": "2026-12-08T06:53:09.819486+00:00",
+    "raw_extracted_json": {
+      "emd": "250000.0",
+      "desc": "1172 Sq. Ft land with building situated at Perumanallur Village, Avinashi Taluk, Tiruppur. Boundaries: West: South North Road, North: L. Rangammal house, South: Primiyammal House, East: Chinnayan House. Includes easement and pathway rights.",
+      "docs": [],
+      "state": "Tamil Nadu",
+      "images": [
+        "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=900&q=75",
+        "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=900&q=75",
+        "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=900&q=75"
+      ],
+      "location": "Tirupur",
+      "bank_name": "TruHome Finance Limited",
+      "index_emd": "2,50,000.00",
+      "auction_id": "247887",
+      "auction_date": "2026-12-11T11:00:00+05:30",
+      "property_type": "Land",
+      "reserve_price": "2500000.0",
+      "property_title": "Immovable/Land/Tirupur",
+      "source_pdf_url": "https://www.bankeauctions.com/public/uploads/bank/9cb5225cac9416d307e872c2dcf049e7.pdf",
+      "submission_date": "09 Dec 2026",
+      "source_listing_url": "https://www.bankeauctions.com/immovable-land-tirupur-246629",
+      "index_reserve_price": "25,00,000.00",
+      "property_description": "All part and parcel of the property situated at Tiruppur Registration district, Avinashi Sub Registration district, Avinashi Taluk, Perumanallur Village, Old S.F. No.274/B1A1A1A New SF No.369/9 to the extent of 1172 Sq. Ft land with the building as following boundaries: West: South North Road, North: L. Rangammal house South: Primiyammal House, East: Chinnayan House With all easement and pathway Rights.",
+      "auction_documents_url": "https://www.bankeauctions.com/public/uploads/event_auction/80e2f8e35470155b1f8562459f032718.zip"
+    },
+    "review_notes": "",
+    "authorized_officer_name": "Auction Advisory Desk",
+    "contact_phone": "1800 - 202 - SKANDX"
+  },
+  {
     "id": "40e41078-7554-476c-9a08-cb88a82ccf63",
     "property_title": "Bank Foreclosure Asset",
     "bank_name": "The Hongkong and Shanghai Banking Corporation Limited",
@@ -517,6 +675,82 @@
     "review_notes": "No survey numbers or identification numbers extracted",
     "authorized_officer_name": null,
     "contact_phone": null
+  },
+  {
+    "id": "634da4e3-027a-4583-a3f9-790f9cdda4bf",
+    "property_title": "Land - Tenkasi",
+    "bank_name": "HDB Financial Services Limited",
+    "branch_name": "Not available",
+    "asset_category": "Land",
+    "possession_type": "UNKNOWN",
+    "survey_numbers": [],
+    "patta_or_door_no": "387/1G12",
+    "village_or_locality": "SCHEDULE OF THE SECURITIES I All that piece and parcel of Tenkasi Regn Dist, Alangulam Sub Regr Office, Alangulam Village, Ayan Punja S.No.387/1 measuring 2.27 acre now subdivision s.No.387/1G measuring 0.57.5 hector and Natham Land Tax Scheme S.No.387/1G12 measuring 0.02.65 hector, Plot No.42 measuring East west on north 28.38 ft, on south 27.72 ft and North south on west 29.70 ft, on east 29.70 ft totally measuring 833.085 sq.fts in which constructs house building bearing Door No.45B, Alangulam Tenkasi Road 4th Street, Anna Nagar with in Alangulam Town Panchayat Ward No.11 limit bounded on: North : East west Common Street, East : Maragathathanni site, South : Chelliah site, West : Maragatham house. SCHEDULE OF THE SECURITIES II Tenkasi Regn Dist, AlangulamSub Rege office, Alangulam Village, Ayan punja S. No:387/1, measuring 2.27 acre now subdivison S.No: 387/1G, measuring 0.57.5 hector and Natham Land Tax Scheme S.No: 387/1G12, measuring 0.02.65 hector, Plot No: 43 measuring East west on north 28.38ft, on. South 27.72 ft, and North South on west 29.7ft, on East 29.7ft, totally measuring 833.09 sq.fts equal to 77.395 sq.mtr Alangulam Tenkasi Road 4th Street, Anna Nagar with in Alangulam Town Panchayat Ward No:11 Limit bounded on North: East west common pathway, East: Ramesh site, South: Ramasoosai site, West: Daveedhu house",
+    "taluk": null,
+    "district": "Tenkasi",
+    "state": "Tamil Nadu",
+    "pincode": null,
+    "area_description": "SCHEDULE OF THE SECURITIES I All that piece and parcel of Tenkasi Regn Dist, Alangulam Sub Regr Office, Alangulam Village, Ayan Punja S.No.387/1 measuring 2.27 acre now subdivision s.No.387/1G measuring 0.57.5 hector and Natham Land Tax Scheme S.No.387/1G12 measuring 0.02.65 hector, Plot No.42 measuring East west on north 28.38 ft, on south 27.72 ft and North south on west 29.70 ft, on east 29.70 ft totally measuring 833.085 sq.fts in which constructs house building bearing Door No.45B, Alangulam Tenkasi Road 4th Street, Anna Nagar with in Alangulam Town Panchayat Ward No.11 limit bounded on: North : East west Common Street, East : Maragathathanni site, South : Chelliah site, West : Maragatham house. SCHEDULE OF THE SECURITIES II Tenkasi Regn Dist, AlangulamSub Rege office, Alangulam Village, Ayan punja S. No:387/1, measuring 2.27 acre now subdivison S.No: 387/1G, measuring 0.57.5 hector and Natham Land Tax Scheme S.No: 387/1G12, measuring 0.02.65 hector, Plot No: 43 measuring East west on north 28.38ft, on. South 27.72 ft, and North South on west 29.7ft, on East 29.7ft, totally measuring 833.09 sq.fts equal to 77.395 sq.mtr Alangulam Tenkasi Road 4th Street, Anna Nagar with in Alangulam Town Panchayat Ward No:11 Limit bounded on North: East west common pathway, East: Ramesh site, South: Ramasoosai site, West: Daveedhu house",
+    "area_sqft": null,
+    "boundaries": null,
+    "reserve_price_inr": 6583725.0,
+    "previous_reserve_price_inr": null,
+    "price_drop_percentage": 0.0,
+    "emd_amount_inr": 658373.0,
+    "bid_increment_inr": null,
+    "emd_last_date": "2026-12-08T18:30:00+00:00",
+    "inspection_date_info": null,
+    "auction_date": "2026-12-10T05:30:00+00:00",
+    "source_portal": "Zenscrape",
+    "source_pdf_url": "https://www.bankeauctions.com/public/uploads/bank/3e31a5ca4fb3375c758bb37148551e97.pdf",
+    "bidding_portal_url": "https://www.bankeauctions.com/immovable-land-tenkasi-244562",
+    "review_status": "PUBLISHED",
+    "publication_status": "PUBLISHED",
+    "verification_dimensions": {
+      "source_checked": {
+        "status": "COMPLETED"
+      },
+      "legal_title_checked": {
+        "status": "COMPLETED",
+        "reviewed_at": "2026-12-08T05:31:27.816Z",
+        "reviewed_by": "admin@skandx.com"
+      },
+      "auction_details_checked": {
+        "status": "COMPLETED"
+      }
+    },
+    "risk_disclosures": [],
+    "slug": null,
+    "last_source_confirmed_at": null,
+    "created_at": "2026-12-08T05:30:23.964187+00:00",
+    "raw_extracted_json": {
+      "emd": "658373.0",
+      "desc": "SCHEDULE OF THE SECURITIES I All that piece and parcel of Tenkasi Regn Dist, Alangulam Sub Regr Office, Alangulam Village, Ayan Punja S.No.387/1 measuring 2.27 acre now subdivision s.No.387/1G measuring 0.57.5 hector and Natham Land Tax Scheme S.No.387/1G12 measuring 0.02.65 hector, Plot No.42 measuring East west on north 28.38 ft, on south 27.72 ft and North south on west 29.70 ft, on east 29.70 ft totally measuring 833.085 sq.fts in which constructs house building bearing Door No.45B, Alangulam Tenkasi Road 4th Street, Anna Nagar with in Alangulam Town Panchayat Ward No.11 limit bounded on: North : East west Common Street, East : Maragathathanni site, South : Chelliah site, West : Maragatham house. SCHEDULE OF THE SECURITIES II Tenkasi Regn Dist, AlangulamSub Rege office, Alangulam Village, Ayan punja S. No:387/1, measuring 2.27 acre now subdivison S.No: 387/1G, measuring 0.57.5 hector and Natham Land Tax Scheme S.No: 387/1G12, measuring 0.02.65 hector, Plot No: 43 measuring East west on north 28.38ft, on. South 27.72 ft, and North South on west 29.7ft, on East 29.7ft, totally measuring 833.09 sq.fts equal to 77.395 sq.mtr Alangulam Tenkasi Road 4th Street, Anna Nagar with in Alangulam Town Panchayat Ward No:11 Limit bounded on North: East west common pathway, East: Ramesh site, South: Ramasoosai site, West: Daveedhu house",
+      "docs": [],
+      "state": "Tamil Nadu",
+      "images": [
+        "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=900&q=75",
+        "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=900&q=75",
+        "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=900&q=75"
+      ],
+      "location": "Tenkasi",
+      "bank_name": "HDB Financial Services Limited",
+      "index_emd": "6,58,373.00",
+      "auction_id": "245790",
+      "auction_date": "2026-12-10T11:00:00+05:30",
+      "property_type": "Land",
+      "reserve_price": "6583725.0",
+      "property_title": "Immovable/Land/Tenkasi",
+      "source_pdf_url": "https://www.bankeauctions.com/public/uploads/bank/3e31a5ca4fb3375c758bb37148551e97.pdf",
+      "submission_date": "09 Dec 2026",
+      "source_listing_url": "https://www.bankeauctions.com/immovable-land-tenkasi-244562",
+      "index_reserve_price": "65,83,725.00",
+      "property_description": "SCHEDULE OF THE SECURITIES I All that piece and parcel of Tenkasi Regn Dist, Alangulam Sub Regr Office, Alangulam Village, Ayan Punja S.No.387/1 measuring 2.27 acre now subdivision s.No.387/1G measuring 0.57.5 hector and Natham Land Tax Scheme S.No.387/1G12 measuring 0.02.65 hector, Plot No.42 measuring East west on north 28.38 ft, on south 27.72 ft and North south on west 29.70 ft, on east 29.70 ft totally measuring 833.085 sq.fts in which constructs house building bearing Door No.45B, Alangulam Tenkasi Road 4th Street, Anna Nagar with in Alangulam Town Panchayat Ward No.11 limit bounded on: North : East west Common Street, East : Maragathathanni site, South : Chelliah site, West : Maragatham house. SCHEDULE OF THE SECURITIES II Tenkasi Regn Dist, AlangulamSub Rege office, Alangulam Village, Ayan punja S. No:387/1, measuring 2.27 acre now subdivison S.No: 387/1G, measuring 0.57.5 hector and Natham Land Tax Scheme S.No: 387/1G12, measuring 0.02.65 hector, Plot No: 43 measuring East west on north 28.38ft, on. South 27.72 ft, and North South on west 29.7ft, on East 29.7ft, totally measuring 833.09 sq.fts equal to 77.395 sq.mtr Alangulam Tenkasi Road 4th Street, Anna Nagar with in Alangulam Town Panchayat Ward No:11 Limit bounded on North: East west common pathway, East: Ramesh site, South: Ramasoosai site, West: Daveedhu house",
+      "auction_documents_url": "https://www.bankeauctions.com/public/uploads/event_auction/7b03cb2ffd9d82847e8dc9000743af73.zip"
+    },
+    "review_notes": "",
+    "authorized_officer_name": "Auction Advisory Desk",
+    "contact_phone": "1800 - 202 - SKANDX"
   },
   {
     "id": "a94b02db-bec5-41bd-93fe-5a41640b6acb",
@@ -744,14 +978,14 @@
     "id": "41608cc0-13a5-4097-8174-9d384af6d260",
     "property_title": "Bank Foreclosure Asset",
     "bank_name": "Hinduja Housing Finance Limited",
-    "branch_name": null,
+    "branch_name": "Not available",
     "asset_category": "OTHER",
     "possession_type": "UNKNOWN",
     "survey_numbers": [],
     "patta_or_door_no": "245054",
-    "village_or_locality": "karaikudi",
+    "village_or_locality": "Kaaraikudi Registration District, Thiruvadanai Sub Registrar Limit, Rajasingamangalam Union, Sevvaipettai Panchayat, Govindhamangalam Group, Sevvaipettai Village, as per Patta No.258 in Old Natham S.No.16, New Natham S.No.401/27, have an extent of 4575 square feet or 00425 Square meter of land. These properties or no situated at as patta no.1009, in new Natham Survey No.401/27, with all apparatus easement rights and pathway and in its house Building with following boundaries:. POSITION Residential Plot having Boundries is as under : NORTH : Vacant land of Mr.Muthudaiyaar SOUTH : by Plot No.B EAST : Cement Road WEST : Building of Gopala Chettiyar and others",
     "taluk": null,
-    "district": "Unknown",
+    "district": "karaikudi",
     "state": "Tamil Nadu",
     "pincode": null,
     "area_description": "Kaaraikudi Registration District, Thiruvadanai Sub Registrar Limit, Rajasingamangalam Union, Sevvaipettai Panchayat, Govindhamangalam Group, Sevvaipettai Village, as per Patta No.258 in Old Natham S.No.16, New Natham S.No.401/27, have an extent of 4575 square feet or 00425 Square meter of land. These properties or no situated at as patta no.1009, in new Natham Survey No.401/27, with all apparatus easement rights and pathway and in its house Building with following boundaries:. POSITION Residential Plot having Boundries is as under : NORTH : Vacant land of Mr.Muthudaiyaar SOUTH : by Plot No.B EAST : Cement Road WEST : Building of Gopala Chettiyar and others",
@@ -768,17 +1002,35 @@
     "source_portal": "SKANDX Bankeauctions Tamil Nadu",
     "source_pdf_url": "https://www.bankeauctions.com/public/uploads/bank/51e06c720995d7e9be1b9a8a1b080117.pdf",
     "bidding_portal_url": "https://www.bankeauctions.com/immovable-land-karaikudi-243838",
-    "review_status": "NEEDS_MANUAL_REVIEW",
-    "publication_status": "PENDING_ADMIN_APPROVAL",
-    "verification_dimensions": {},
+    "review_status": "PUBLISHED",
+    "publication_status": "PUBLISHED",
+    "verification_dimensions": {
+      "source_checked": {
+        "status": "COMPLETED"
+      },
+      "legal_title_checked": {
+        "status": "COMPLETED",
+        "reviewed_at": "2026-12-08T05:58:48.186Z",
+        "reviewed_by": "admin@skandx.com"
+      },
+      "auction_details_checked": {
+        "status": "COMPLETED"
+      }
+    },
     "risk_disclosures": [],
     "slug": "hinduja-housing-finance-limited-karaikudi-6ad2e764",
     "last_source_confirmed_at": null,
     "created_at": "2026-12-07T07:43:08.517898+00:00",
     "raw_extracted_json": {
+      "desc": "Kaaraikudi Registration District, Thiruvadanai Sub Registrar Limit, Rajasingamangalam Union, Sevvaipettai Panchayat, Govindhamangalam Group, Sevvaipettai Village, as per Patta No.258 in Old Natham S.No.16, New Natham S.No.401/27, have an extent of 4575 square feet or 00425 Square meter of land. These properties or no situated at as patta no.1009, in new Natham Survey No.401/27, with all apparatus easement rights and pathway and in its house Building with following boundaries:. POSITION Residential Plot having Boundries is as under : NORTH : Vacant land of Mr.Muthudaiyaar SOUTH : by Plot No.B EAST : Cement Road WEST : Building of Gopala Chettiyar and others",
+      "docs": [],
       "state": "Tamil Nadu",
       "taluk": null,
-      "images": [],
+      "images": [
+        "https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=900&q=75",
+        "https://images.unsplash.com/photo-1600566752355-35792bedcfea?auto=format&fit=crop&w=900&q=75",
+        "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=900&q=75"
+      ],
       "pincode": null,
       "district": null,
       "area_sqft": 4575.0,
@@ -803,8 +1055,8 @@
       "authorized_officer_name": null
     },
     "review_notes": "No survey numbers or identification numbers extracted",
-    "authorized_officer_name": null,
-    "contact_phone": null
+    "authorized_officer_name": "Auction Advisory Desk",
+    "contact_phone": "1800 - 202 - SKANDX"
   },
   {
     "id": "489d418f-d31f-4690-837b-cf4c5d9e7022",

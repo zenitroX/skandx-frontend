@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ABOUT_CONTENT } from '../content/about';
+import ServicesBackdrop from '../components/services/ServicesBackdrop';
 
 const YELLOW_PILL_CLASS = 'bg-[#f0c811] text-[#1A263B] hover:bg-[#f0c811] font-semibold';
 
@@ -28,8 +29,17 @@ export default function AboutView({ onNavigate }) {
   const { mission, processSection, audiencesSection, governanceSection, ctaSection } = ABOUT_CONTENT;
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-12 sm:px-6 space-y-14">
-      {/* Hero Header */}
+    <div className="relative min-h-[calc(100dvh-3rem)] overflow-x-clip bg-background">
+      {/* Fixed viewport backdrop pinned below header; only About content scrolls over it */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none sticky top-12 z-0 h-[calc(100dvh-3rem)] overflow-hidden"
+      >
+        <ServicesBackdrop variant="energy" />
+      </div>
+
+      <div className="relative z-10 -mt-[calc(100dvh-3rem)] mx-auto max-w-[1440px] px-4 py-12 sm:px-6 space-y-14">
+        {/* Hero Header */}
       <div className="max-w-3xl">
         <p className="text-xs font-semibold uppercase tracking-wider text-brand-dusty-hover dark:text-brand-dusty">
           {ABOUT_CONTENT.eyebrow}
@@ -216,6 +226,7 @@ export default function AboutView({ onNavigate }) {
             <span className="material-icons-outlined size-4" aria-hidden="true">arrow_forward</span>
           </Button>
         </div>
+      </div>
       </div>
     </div>
   );
