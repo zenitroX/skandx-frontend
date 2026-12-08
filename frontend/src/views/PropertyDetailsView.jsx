@@ -1,20 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import {
-  ChevronLeft,
-  ChevronRight,
-  Check,
-  Heart,
-  Share2,
-  MapPin,
-  PhoneCall,
-  MessageSquare,
-  ShieldCheck,
-  Video,
-  FileText,
-  Calendar,
-  AlertTriangle,
-  ExternalLink,
-} from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -24,7 +8,7 @@ import {
   TableCell,
   TableRow,
 } from '@/components/ui/table';
-import PropertyCard from '../components/PropertyCard';
+import PropertyCard, { WishlistOverlayButton, ShareOverlayButton } from '../components/PropertyCard';
 import {
   formatPriceShort,
   formatSqft,
@@ -100,6 +84,15 @@ export default function PropertyDetailsView({
           fullAddress
         );
   const hasExtendedAddress = Boolean(fullAddress && fullAddress !== cleanLocation);
+  const mapQuery = [
+    cleanLocation,
+    property.pincode && !cleanLocation.includes(String(property.pincode)) ? String(property.pincode).trim() : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const mapEmbedUrl = mapQuery
+    ? `https://maps.google.com/maps?q=${encodeURIComponent(mapQuery)}&z=13&output=embed`
+    : null;
   const possessionLabel = formatPossessionLabel(property.possessionType, 'As per notice');
   const reserveNum = Number(property.reserve);
   const hasValidReserve = property.reserve != null && property.reserve !== '' && Number.isFinite(reserveNum);
@@ -136,11 +129,11 @@ export default function PropertyDetailsView({
         <button type="button" onClick={() => onNavigate('home')} className="hover:text-foreground">
           Home
         </button>
-        <ChevronRight className="size-3.5" />
+        <span className="material-icons-outlined size-3.5" aria-hidden="true">chevron_right</span>
         <button type="button" onClick={() => onNavigate('auctions')} className="hover:text-foreground">
           Verified Listings
         </button>
-        <ChevronRight className="size-3.5" />
+        <span className="material-icons-outlined size-3.5" aria-hidden="true">chevron_right</span>
         <span className="text-foreground font-medium truncate max-w-xs sm:max-w-md">
           {property.title}
         </span>
@@ -155,7 +148,7 @@ export default function PropertyDetailsView({
             <div className="flex flex-wrap items-center gap-2">
               {property.verified ? (
                 <Badge variant="outline" className="border-verified-border bg-verified-soft text-verified-foreground rounded">
-                  <Check className="size-3 stroke-[2.5]" />
+                  <span className="material-icons-outlined size-3" aria-hidden="true">check</span>
                   Back-Office Verified
                 </Badge>
               ) : (
@@ -180,29 +173,24 @@ export default function PropertyDetailsView({
                 </h1>
 
                 <p className="inline-flex items-start gap-1.5 text-sm text-muted-foreground">
-                  <MapPin className="size-4 shrink-0 mt-0.5 text-brand-dusty" />
+                  <span className="material-icons-outlined size-4 shrink-0 mt-0.5 text-brand-dusty" aria-hidden="true">room</span>
                   <span className="line-clamp-2">{cleanLocation}</span>
                 </p>
               </div>
 
               <div className="flex items-center gap-2 shrink-0 pt-1">
-                <button
-                  type="button"
-                  onClick={() => onToggleWishlist?.(property.id)}
-                  aria-label={isWishlisted ? 'Remove from saved' : 'Save property'}
-                  aria-pressed={isWishlisted}
-                  className="flex size-9 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-xs transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
-                >
-                  <Heart className={`size-4 ${isWishlisted ? 'fill-destructive text-destructive' : ''}`} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onOpenShare?.(property)}
-                  aria-label="Share listing"
-                  className="flex size-9 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-xs transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
-                >
-                  <Share2 className="size-4" />
-                </button>
+                <WishlistOverlayButton
+                  isWishlisted={isWishlisted}
+                  onToggle={(id) => onToggleWishlist?.(id)}
+                  propertyId={property.id}
+                  hasImage={false}
+                />
+                <ShareOverlayButton
+                  property={property}
+                  onShare={(p) => onOpenShare?.(p)}
+                  hasImage={false}
+                  label="Share listing"
+                />
               </div>
             </div>
           </div>
@@ -263,7 +251,7 @@ export default function PropertyDetailsView({
                       aria-label="Previous photo"
                       className="liquid-glass absolute left-3 top-1/2 -translate-y-1/2 flex size-9 items-center justify-center rounded-full text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <ChevronLeft className="size-4 -translate-x-px" />
+                      <span className="material-icons-outlined size-4 -translate-x-px" aria-hidden="true">chevron_left</span>
                     </button>
                   )}
                   {activeIndex < slides.length - 1 && (
@@ -273,7 +261,7 @@ export default function PropertyDetailsView({
                       aria-label="Next photo"
                       className="liquid-glass absolute right-3 top-1/2 -translate-y-1/2 flex size-9 items-center justify-center rounded-full text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <ChevronRight className="size-4 translate-x-px" />
+                      <span className="material-icons-outlined size-4 translate-x-px" aria-hidden="true">chevron_right</span>
                     </button>
                   )}
                 </>
@@ -298,7 +286,7 @@ export default function PropertyDetailsView({
                   >
                     {slide.type === 'video' ? (
                       <div className="flex h-14 w-full flex-col items-center justify-center gap-0.5 bg-media-surface text-media-text text-[11px] font-medium">
-                        <Video className="size-4" />
+                        <span className="material-icons-outlined size-4" aria-hidden="true">videocam</span>
                         <span>Video</span>
                       </div>
                     ) : (
@@ -393,7 +381,7 @@ export default function PropertyDetailsView({
           <Card className="rounded-lg">
             <CardHeader className="pb-3">
               <CardTitle className="font-serif text-lg font-medium flex items-center gap-2">
-                <ShieldCheck className="size-4 text-verified" />
+                <span className="material-icons-outlined size-4 text-verified" aria-hidden="true">verified_user</span>
                 Notice Summary &amp; Risk Disclosures
               </CardTitle>
             </CardHeader>
@@ -428,7 +416,7 @@ export default function PropertyDetailsView({
               {Array.isArray(property.riskDisclosures) && property.riskDisclosures.length > 0 && (
                 <div className="rounded-md border border-pending-border bg-pending-soft/70 p-3 text-xs text-pending-foreground space-y-1">
                   <p className="font-semibold inline-flex items-center gap-1.5">
-                    <AlertTriangle className="size-3.5 text-pending" />
+                    <span className="material-icons-outlined size-3.5 text-pending" aria-hidden="true">warning_amber</span>
                     Disclosed Conditions
                   </p>
                   <ul className="list-disc pl-4 space-y-0.5">
@@ -461,14 +449,14 @@ export default function PropertyDetailsView({
 
             <CardContent className="pt-4 space-y-3">
               <Button size="lg" className="w-full" onClick={() => onContact?.(property)}>
-                <PhoneCall className="size-4" />
+                <span className="material-icons-outlined size-4" aria-hidden="true">call</span>
                 Contact
               </Button>
 
               <div className="grid grid-cols-1 gap-2">
                 <Button asChild variant="outline" size="sm" className="w-full tabular-nums">
                   <a href="tel:18002027526">
-                    <PhoneCall className="size-3.5" />
+                    <span className="material-icons-outlined size-3.5" aria-hidden="true">call</span>
                     Hotline: 1800 - 202 - SKANDX
                   </a>
                 </Button>
@@ -483,7 +471,7 @@ export default function PropertyDetailsView({
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    <MessageSquare className="size-3.5" />
+                    <span className="material-icons-outlined size-3.5" aria-hidden="true">chat_bubble_outline</span>
                     WhatsApp Advisory Desk
                   </a>
                 </Button>
@@ -491,11 +479,11 @@ export default function PropertyDetailsView({
 
               <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border">
                 <Button variant="ghost" size="sm" onClick={() => onDownloadBrochure?.(property)} className="text-xs">
-                  <FileText className="size-3.5" />
+                  <span className="material-icons-outlined size-3.5" aria-hidden="true">description</span>
                   Sale Notice
                 </Button>
                 <Button variant="ghost" size="sm" onClick={() => onOpenSiteVisit?.(property)} className="text-xs">
-                  <Calendar className="size-3.5" />
+                  <span className="material-icons-outlined size-3.5" aria-hidden="true">calendar_today</span>
                   Site Visit
                 </Button>
               </div>
@@ -508,31 +496,54 @@ export default function PropertyDetailsView({
           </Card>
 
           <Card className="rounded-lg overflow-hidden py-0 gap-0">
-            <div className="relative flex flex-col items-center justify-center gap-2.5 bg-secondary/50 px-5 py-7 text-center">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 opacity-45 [background-image:linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] [background-size:24px_24px]"
-              />
-              <div className="relative flex size-10 items-center justify-center rounded-full border border-border bg-card shadow-xs text-primary">
-                <MapPin className="size-5" />
+            {mapEmbedUrl ? (
+              <div className="relative h-52 w-full bg-secondary/40 overflow-hidden">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 opacity-45 [background-image:linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] [background-size:24px_24px]"
+                />
+                <iframe
+                  title={`Map of ${cleanLocation}`}
+                  src={mapEmbedUrl}
+                  className="relative z-10 h-full w-full border-0 dark:brightness-95"
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                  allowFullScreen
+                />
               </div>
-              <div className="relative space-y-0.5 max-w-full">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  Asset Location
-                </p>
-                <p className="text-xs font-medium text-foreground line-clamp-2">
-                  {cleanLocation}
-                </p>
+            ) : (
+              <div className="relative flex flex-col items-center justify-center gap-2.5 bg-secondary/50 px-5 py-7 text-center">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 opacity-45 [background-image:linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] [background-size:24px_24px]"
+                />
+                <div className="relative flex size-10 items-center justify-center rounded-full border border-border bg-card shadow-xs text-primary">
+                  <span className="material-icons-outlined size-5" aria-hidden="true">room</span>
+                </div>
+                <p className="relative text-xs font-medium text-muted-foreground">Location preview unavailable</p>
               </div>
-            </div>
-            <div className="px-4 py-2.5 border-t border-border bg-card">
+            )}
+            <div className="px-4 py-3 border-t border-border bg-card space-y-2.5">
+              <div className="flex items-start gap-2.5">
+                <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-secondary/50 text-primary">
+                  <span className="material-icons-outlined size-4" aria-hidden="true">room</span>
+                </div>
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Asset Location
+                  </p>
+                  <p className="text-xs font-medium text-foreground line-clamp-2" title={mapQuery || cleanLocation}>
+                    {mapQuery || cleanLocation}
+                  </p>
+                </div>
+              </div>
               <Button asChild variant="outline" size="sm" className="w-full text-xs">
                 <a
-                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cleanLocation)}`}
+                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery || cleanLocation)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  <ExternalLink className="size-3.5" />
+                  <span className="material-icons-outlined size-3.5" aria-hidden="true">open_in_new</span>
                   Open in Google Maps
                 </a>
               </Button>
@@ -550,7 +561,7 @@ export default function PropertyDetailsView({
           </p>
         </div>
         <Button onClick={() => onContact?.(property)} size="sm">
-          <PhoneCall className="size-3.5" />
+          <span className="material-icons-outlined size-3.5" aria-hidden="true">call</span>
           Contact Desk
         </Button>
       </div>
@@ -568,6 +579,7 @@ export default function PropertyDetailsView({
                 property={p}
                 onView={onViewProperty}
                 onContact={onContact}
+                onShare={onOpenShare}
                 isWishlisted={wishlist.includes(p.id)}
                 onToggleWishlist={onToggleWishlist}
               />
