@@ -87,7 +87,7 @@ export default function StaffWorkspace({ onConfirmed, allowAll = false, readOnly
     setSaving(true);
     setReviewStatus('');
     try {
-      await reviewStaffCandidateApi({
+      const result = await reviewStaffCandidateApi({
         candidate_id: selected, operation, fields: draft, location_confirmed: locationConfirmed,
       });
       setCandidates((previous) => previous.filter(({ id }) => id !== selected));
@@ -95,7 +95,7 @@ export default function StaffWorkspace({ onConfirmed, allowAll = false, readOnly
       setReviewStatus(operation === 'confirm' ? 'Sent to Staff Verification.' : 'Candidate dismissed.');
       toast.success(operation === 'confirm' ? 'Sent to Staff Verification' : 'Candidate dismissed');
       if (operation === 'confirm' && onConfirmed) {
-        await onConfirmed().catch(() => {
+        await onConfirmed(result.property_id).catch(() => {
           const message = 'The draft was saved. Reload the page to refresh Staff Verification.';
           setReviewStatus(message);
           toast.info(message);
