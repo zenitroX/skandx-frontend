@@ -18,7 +18,7 @@ import {
   CommandItem,
   CommandList,
 } from '@/components/ui/command';
-import { formatLocation } from '../../data/propertiesData';
+import { getPublishedLocationOptions } from '../../data/propertiesData';
 import { HOME_CONTENT } from '../../content/home';
 
 // TODO: Replace fixed fallback list once backend /api/auctions consistently returns granular asset_category values for all 8 sub-types.
@@ -77,23 +77,7 @@ export default function HeroSearchBar({ properties = [], user = null, loading = 
   const [propertyType, setPropertyType] = useState('');
   const [budget, setBudget] = useState('');
 
-  const locationOptions = useMemo(() => {
-    const seen = new Set();
-    const list = [];
-    (properties || [])
-      .filter((p) => p.verified && p.status === 'PUBLISHED')
-      .forEach((p) => {
-        const clean = formatLocation(p.locality || p.district || '');
-        clean.split(',').forEach((part) => {
-          const val = part.trim();
-          if (val && !seen.has(val.toLowerCase())) {
-            seen.add(val.toLowerCase());
-            list.push(val);
-          }
-        });
-      });
-    return list.sort((a, b) => a.localeCompare(b));
-  }, [properties]);
+  const locationOptions = useMemo(() => getPublishedLocationOptions(properties), [properties]);
 
   const typeOptions = useMemo(() => {
     const fromData = Array.from(

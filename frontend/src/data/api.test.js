@@ -1,7 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mapAuctionItem } from './api.js';
-import { safeHttpUrl, formatLocation, formatCleanLocation, formatPossessionLabel } from './propertiesData.js';
+import { safeHttpUrl, formatLocation, formatCleanLocation, formatPossessionLabel, getPublishedLocationOptions } from './propertiesData.js';
+
+test('homepage location options use published states and districts without address fragments', () => {
+  const published = { publication_status: 'PUBLISHED', state: 'Tamil Nadu' };
+  const properties = [
+    mapAuctionItem({ ...published, district: 'Chennai', village_or_locality: 'Saidapet, East Mada Street' }),
+    mapAuctionItem({ ...published, district: 'chennai', state: 'Tamil  Nadu' }),
+    mapAuctionItem({ ...published, district: 'Unknown' }),
+    mapAuctionItem({ ...published, district: 'Street, Ward 2' }),
+    mapAuctionItem({ district: 'Salem', publication_status: 'PENDING_ADMIN_APPROVAL' }),
+  ];
+  assert.deepEqual(getPublishedLocationOptions(properties), ['Chennai', 'Tamil Nadu']);
+});
 
 test('mapAuctionItem normalizes published property fields and EMD percentage', () => {
   const mapped = mapAuctionItem({

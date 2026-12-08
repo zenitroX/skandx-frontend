@@ -3,12 +3,12 @@ export const HOME_CONTENT = {
     eyebrow: 'SARFAESI Act, 2002 & DRT Bank Auctions',
     headline: 'Institutional discovery for verified Indian bank-auction assets.',
     subtitle:
-      'Search back-office verified bank properties by city, asset category, and reserve budget before bidding on official empanelled portals.',
+      'Search back-office verified bank properties by state or district, asset category, and reserve budget before bidding on official empanelled portals.',
     search: {
-      locationPlaceholder: 'Enter state or city',
-      locationSearchPlaceholder: 'Search state or city...',
+      locationPlaceholder: 'Choose state or district',
+      locationSearchPlaceholder: 'Search state or district...',
       locationEmpty: 'No matching location in active listings.',
-      allLocations: 'All states & cities',
+      allLocations: 'All states and districts',
       propertyTypePlaceholder: 'Property Type',
       allPropertyTypes: 'All Property Types',
       budgetPlaceholder: 'Budget Range',

@@ -64,6 +64,7 @@ export function mapAuctionItem(item, index = 0) {
     possessionType: item.possession_type || 'Physical',
     locality,
     district: item.district || null,
+    state: item.state || null,
     taluk: item.taluk || null,
     pincode: item.pincode || null,
     address: item.address || meta.address || cleanAreaDesc || locality,

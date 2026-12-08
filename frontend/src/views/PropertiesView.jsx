@@ -162,6 +162,7 @@ export default function PropertiesView({
         selectedCities.some(
           (c) =>
             (p.district || '').toLowerCase().includes(c) ||
+            (p.state || '').toLowerCase().includes(c) ||
             (p.locality || '').toLowerCase().includes(c)
         )
       );
