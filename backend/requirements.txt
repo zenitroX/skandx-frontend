@@ -1,6 +1,0 @@
-# SKANDX Backend API Dependencies
-python-dotenv>=1.0.1
-cryptography>=44.0.0
-
-# Testing
-pytest>=8.0.0
