@@ -36,7 +36,7 @@
 .staff-header {
   background: var(--brand-navy-solid);
   color: var(--brand-navy-solid-foreground);
-  border: 1px solid var(--border);
+  border: 0;
   box-shadow: var(--shadow-card);
   padding: clamp(18px, 4vw, 30px);
   border-radius: var(--radius-2xl);
@@ -59,7 +59,8 @@
 .staff-header .btn {
   background: var(--card);
   color: var(--foreground);
-  border: 1px solid var(--border);
+  border: 0;
+  box-shadow: var(--shadow-xs);
 }
 
 .staff-role,
@@ -69,7 +70,7 @@
   gap: 6px;
   padding: 3px 10px;
   border-radius: 9999px;
-  border: 1px solid var(--neutral-border);
+  border: 0;
   background: var(--neutral-soft);
   color: var(--neutral-foreground);
   font-size: 0.75rem;
@@ -86,20 +87,19 @@
   align-items: center;
   gap: 6px;
   color: var(--brand-navy);
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius-md);
   padding: 7px 12px;
   background: var(--card);
   font-size: 0.8125rem;
   font-weight: 500;
   box-shadow: var(--shadow-xs);
-  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  transition: background-color 150ms ease, color 150ms ease;
 }
 
 .staff-nav button:hover,
 .staff-sources a:hover {
   background: var(--surface-hover);
-  border-color: var(--border-strong);
   color: var(--foreground);
 }
 
@@ -114,7 +114,6 @@
 
 .staff-nav button[aria-pressed='true'] {
   background: var(--primary);
-  border-color: var(--primary);
   color: var(--primary-foreground);
   font-weight: 600;
 }
@@ -128,7 +127,7 @@
   min-width: 0;
   background: var(--card);
   color: var(--card-foreground);
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-card);
   padding: clamp(16px, 3vw, 24px);
@@ -147,14 +146,15 @@
 .staff-candidate {
   padding: 12px 14px;
   background: var(--card);
-  border: 1px solid var(--border);
+  border: 0;
+  box-shadow: var(--shadow-xs);
   border-radius: var(--radius-lg);
-  transition: border-color 150ms ease, background-color 150ms ease;
+  transition: background-color 150ms ease, box-shadow 150ms ease;
 }
 
 .staff-candidate:hover {
-  border-color: var(--border-strong);
   background: var(--surface-hover);
+  box-shadow: var(--shadow-card);
 }
 
 .staff-candidate[open] {
@@ -204,18 +204,19 @@
   width: 100%;
   min-width: 0;
   min-height: 40px;
-  background: var(--card);
+  background: var(--secondary);
   color: var(--foreground);
-  border: 1px solid var(--input);
+  border: 0;
   border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xs);
   padding: 8px 10px;
   font: inherit;
   font-weight: 400;
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  transition: background-color 150ms ease, box-shadow 150ms ease;
 }
 
 .staff-desk .form-field :is(input, textarea, select):hover {
-  border-color: var(--border-strong);
+  background: var(--secondary-hover);
 }
 
 .staff-desk textarea {
@@ -231,7 +232,7 @@
 .staff-desk [role='alert'] {
   color: var(--destructive-soft-foreground);
   background: var(--destructive-soft);
-  border: 1px solid var(--destructive-border);
+  border: 0;
   border-radius: var(--radius-md);
   padding: 10px 14px;
   font-size: 0.8125rem;
@@ -240,7 +241,8 @@
 
 .staff-property {
   background: var(--card);
-  border: 1px solid var(--border);
+  border: 0;
+  box-shadow: var(--shadow-card);
   border-radius: var(--radius-xl);
   padding: clamp(12px, 3vw, 20px);
   margin-block: 16px;
@@ -249,7 +251,7 @@
 
 .staff-review {
   background: var(--card-subtle);
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius-lg);
   padding: 12px;
   min-width: 0;
@@ -258,13 +260,11 @@
 .staff-status[data-decision='completed'] {
   color: var(--verified-foreground);
   background: var(--verified-soft);
-  border-color: var(--verified-border);
 }
 
 .staff-status[data-decision='needs_changes'] {
   color: var(--pending-foreground);
   background: var(--pending-soft);
-  border-color: var(--pending-border);
 }
 
 .staff-tab-content:not([hidden]) {
@@ -302,17 +302,16 @@
   text-align: left;
   gap: 12px;
   padding: 11px 13px;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius-md);
   background: var(--card-subtle);
   color: var(--foreground);
   cursor: pointer;
-  transition: background-color 150ms ease, border-color 150ms ease;
+  transition: background-color 150ms ease;
 }
 
 .staff-results button:hover {
   background: var(--surface-hover);
-  border-color: var(--border-strong);
 }
 
 .staff-results button strong {
@@ -337,9 +336,10 @@
 .staff-source-pane,
 .staff-form-pane {
   min-width: 0;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius-lg);
   padding: 16px;
+  box-shadow: var(--shadow-card);
 }
 
 .staff-source-pane {
@@ -361,7 +361,7 @@
 .staff-source-values > div {
   padding: 10px 12px;
   background: var(--card);
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius-md);
 }
 
@@ -416,11 +416,11 @@
 }
 
 .staff-checklist {
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius-lg);
   padding: 12px;
   margin-block: 12px;
-  background: var(--card);
+  background: var(--card-subtle);
 }
 
 .staff-checklist-grid {
@@ -447,22 +447,20 @@
   justify-content: space-between;
   gap: 6px;
   padding: 8px 10px;
-  background: var(--card-subtle);
-  border: 1px solid var(--border);
+  background: var(--card);
+  border: 0;
   border-radius: var(--radius-sm);
   color: var(--foreground);
   cursor: pointer;
-  transition: background-color 150ms ease, border-color 150ms ease;
+  transition: background-color 150ms ease;
 }
 
 .staff-checklist-items button:hover {
   background: var(--surface-hover);
-  border-color: var(--border-strong);
 }
 
 .staff-checklist-items button[aria-pressed='true'] {
   background: var(--brand-navy-soft);
-  border-color: var(--brand-navy-border);
   color: var(--brand-navy);
   font-weight: 600;
 }
@@ -480,7 +478,6 @@
 .staff-status[data-decision='flagged'] {
   color: var(--destructive-soft-foreground);
   background: var(--destructive-soft);
-  border-color: var(--destructive-border);
 }
 
 .staff-location-confirm {
@@ -490,7 +487,7 @@
   gap: 10px;
   padding: 10px 12px;
   border-radius: var(--radius-md);
-  border: 1px solid var(--pending-border);
+  border: 0;
   background: var(--pending-soft);
   color: var(--pending-foreground);
   font-size: 0.8125rem;
@@ -518,13 +515,14 @@
   min-width: 0;
   background: var(--sidebar-bg);
   color: var(--foreground);
-  border-right: 1px solid var(--sidebar-border);
+  border-right: 0;
+  box-shadow: var(--shadow-xs);
 }
 
 .staff-console-top {
   background: var(--card);
   color: var(--foreground);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 0;
 }
 
 .staff-console-brand,
@@ -539,7 +537,7 @@
 
 .staff-console-brand {
   color: var(--brand-navy);
-  border-bottom: 1px solid var(--sidebar-border);
+  border-bottom: 0;
   letter-spacing: -0.01em;
 }
 
@@ -657,7 +655,7 @@
 }
 
 .staff-run-history {
-  border-top: 1px solid var(--border);
+  border-top: 0;
   padding-top: 16px;
   margin-top: 16px;
 }
@@ -677,7 +675,7 @@
 .staff-history-table th,
 .staff-history-table td {
   padding: 10px 12px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 0;
 }
 
 .staff-history-table th {
@@ -690,13 +688,11 @@
 .staff-status[data-decision='running'] {
   background: var(--info-soft);
   color: var(--info-foreground);
-  border-color: var(--info-border);
 }
 
 .staff-status[data-decision='failed'] {
   background: var(--destructive-soft);
   color: var(--destructive-soft-foreground);
-  border-color: var(--destructive-border);
 }
 
 @media (min-width: 1024px) {
@@ -713,7 +709,7 @@
 
   .staff-console-sidebar {
     border-right: 0;
-    border-bottom: 1px solid var(--sidebar-border);
+    border-bottom: 0;
   }
 
   .staff-console-sidebar nav {
@@ -739,22 +735,21 @@
 }
 
 #staff-candidates .staff-nav {
-  border-bottom: 1px solid var(--border);
-  gap: 18px;
+  border-bottom: 0;
+  gap: 8px;
 }
 
 #staff-candidates .staff-nav button {
   border: 0;
-  border-radius: 0;
-  border-bottom: 2px solid transparent;
+  border-radius: var(--radius-md);
   background: transparent;
   box-shadow: none;
-  padding-inline: 0;
+  padding-inline: 12px;
   color: var(--muted-foreground);
 }
 
 #staff-candidates .staff-nav button[aria-pressed='true'] {
-  border-bottom-color: var(--primary);
+  background: var(--brand-navy-soft);
   color: var(--primary);
 }
 

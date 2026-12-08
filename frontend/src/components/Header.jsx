@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -212,6 +212,371 @@ function UserAvatar({ avatarUrl, initials, sizeClass = 'size-6', textClass = 'te
   );
 }
 
+const FLUID_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+const LIQUID_LEAD_SPRING = { stiffness: 420, damping: 24 };
+const LIQUID_TAIL_SPRING = { stiffness: 170, damping: 19 };
+
+function stepSpring(x, v, target, stiffness, damping, dt) {
+  const accel = (target - x) * stiffness - v * damping;
+  const nextV = v + accel * dt;
+  const nextX = x + nextV * dt;
+  return [nextX, nextV];
+}
+
+function useRectObserver(containerRef, measure, onCleanup) {
+  useLayoutEffect(() => {
+    measure(true);
+  }, [measure]);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    const ro =
+      typeof ResizeObserver !== 'undefined' && container
+        ? new ResizeObserver(() => measure(false))
+        : null;
+    if (container && ro) ro.observe(container);
+
+    const onResize = () => measure(false);
+    window.addEventListener('resize', onResize, { passive: true });
+    let mounted = true;
+    document.fonts?.ready?.then(() => {
+      if (mounted) measure(false);
+    });
+    return () => {
+      mounted = false;
+      onCleanup?.();
+      ro?.disconnect();
+      window.removeEventListener('resize', onResize);
+    };
+  }, [containerRef, measure, onCleanup]);
+}
+
+function useLiquidUnderline(containerRef, targetKey, getElement) {
+  const barRef = useRef(null);
+  const [visible, setVisible] = useState(false);
+
+  const physRef = useRef({
+    initialized: false,
+    left: 0,
+    right: 0,
+    vLeft: 0,
+    vRight: 0,
+    targetLeft: 0,
+    targetRight: 0,
+    y: 0,
+    movingRight: true,
+    rafId: 0,
+    lastTime: 0,
+  });
+
+  const applyBarStyles = useCallback((left, right, y, targetWidth) => {
+    const el = barRef.current;
+    if (!el) return;
+    const width = Math.max(4, right - left);
+    const stretchRatio = targetWidth > 0 ? width / targetWidth : 1;
+    // Slight volume-conserving thickness ripple while flowing between nav items
+    const scaleY = Math.min(1.12, Math.max(0.72, Math.pow(stretchRatio, -0.35)));
+    el.style.transform = `translate3d(${left.toFixed(2)}px, ${y.toFixed(1)}px, 0) scaleY(${scaleY.toFixed(3)})`;
+    el.style.width = `${width.toFixed(2)}px`;
+  }, []);
+
+  const stopLoop = useCallback(() => {
+    const p = physRef.current;
+    if (p.rafId) {
+      cancelAnimationFrame(p.rafId);
+      p.rafId = 0;
+    }
+  }, []);
+
+  const startLoop = useCallback(() => {
+    const p = physRef.current;
+    if (p.rafId) return;
+    p.lastTime = performance.now();
+
+    const tick = (now) => {
+      const frameDt = Math.min(0.05, Math.max(0.001, (now - p.lastTime) / 1000));
+      p.lastTime = now;
+
+      const leftCfg = p.movingRight ? LIQUID_TAIL_SPRING : LIQUID_LEAD_SPRING;
+      const rightCfg = p.movingRight ? LIQUID_LEAD_SPRING : LIQUID_TAIL_SPRING;
+
+      let remaining = frameDt;
+      while (remaining > 0.0001) {
+        const dt = Math.min(remaining, 1 / 120);
+        [p.left, p.vLeft] = stepSpring(p.left, p.vLeft, p.targetLeft, leftCfg.stiffness, leftCfg.damping, dt);
+        [p.right, p.vRight] = stepSpring(p.right, p.vRight, p.targetRight, rightCfg.stiffness, rightCfg.damping, dt);
+        remaining -= dt;
+      }
+
+      const settled =
+        Math.abs(p.targetLeft - p.left) < 0.08 &&
+        Math.abs(p.targetRight - p.right) < 0.08 &&
+        Math.abs(p.vLeft) < 0.4 &&
+        Math.abs(p.vRight) < 0.4;
+
+      if (settled) {
+        p.left = p.targetLeft;
+        p.right = p.targetRight;
+        p.vLeft = 0;
+        p.vRight = 0;
+        p.rafId = 0;
+        applyBarStyles(p.left, p.right, p.y, p.targetRight - p.targetLeft);
+        return;
+      }
+
+      applyBarStyles(p.left, p.right, p.y, p.targetRight - p.targetLeft);
+      p.rafId = requestAnimationFrame(tick);
+    };
+
+    p.rafId = requestAnimationFrame(tick);
+  }, [applyBarStyles]);
+
+  const measure = useCallback(
+    (allowAnimate = true) => {
+      const p = physRef.current;
+      const container = containerRef.current;
+      const target = targetKey != null ? getElement(targetKey) : null;
+      if (!container || !target) {
+        stopLoop();
+        p.initialized = false;
+        p.vLeft = 0;
+        p.vRight = 0;
+        setVisible(false);
+        return;
+      }
+
+      const cRect = container.getBoundingClientRect();
+      const tRect = target.getBoundingClientRect();
+      if (cRect.width === 0 || tRect.width === 0) return;
+
+      const nextLeft = Math.round((tRect.left - cRect.left) * 10) / 10;
+      const nextRight = Math.round((tRect.right - cRect.left) * 10) / 10;
+      const nextY = Math.round((tRect.bottom - cRect.top + 1.5) * 10) / 10;
+      const reducedMotion =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      if (!allowAnimate || !p.initialized || reducedMotion) {
+        stopLoop();
+        p.left = nextLeft;
+        p.right = nextRight;
+        p.vLeft = 0;
+        p.vRight = 0;
+        p.targetLeft = nextLeft;
+        p.targetRight = nextRight;
+        p.y = nextY;
+        p.initialized = true;
+        applyBarStyles(p.left, p.right, p.y, nextRight - nextLeft);
+        setVisible(true);
+        return;
+      }
+
+      const curCenter = (p.left + p.right) / 2;
+      const nextCenter = (nextLeft + nextRight) / 2;
+      p.movingRight = nextCenter >= curCenter;
+      p.targetLeft = nextLeft;
+      p.targetRight = nextRight;
+      p.y = nextY;
+      setVisible(true);
+      startLoop();
+    },
+    [containerRef, targetKey, getElement, applyBarStyles, startLoop, stopLoop]
+  );
+
+  useRectObserver(containerRef, measure, stopLoop);
+
+  return { barRef, visible };
+}
+
+function useGlidingRect(containerRef, targetKey, getElement) {
+  const [state, setState] = useState({
+    rect: null,
+    visible: false,
+    animatePosition: false,
+  });
+
+  const measure = useCallback(
+    (allowAnimate = true) => {
+      const container = containerRef.current;
+      const target = targetKey != null ? getElement(targetKey) : null;
+      if (!container || !target) {
+        setState((prev) =>
+          prev.visible ? { ...prev, visible: false, animatePosition: false } : prev
+        );
+        return;
+      }
+
+      const cRect = container.getBoundingClientRect();
+      const tRect = target.getBoundingClientRect();
+      if (cRect.width === 0 || tRect.width === 0) return;
+
+      const nextRect = {
+        left: Math.round((tRect.left - cRect.left) * 10) / 10,
+        top: Math.round((tRect.top - cRect.top) * 10) / 10,
+        bottomOffset: Math.round((tRect.bottom - cRect.top) * 10) / 10,
+        width: Math.round(tRect.width * 10) / 10,
+        height: Math.round(tRect.height * 10) / 10,
+      };
+
+      setState((prev) => ({
+        rect: nextRect,
+        visible: true,
+        animatePosition: Boolean(allowAnimate && prev.visible && prev.rect),
+      }));
+    },
+    [containerRef, targetKey, getElement]
+  );
+
+  useRectObserver(containerRef, measure);
+
+  return state;
+}
+
+function CustomerPrimaryNav({ items, activePage, viewMode, onSelect }) {
+  const navRef = useRef(null);
+  const labelRefs = useRef({});
+
+  const activeItem =
+    viewMode === 'customer'
+      ? items.find(
+          (item) =>
+            activePage === item.id ||
+            (item.id === 'auctions' && activePage === 'properties')
+        )
+      : null;
+  const activeId = activeItem ? activeItem.id : null;
+
+  const getLabelEl = useCallback((id) => labelRefs.current[id] || null, []);
+
+  const activeBar = useLiquidUnderline(navRef, activeId, getLabelEl);
+
+  return (
+    <nav
+      ref={navRef}
+      className="relative hidden md:flex items-center gap-1 ml-auto"
+      aria-label="Primary navigation"
+    >
+      {/* Dual-edge spring liquid active underline */}
+      <span
+        ref={activeBar.barRef}
+        aria-hidden="true"
+        className={`pointer-events-none absolute left-0 top-0 z-20 h-[3px] origin-center rounded-full shadow-[0_2px_10px_rgba(240,200,17,0.5)] will-change-transform transition-opacity duration-200 ${
+          activeBar.visible ? 'opacity-100' : 'opacity-0'
+        }`}
+        style={{
+          background: 'linear-gradient(90deg, #e5b800 0%, #f0c811 50%, #f8d849 100%)',
+        }}
+      />
+
+      {items.map((item) => {
+        const isActive = activeId === item.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => onSelect(item.id)}
+            aria-current={isActive ? 'page' : undefined}
+            className={`relative z-10 rounded-full px-3 py-1.5 text-sm transition-[color,transform] duration-300 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              isActive
+                ? 'text-foreground'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <span
+              ref={(el) => {
+                if (el) labelRefs.current[item.id] = el;
+                else delete labelRefs.current[item.id];
+              }}
+              className="relative inline-grid"
+            >
+              {/* Reserve bold width so active state switches never shift adjacent nav items */}
+              <span aria-hidden="true" className="invisible col-start-1 row-start-1 font-bold select-none">
+                {item.label}
+              </span>
+              <span
+                className={`col-start-1 row-start-1 transition-colors duration-300 ${
+                  isActive ? 'font-bold text-foreground' : 'font-medium'
+                }`}
+              >
+                {item.label}
+              </span>
+            </span>
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
+
+function ViewModeSwitcher({ viewMode, onSetViewMode }) {
+  const containerRef = useRef(null);
+  const btnRefs = useRef({});
+  const getEl = useCallback((mode) => btnRefs.current[mode] || null, []);
+  const thumb = useGlidingRect(containerRef, viewMode, getEl);
+
+  return (
+    <div
+      ref={containerRef}
+      className="relative hidden lg:flex items-center rounded-md bg-secondary/70 p-0.5 text-xs dark:bg-secondary/80"
+    >
+      {thumb.rect && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute left-0 top-0 z-0 will-change-[transform,width]"
+          style={{
+            transform: `translate3d(${thumb.rect.left}px, ${thumb.rect.top}px, 0)`,
+            width: `${thumb.rect.width}px`,
+            height: `${thumb.rect.height}px`,
+            transition: thumb.animatePosition
+              ? `transform 320ms ${FLUID_EASE}, width 320ms ${FLUID_EASE}, background-color 280ms ease`
+              : 'none',
+          }}
+        >
+          <span
+            className={`block size-full rounded shadow-xs transition-colors duration-300 ${
+              viewMode === 'admin' ? 'bg-primary' : 'bg-card'
+            }`}
+          />
+        </span>
+      )}
+      <button
+        ref={(el) => {
+          if (el) btnRefs.current.customer = el;
+          else delete btnRefs.current.customer;
+        }}
+        type="button"
+        onClick={() => onSetViewMode('customer')}
+        aria-pressed={viewMode === 'customer'}
+        className={`relative z-10 rounded px-2 py-1 font-medium transition-colors duration-300 active:scale-[0.97] ${
+          viewMode === 'customer'
+            ? 'text-foreground'
+            : 'text-muted-foreground hover:text-foreground'
+        }`}
+      >
+        Buyer
+      </button>
+      <button
+        ref={(el) => {
+          if (el) btnRefs.current.admin = el;
+          else delete btnRefs.current.admin;
+        }}
+        type="button"
+        onClick={() => onSetViewMode('admin')}
+        aria-pressed={viewMode === 'admin'}
+        className={`relative z-10 inline-flex items-center gap-1 rounded px-2 py-1 font-medium transition-colors duration-300 active:scale-[0.97] ${
+          viewMode === 'admin'
+            ? 'text-primary-foreground'
+            : 'text-muted-foreground hover:text-foreground'
+        }`}
+      >
+        <span className="material-icons-outlined size-3" aria-hidden="true">verified_user</span>
+        Admin
+      </button>
+    </div>
+  );
+}
+
 function BrandWordmark() {
   const name = COMMON_CONTENT.brand.name;
   const splitIdx = Math.max(0, name.length - 1);
@@ -331,57 +696,17 @@ export default function Header({
         </button>
 
         {/* Primary Nav */}
-        <nav className="hidden md:flex items-center gap-1 ml-auto" aria-label="Primary navigation">
-          {customerNavItems.map((item) => {
-            const isActive =
-              viewMode === 'customer' &&
-              (activePage === item.id ||
-                (item.id === 'auctions' && activePage === 'properties'));
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => go(item.id)}
-                className={`rounded-md px-3 py-1.5 text-sm transition-colors ${
-                  isActive
-                    ? 'font-bold text-foreground'
-                    : 'font-medium text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                {item.label}
-              </button>
-            );
-          })}
-        </nav>
+        <CustomerPrimaryNav
+          items={customerNavItems}
+          activePage={activePage}
+          viewMode={viewMode}
+          onSelect={go}
+        />
 
         {/* Actions */}
         <div className="flex items-center gap-2 sm:gap-3">
           {showDevSwitcher && (
-            <div className="hidden lg:flex items-center rounded-md border border-border bg-secondary/60 p-0.5 text-xs">
-              <button
-                type="button"
-                onClick={() => onSetViewMode('customer')}
-                className={`rounded px-2 py-1 font-medium transition-colors ${
-                  viewMode === 'customer'
-                    ? 'bg-card text-foreground border border-border'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                Buyer
-              </button>
-              <button
-                type="button"
-                onClick={() => onSetViewMode('admin')}
-                className={`inline-flex items-center gap-1 rounded px-2 py-1 font-medium transition-colors ${
-                  viewMode === 'admin'
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                <span className="material-icons-outlined size-3" aria-hidden="true">verified_user</span>
-                Admin
-              </button>
-            </div>
+            <ViewModeSwitcher viewMode={viewMode} onSetViewMode={onSetViewMode} />
           )}
 
           {/* Account / Auth */}
@@ -491,13 +816,22 @@ export default function Header({
                       key={item.id}
                       type="button"
                       onClick={() => go(item.id)}
-                      className={`rounded-md px-3 py-2 text-left text-sm font-medium ${
+                      aria-current={isActive ? 'page' : undefined}
+                      className={`rounded-md px-3 py-2 text-left text-sm font-medium transition-colors ${
                         isActive
-                          ? 'bg-secondary text-foreground font-semibold'
-                          : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground'
+                          ? 'text-foreground font-semibold'
+                          : 'text-muted-foreground hover:text-foreground'
                       }`}
                     >
-                      {item.label}
+                      <span className="relative inline-block">
+                        {item.label}
+                        {isActive && (
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-x-0 -bottom-0.5 h-[2px] rounded-full bg-[#f0c811]"
+                          />
+                        )}
+                      </span>
                     </button>
                   );
                 })}

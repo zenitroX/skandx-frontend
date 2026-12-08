@@ -9,6 +9,8 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PhoneInput } from '@/components/ui/phone-input';
+import { isValidPhoneNumber } from '../../lib/phone';
 
 export default function CompleteProfileModal({ isOpen, user, onSave, onClose }) {
   const [city, setCity] = useState(user?.city || '');
@@ -34,7 +36,7 @@ export default function CompleteProfileModal({ isOpen, user, onSave, onClose }) 
       setError('Please enter your city or district.');
       return;
     }
-    if (!trimmedPhone || trimmedPhone.replace(/\D/g, '').length < 7) {
+    if (!isValidPhoneNumber(trimmedPhone)) {
       setError('Please enter a valid phone number.');
       return;
     }
@@ -83,12 +85,10 @@ export default function CompleteProfileModal({ isOpen, user, onSave, onClose }) 
               <span className="material-icons-outlined size-3.5 text-muted-foreground" aria-hidden="true">phone</span>
               Phone Number
             </Label>
-            <Input
+            <PhoneInput
               id="complete-phone"
-              type="tel"
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="+91 98400 00000"
+              onChange={setPhone}
               required
             />
           </div>

@@ -11,21 +11,23 @@ const buttonVariants = cva(
         default:
           "bg-primary text-primary-foreground shadow-xs hover:bg-primary-hover",
         secondary:
-          "border border-border bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary-hover hover:border-border-strong",
+          "border-0 bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary-hover",
         dusty:
           "bg-brand-dusty text-brand-dusty-foreground shadow-xs hover:bg-brand-dusty-hover",
         soft:
-          "border border-brand-navy-border bg-brand-navy-soft text-brand-navy hover:bg-brand-navy-soft/80",
+          "border-0 bg-brand-navy-soft text-brand-navy hover:bg-brand-navy-soft/80",
         outline:
-          "border border-border bg-card text-foreground shadow-xs hover:bg-surface-hover hover:border-border-strong",
+          "border-0 bg-secondary/80 text-foreground shadow-xs hover:bg-secondary dark:bg-secondary/85 dark:hover:bg-secondary-hover",
         ghost:
           "text-foreground hover:bg-secondary hover:text-foreground",
         destructive:
           "bg-destructive-solid text-white shadow-xs hover:bg-destructive-solid-hover focus-visible:ring-destructive/25",
         "destructive-outline":
-          "border border-destructive-border bg-destructive-soft text-destructive hover:bg-destructive-soft/80 focus-visible:ring-destructive/25",
+          "border-0 bg-destructive-soft text-destructive hover:bg-destructive-soft/80 focus-visible:ring-destructive/25",
         amber:
-          "border border-brand-amber-border bg-brand-amber-soft text-brand-amber-foreground hover:bg-brand-amber-soft/80",
+          "border-0 bg-brand-amber-soft text-brand-amber-foreground hover:bg-brand-amber-soft/80",
+        gold:
+          "border-0 bg-[#f0c811] text-[#0F172A] font-semibold shadow-xs hover:bg-[#dfb90d] active:bg-[#d1ac08]",
         link:
           "text-primary underline-offset-4 hover:underline active:translate-y-0",
       },

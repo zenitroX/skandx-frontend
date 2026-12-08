@@ -624,7 +624,10 @@ export default function AdminView({
   };
 
   const adminTextareaClass =
-    'flex w-full rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground shadow-xs transition-[color,border-color,box-shadow] placeholder:text-muted-foreground hover:border-border-strong focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/20 outline-none';
+    'flex w-full rounded-md border-0 bg-secondary/75 px-3 py-2 text-sm text-foreground shadow-xs transition-[color,background-color,box-shadow] placeholder:text-muted-foreground hover:bg-secondary/95 focus-visible:ring-[3px] focus-visible:ring-ring/20 outline-none dark:bg-secondary/80 dark:hover:bg-secondary';
+
+  const adminFilterSelectClass =
+    'flex h-8 w-full rounded-md border-0 bg-secondary/75 px-2.5 text-xs text-foreground shadow-xs transition-[color,background-color,box-shadow] hover:bg-secondary/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-secondary/80 dark:hover:bg-secondary [&>option]:bg-card [&>option]:text-foreground';
 
   const openEditPropertyModal = (prop) => {
     const legalOk = prop.verificationDimensions?.legal_title_checked?.status === 'COMPLETED';
@@ -1111,7 +1114,7 @@ export default function AdminView({
                         </p>
                       </div>
                     ) : (
-                      <div className="divide-y divide-border">
+                      <div className="[&>*:nth-child(even)]:bg-card-subtle/45">
                         {pendingProperties.slice(0, 5).map((p) => {
                           const statusKey = p.status || 'PENDING_REVIEW';
                           return (
@@ -1179,7 +1182,7 @@ export default function AdminView({
                         </p>
                       </div>
                     ) : (
-                      <div className="divide-y divide-border">
+                      <div className="[&>*:nth-child(even)]:bg-card-subtle/45">
                         {publishedProperties.slice(0, 5).map((p) => (
                           <div
                             key={p.id}
@@ -1287,7 +1290,7 @@ export default function AdminView({
                           id="admin-filter-bank"
                           value={adminFilters.bank}
                           onChange={(e) => setAdminFilters((f) => ({ ...f, bank: e.target.value }))}
-                          className="flex h-8 w-full rounded-md border border-input bg-card px-2.5 text-xs text-foreground shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&>option]:bg-card [&>option]:text-foreground"
+                          className={adminFilterSelectClass}
                         >
                           <option value="ALL">All Banks</option>
                           {bankOptions.map((b) => (
@@ -1307,7 +1310,7 @@ export default function AdminView({
                             id="admin-filter-type"
                             value={adminFilters.type}
                             onChange={(e) => setAdminFilters((f) => ({ ...f, type: e.target.value }))}
-                            className="flex h-8 w-full rounded-md border border-input bg-card px-2.5 text-xs text-foreground shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&>option]:bg-card [&>option]:text-foreground"
+                            className={adminFilterSelectClass}
                           >
                             <option value="ALL">All Types</option>
                             <option value="residential">Residential</option>
@@ -1326,7 +1329,7 @@ export default function AdminView({
                             onChange={(e) =>
                               setAdminFilters((f) => ({ ...f, district: e.target.value }))
                             }
-                            className="flex h-8 w-full rounded-md border border-input bg-card px-2.5 text-xs text-foreground shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&>option]:bg-card [&>option]:text-foreground"
+                            className={adminFilterSelectClass}
                           >
                             <option value="ALL">All Districts</option>
                             {districtOptions.map((d) => (
@@ -1349,7 +1352,7 @@ export default function AdminView({
                             onChange={(e) =>
                               setAdminFilters((f) => ({ ...f, budget: e.target.value }))
                             }
-                            className="flex h-8 w-full rounded-md border border-input bg-card px-2.5 text-xs text-foreground shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&>option]:bg-card [&>option]:text-foreground"
+                            className={adminFilterSelectClass}
                           >
                             <option value="ALL">Any Budget</option>
                             <option value="under25">Under ₹25L</option>
@@ -1366,7 +1369,7 @@ export default function AdminView({
                             id="admin-filter-sort"
                             value={adminFilters.sort}
                             onChange={(e) => setAdminFilters((f) => ({ ...f, sort: e.target.value }))}
-                            className="flex h-8 w-full rounded-md border border-input bg-card px-2.5 text-xs text-foreground shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&>option]:bg-card [&>option]:text-foreground"
+                            className={adminFilterSelectClass}
                           >
                             <option value="default">Default Order</option>
                             <option value="scraped-desc">Latest Scraped</option>
