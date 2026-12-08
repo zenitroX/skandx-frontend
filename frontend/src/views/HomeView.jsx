@@ -1,6 +1,5 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, ChevronLeft, ChevronRight, ShieldCheck, Scale, Landmark } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import HeroSearchBar from '../components/home/HeroSearchBar';
 import HeroSkylineBackdrop from '../components/home/HeroSkylineBackdrop';
@@ -14,14 +13,14 @@ import { ABOUT_CONTENT } from '../content/about';
 import { scrollMainToTop } from '../data/propertiesData';
 
 const TRUST_ICON_MAP = {
-  shield: ShieldCheck,
-  scale: Scale,
-  landmark: Landmark,
+  shield: 'verified_user',
+  scale: 'balance',
+  landmark: 'account_balance',
 };
 
 const TRUST_POINTS = HOME_CONTENT.trustPoints.map((tp) => ({
   ...tp,
-  icon: TRUST_ICON_MAP[tp.iconKey] || ShieldCheck,
+  iconName: TRUST_ICON_MAP[tp.iconKey] || 'verified_user',
 }));
 
 export default function HomeView({
@@ -83,23 +82,22 @@ export default function HomeView({
       <section className="border-b border-border bg-background">
         <div className="mx-auto max-w-[1440px] px-4 py-10 sm:px-6">
           <div className="grid gap-5 md:grid-cols-3">
-            {TRUST_POINTS.map((item) => {
-              const Icon = item.icon;
-              return (
-                <div
-                  key={item.title}
-                  className="fintech-card-pastel-blue rounded-md p-5 space-y-2.5"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="fintech-card-pastel-blue-icon inline-flex size-8 shrink-0 items-center justify-center rounded-md">
-                      <Icon className="size-4" />
-                    </div>
-                    <h2 className="text-sm font-semibold text-card-pastel-blue-foreground">{item.title}</h2>
+            {TRUST_POINTS.map((item) => (
+              <div
+                key={item.title}
+                className="fintech-card-pastel-blue rounded-md p-5 space-y-2.5"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="fintech-card-pastel-blue-icon inline-flex size-8 shrink-0 items-center justify-center rounded-md">
+                    <span className="material-icons-outlined size-4" aria-hidden="true">
+                      {item.iconName}
+                    </span>
                   </div>
-                  <p className="text-sm leading-relaxed text-card-pastel-blue-muted">{item.desc}</p>
+                  <h2 className="text-sm font-semibold text-card-pastel-blue-foreground">{item.title}</h2>
                 </div>
-              );
-            })}
+                <p className="text-sm leading-relaxed text-card-pastel-blue-muted">{item.desc}</p>
+              </div>
+            ))}
           </div>
         </div>
       </section>
@@ -127,7 +125,7 @@ export default function HomeView({
             {featured.length > 0 && (
               <Button variant="outline" size="sm" onClick={() => onNavigate('auctions')}>
                 {HOME_CONTENT.featuredInventory.viewAllPrefix} {verifiedListings.length} {HOME_CONTENT.featuredInventory.viewAllSuffix}
-                <ArrowRight className="size-3.5" />
+                <span className="material-icons-outlined size-3.5" aria-hidden="true">arrow_forward</span>
               </Button>
             )}
           </div>
@@ -179,7 +177,7 @@ export default function HomeView({
                 canScrollInventoryLeft ? 'opacity-100 scale-100' : 'opacity-0 scale-90 pointer-events-none'
               }`}
             >
-              <ChevronLeft className="size-4 -translate-x-px" />
+              <span className="material-icons-outlined size-4 -translate-x-px" aria-hidden="true">chevron_left</span>
             </button>
 
             <div
@@ -197,7 +195,7 @@ export default function HomeView({
                 canScrollInventoryRight ? 'opacity-100 scale-100' : 'opacity-0 scale-90 pointer-events-none'
               }`}
             >
-              <ChevronRight className="size-4 translate-x-px" />
+              <span className="material-icons-outlined size-4 translate-x-px" aria-hidden="true">chevron_right</span>
             </button>
             </div>
           )}
@@ -220,7 +218,7 @@ export default function HomeView({
             <div className="pt-1">
               <Button variant="link" size="sm" onClick={() => onNavigate('about')} className="px-0 h-auto text-foreground">
                 Read more about SKANDX
-                <ArrowRight className="size-3.5" />
+                <span className="material-icons-outlined size-3.5" aria-hidden="true">arrow_forward</span>
               </Button>
             </div>
           </div>

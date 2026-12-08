@@ -1,15 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import {
-  Bookmark,
-  Heart,
-  LayoutDashboard,
-  LogOut,
-  MapPin,
-  Phone,
-  PhoneCall,
-  ShieldCheck,
-  User,
-} from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -59,6 +48,7 @@ export default function DashboardView({
   onViewProperty,
   onContact,
   onToggleWishlist,
+  onOpenShare,
   onUpdateProfile,
   onLogout,
   activeTab = 'overview',
@@ -89,26 +79,26 @@ export default function DashboardView({
       id: 'overview',
       label: 'Account Overview',
       description: 'Activity & verification status',
-      icon: LayoutDashboard,
+      icon: 'dashboard',
     },
     {
       id: 'profile',
       label: 'Profile & Preferences',
       description: 'Contact & buyer criteria',
-      icon: User,
+      icon: 'person_outline',
     },
     {
       id: 'saved',
       label: 'Saved Properties',
       description: 'Tracked auction watchlist',
-      icon: Bookmark,
+      icon: 'bookmark_border',
       count: savedProperties.length,
     },
     {
       id: 'support',
       label: 'Advisory Desk',
       description: 'Legal & inspection support',
-      icon: PhoneCall,
+      icon: 'call',
     },
   ];
 
@@ -138,7 +128,6 @@ export default function DashboardView({
           {/* Vertical Navigation */}
           <nav aria-label="Profile navigation" className="space-y-1">
             {navItems.map((item) => {
-              const Icon = item.icon;
               const active = currentTab === item.id;
               return (
                 <button
@@ -152,7 +141,12 @@ export default function DashboardView({
                   }`}
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
-                    <Icon className={`size-4 shrink-0 ${active ? 'text-foreground' : 'text-muted-foreground'}`} />
+                    <span
+                      className={`material-icons-outlined size-4 shrink-0 ${active ? 'text-foreground' : 'text-muted-foreground'}`}
+                      aria-hidden="true"
+                    >
+                      {item.icon}
+                    </span>
                     <span className="truncate">{item.label}</span>
                   </span>
                   {typeof item.count === 'number' && (
@@ -184,13 +178,13 @@ export default function DashboardView({
             <div className="px-1 space-y-1 text-[11px] text-muted-foreground">
               {user?.city && (
                 <p className="flex items-center gap-1.5 truncate">
-                  <MapPin className="size-3 shrink-0" />
+                  <span className="material-icons-outlined size-3 shrink-0" aria-hidden="true">room</span>
                   <span className="truncate">{user.city}</span>
                 </p>
               )}
               {user?.phone && (
                 <p className="flex items-center gap-1.5 tabular-nums truncate">
-                  <Phone className="size-3 shrink-0" />
+                  <span className="material-icons-outlined size-3 shrink-0" aria-hidden="true">phone</span>
                   <span className="truncate">{user.phone}</span>
                 </p>
               )}
@@ -204,7 +198,7 @@ export default function DashboardView({
               onClick={onLogout}
               className="w-full justify-start gap-2 text-xs text-muted-foreground hover:text-foreground"
             >
-              <LogOut className="size-3.5" />
+              <span className="material-icons-outlined size-3.5" aria-hidden="true">logout</span>
               Log out
             </Button>
           )}
@@ -225,7 +219,7 @@ export default function DashboardView({
                   </p>
                 </div>
                 <Badge variant="outline" className="gap-1 text-verified border-verified-border bg-verified-soft shrink-0">
-                  <ShieldCheck className="size-3.5" />
+                  <span className="material-icons-outlined size-3.5" aria-hidden="true">verified_user</span>
                   SARFAESI Bidder
                 </Badge>
               </CardHeader>
@@ -343,6 +337,7 @@ export default function DashboardView({
                       property={p}
                       onView={onViewProperty}
                       onContact={onContact}
+                      onShare={onOpenShare}
                       isWishlisted={true}
                       onToggleWishlist={onToggleWishlist}
                     />
@@ -350,7 +345,7 @@ export default function DashboardView({
                 </div>
               ) : (
                 <Card className="p-10 text-center space-y-3">
-                  <Heart className="mx-auto size-7 text-muted-foreground" />
+                  <span className="material-icons-outlined mx-auto size-7 text-muted-foreground" aria-hidden="true">favorite_border</span>
                   <p className="text-sm font-medium text-foreground">No saved properties yet</p>
                   <p className="text-xs text-muted-foreground">
                     Save any verified auction listing to monitor reserve prices and auction dates here.
@@ -405,7 +400,7 @@ export default function DashboardView({
                 </p>
                 <Button asChild>
                   <a href="tel:18002027526" className="tabular-nums">
-                    <PhoneCall className="size-4" />
+                    <span className="material-icons-outlined size-4" aria-hidden="true">call</span>
                     Call 1800 - 202 - SKANDX
                   </a>
                 </Button>

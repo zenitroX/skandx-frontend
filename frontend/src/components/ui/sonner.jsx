@@ -1,10 +1,3 @@
-import {
-  CircleCheckIcon,
-  InfoIcon,
-  Loader2Icon,
-  OctagonXIcon,
-  TriangleAlertIcon,
-} from "lucide-react";
 import { Toaster as Sonner } from "sonner";
 
 const Toaster = ({ theme = "light", ...props }) => {
@@ -13,11 +6,11 @@ const Toaster = ({ theme = "light", ...props }) => {
       theme={theme}
       className="toaster group"
       icons={{
-        success: <CircleCheckIcon className="size-4 text-verified" />,
-        info: <InfoIcon className="size-4 text-foreground" />,
-        warning: <TriangleAlertIcon className="size-4 text-pending" />,
-        error: <OctagonXIcon className="size-4 text-destructive" />,
-        loading: <Loader2Icon className="size-4 animate-spin" />,
+        success: <span className="material-icons-outlined size-4 text-verified" aria-hidden="true">check_circle_outline</span>,
+        info: <span className="material-icons-outlined size-4 text-foreground" aria-hidden="true">info</span>,
+        warning: <span className="material-icons-outlined size-4 text-pending" aria-hidden="true">warning_amber</span>,
+        error: <span className="material-icons-outlined size-4 text-destructive" aria-hidden="true">cancel</span>,
+        loading: <span className="material-icons-outlined size-4 animate-spin" aria-hidden="true">autorenew</span>,
       }}
       style={{
         "--normal-bg": "var(--popover)",

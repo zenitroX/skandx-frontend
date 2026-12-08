@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { PhoneCall, MessageSquare, CheckCircle2, ShieldAlert } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -137,7 +136,7 @@ export default function ContactModal({
         {submittedData ? (
           <div className="py-6 text-center space-y-3">
             <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-verified-soft text-verified">
-              <CheckCircle2 className="size-6" />
+              <span className="material-icons-outlined size-6" aria-hidden="true">check_circle_outline</span>
             </div>
             <DialogHeader className="text-center sm:text-center">
               <DialogTitle className="font-serif text-xl">Assistance Request Received</DialogTitle>
@@ -164,7 +163,7 @@ export default function ContactModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
               <Button asChild size="lg" className="w-full justify-center tabular-nums">
                 <a href="tel:18002027526">
-                  <PhoneCall className="size-4" />
+                  <span className="material-icons-outlined size-4" aria-hidden="true">call</span>
                   1800 - 202 - SKANDX
                 </a>
               </Button>
@@ -179,7 +178,7 @@ export default function ContactModal({
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  <MessageSquare className="size-4" />
+                  <span className="material-icons-outlined size-4" aria-hidden="true">chat_bubble_outline</span>
                   WhatsApp Chat
                 </a>
               </Button>
@@ -286,7 +285,7 @@ export default function ContactModal({
               {requiresAgreement && (
                 <div className="rounded-md border border-pending-border bg-pending-soft/70 p-3 space-y-2.5 text-xs text-pending-foreground">
                   <div className="flex items-start gap-2">
-                    <ShieldAlert className="size-4 text-pending shrink-0 mt-0.5" />
+                    <span className="material-icons-outlined size-4 text-pending shrink-0 mt-0.5" aria-hidden="true">gpp_maybe</span>
                     <div>
                       <p className="font-semibold">Proposed 5% Service Fee Mandate</p>
                       <p className="text-pending-foreground/90 mt-0.5">

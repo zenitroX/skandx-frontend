@@ -1,38 +1,4 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import {
-  CheckCircle2,
-  Edit3,
-  Eye,
-  EyeOff,
-  FileText,
-  LayoutDashboard,
-  LogOut,
-  RefreshCw,
-  Search,
-  ShieldCheck,
-  SlidersHorizontal,
-  Terminal,
-  Trash2,
-  User,
-  Users,
-  Clock,
-  ExternalLink,
-  X,
-  ChevronLeft,
-  ChevronRight,
-  Image as ImageIcon,
-  Video,
-  MapPin,
-  Building2,
-  Send,
-  Ban,
-  UserPlus,
-  FileCheck2,
-  Landmark,
-  ArrowUpRight,
-  ChevronsUpDown,
-  AlertTriangle,
-} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
@@ -684,35 +650,35 @@ export default function AdminView({
 
   const navItems = isSuperAdmin
     ? [
-        { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+        { id: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
         {
           id: 'verification',
           label: 'Admin Approval',
-          icon: ShieldCheck,
+          icon: 'verified_user',
           count: adminApprovalProperties.length,
           attention: adminApprovalProperties.length > 0,
         },
         {
           id: 'published',
           label: 'Published Properties',
-          icon: CheckCircle2,
+          icon: 'check_circle_outline',
           count: publishedProperties.length,
         },
-        { id: 'leads', label: 'Buyer Leads', icon: Users, count: leads.length },
-        { id: 'team', label: 'Staff & Team', icon: UserPlus },
-        { id: 'scrapers', label: 'Crawler', icon: Terminal, live: hasActiveRun },
+        { id: 'leads', label: 'Buyer Leads', icon: 'group', count: leads.length },
+        { id: 'team', label: 'Staff & Team', icon: 'person_add_alt' },
+        { id: 'scrapers', label: 'Crawler', icon: 'terminal', live: hasActiveRun },
       ]
     : [
-        { id: 'staff-candidates', label: 'Imported Candidates', icon: FileText },
+        { id: 'staff-candidates', label: 'Imported Candidates', icon: 'description' },
         {
           id: 'verification',
           label: 'Staff Verification',
-          icon: FileCheck2,
+          icon: 'fact_check',
           count: staffPendingProperties.length,
           attention: staffPendingProperties.length > 0,
         },
-        { id: 'leads', label: 'Buyer Leads', icon: Users, count: leads.length },
-        { id: 'profile', label: 'My Profile', icon: User },
+        { id: 'leads', label: 'Buyer Leads', icon: 'group', count: leads.length },
+        { id: 'profile', label: 'My Profile', icon: 'person_outline' },
       ];
 
   const kpiCards = [
@@ -725,7 +691,7 @@ export default function AdminView({
           : 'No notices awaiting approval',
       targetTab: 'verification',
       targetQueue: 'admin_approval',
-      icon: ShieldCheck,
+      icon: 'verified_user',
       iconTone:
         adminApprovalProperties.length > 0
           ? 'border-brand-amber-border bg-brand-amber-soft text-brand-amber-foreground'
@@ -737,7 +703,7 @@ export default function AdminView({
       helper: 'In legal & notice verification',
       targetTab: 'verification',
       targetQueue: 'staff_pending',
-      icon: FileCheck2,
+      icon: 'fact_check',
       iconTone: 'border-brand-dusty-border bg-brand-dusty-soft text-indigo-foreground',
     },
     {
@@ -745,7 +711,7 @@ export default function AdminView({
       value: publishedProperties.length,
       helper: 'Active on buyer marketplace',
       targetTab: 'published',
-      icon: CheckCircle2,
+      icon: 'check_circle_outline',
       iconTone: 'border-brand-navy-border bg-brand-navy-soft text-brand-navy',
     },
     {
@@ -753,7 +719,7 @@ export default function AdminView({
       value: leads.length,
       helper: 'Total inquiries & requests',
       targetTab: 'leads',
-      icon: Users,
+      icon: 'group',
       iconTone: 'border-brand-beige-border bg-brand-beige text-brand-beige-foreground',
     },
   ];
@@ -778,7 +744,7 @@ export default function AdminView({
       </div>
       <DropdownMenuSeparator />
       <DropdownMenuItem onClick={() => setActiveTab('profile')} className="gap-2.5 rounded-md py-2">
-        <User className="size-4 text-muted-foreground" />
+        <span className="material-icons-outlined size-4 text-muted-foreground" aria-hidden="true">person_outline</span>
         <span>Profile</span>
       </DropdownMenuItem>
       {onAdminLogout && (
@@ -787,7 +753,7 @@ export default function AdminView({
           onClick={onAdminLogout}
           className="gap-2.5 rounded-md py-2"
         >
-          <LogOut className="size-4" />
+          <span className="material-icons-outlined size-4" aria-hidden="true">logout</span>
           <span>Log out</span>
         </DropdownMenuItem>
       )}
@@ -813,7 +779,7 @@ export default function AdminView({
         <div className="min-w-0">
           {!isSuperAdmin && (
             <div className="staff-console-brand">
-              <Landmark size={20} aria-hidden="true" /> SKANDX
+              <span className="material-icons-outlined size-5" aria-hidden="true">account_balance</span> SKANDX
             </div>
           )}
           <div className="p-3 space-y-2.5">
@@ -837,7 +803,7 @@ export default function AdminView({
                   aria-label="Open customer site"
                   title="Customer Site"
                 >
-                  <ExternalLink className="size-3.5" />
+                  <span className="material-icons-outlined size-3.5" aria-hidden="true">open_in_new</span>
                 </Button>
               )}
               <DropdownMenu>
@@ -857,7 +823,6 @@ export default function AdminView({
 
           <nav className="flex flex-wrap gap-1 lg:flex-col" aria-label="Admin sections">
             {navItems.map((item) => {
-              const Icon = item.icon;
               const active = activeTab === item.id;
               return (
                 <button
@@ -878,8 +843,8 @@ export default function AdminView({
                   }
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
-                    <Icon
-                      className={`size-4 shrink-0 ${
+                    <span
+                      className={`material-icons-outlined size-4 shrink-0 ${
                         isSuperAdmin
                           ? active
                             ? 'text-primary'
@@ -887,7 +852,9 @@ export default function AdminView({
                           : ''
                       }`}
                       aria-hidden="true"
-                    />
+                    >
+                      {item.icon}
+                    </span>
                     <span className="whitespace-nowrap truncate">{item.label}</span>
                   </span>
                   {item.attention && item.count > 0 ? (
@@ -930,7 +897,7 @@ export default function AdminView({
                   : 'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors'
               }
             >
-              <ExternalLink className="size-4 shrink-0 text-brand-dusty-hover" aria-hidden="true" />
+              <span className="material-icons-outlined size-4 shrink-0 text-brand-dusty-hover" aria-hidden="true">open_in_new</span>
               <span>Customer Site</span>
             </button>
           )}
@@ -951,7 +918,7 @@ export default function AdminView({
                     {officerRoleLabel}
                   </p>
                 </div>
-                <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span className="material-icons-outlined size-3.5 shrink-0 text-muted-foreground" aria-hidden="true">unfold_more</span>
               </button>
             </DropdownMenuTrigger>
             {renderProfileDropdownContent('top', 'start')}
@@ -1001,12 +968,12 @@ export default function AdminView({
                     setActiveTab('verification');
                   }}
                 >
-                  <ShieldCheck className="size-3.5" />
+                  <span className="material-icons-outlined size-3.5" aria-hidden="true">verified_user</span>
                   Review Pending ({adminApprovalProperties.length})
                 </Button>
               ) : (
                 <Button variant="outline" size="sm" onClick={() => setActiveTab('published')}>
-                  <CheckCircle2 className="size-3.5 text-verified" />
+                  <span className="material-icons-outlined size-3.5 text-verified" aria-hidden="true">check_circle_outline</span>
                   View Live Listings
                 </Button>
               )}
@@ -1070,9 +1037,7 @@ export default function AdminView({
           {activeTab === 'dashboard' && (
             <div className="space-y-6">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                {kpiCards.map((item) => {
-                  const KpiIcon = item.icon;
-                  return (
+                {kpiCards.map((item) => (
                     <button
                       key={item.label}
                       type="button"
@@ -1089,7 +1054,7 @@ export default function AdminView({
                         <span
                           className={`flex size-8 shrink-0 items-center justify-center rounded-lg border ${item.iconTone}`}
                         >
-                          <KpiIcon className="size-4" aria-hidden="true" />
+                          <span className="material-icons-outlined size-4" aria-hidden="true">{item.icon}</span>
                         </span>
                       </div>
                       <p className="tabular-nums text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
@@ -1099,14 +1064,15 @@ export default function AdminView({
                         <span className="text-[11px] text-muted-foreground truncate">
                           {item.helper}
                         </span>
-                        <ArrowUpRight
-                          className="size-3.5 shrink-0 text-muted-foreground opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary group-hover:opacity-100"
+                        <span
+                          className="material-icons-outlined size-3.5 shrink-0 text-muted-foreground opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary group-hover:opacity-100"
                           aria-hidden="true"
-                        />
+                        >
+                          north_east
+                        </span>
                       </div>
                     </button>
-                  );
-                })}
+                ))}
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -1130,14 +1096,14 @@ export default function AdminView({
                       className="shrink-0 text-brand-dusty-hover hover:text-brand-navy"
                     >
                       View all
-                      <ChevronRight className="size-3.5" />
+                      <span className="material-icons-outlined size-3.5" aria-hidden="true">chevron_right</span>
                     </Button>
                   </div>
                   <CardContent className="p-0">
                     {pendingProperties.length === 0 ? (
                       <div className="flex flex-col items-center justify-center gap-2 py-10 px-4 text-center">
                         <span className="flex size-9 items-center justify-center rounded-full bg-brand-beige text-brand-beige-foreground">
-                          <CheckCircle2 className="size-4" aria-hidden="true" />
+                          <span className="material-icons-outlined size-4" aria-hidden="true">check_circle_outline</span>
                         </span>
                         <p className="text-xs font-medium text-muted-foreground">
                           Verification queue is clear.
@@ -1198,14 +1164,14 @@ export default function AdminView({
                       className="shrink-0 text-brand-dusty-hover hover:text-brand-navy"
                     >
                       View all
-                      <ChevronRight className="size-3.5" />
+                      <span className="material-icons-outlined size-3.5" aria-hidden="true">chevron_right</span>
                     </Button>
                   </div>
                   <CardContent className="p-0">
                     {publishedProperties.length === 0 ? (
                       <div className="flex flex-col items-center justify-center gap-2 py-10 px-4 text-center">
                         <span className="flex size-9 items-center justify-center rounded-full bg-brand-beige text-brand-beige-foreground">
-                          <Building2 className="size-4" aria-hidden="true" />
+                          <span className="material-icons-outlined size-4" aria-hidden="true">apartment</span>
                         </span>
                         <p className="text-xs font-medium text-muted-foreground">
                           No published listings yet.
@@ -1251,7 +1217,7 @@ export default function AdminView({
             <div className="space-y-2.5">
               <div className="relative flex flex-col sm:flex-row sm:items-center gap-2.5">
                 <div className="relative flex-1">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <span className="material-icons-outlined size-4 pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true">search</span>
                   <Input
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
@@ -1265,7 +1231,7 @@ export default function AdminView({
                       aria-label="Clear search"
                       className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
                     >
-                      <X className="size-4" />
+                      <span className="material-icons-outlined size-4" aria-hidden="true">close</span>
                     </button>
                   )}
                 </div>
@@ -1278,7 +1244,7 @@ export default function AdminView({
                     onClick={() => setFilterOpen((prev) => !prev)}
                     className="gap-2"
                   >
-                    <SlidersHorizontal className="size-4" />
+                    <span className="material-icons-outlined size-4" aria-hidden="true">tune</span>
                     <span>Filter</span>
                     {activeFilterCount > 0 && (
                       <span className="rounded-full bg-primary text-primary-foreground px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums">
@@ -1307,7 +1273,7 @@ export default function AdminView({
                             aria-label="Close filter popup"
                             className="rounded p-0.5 text-muted-foreground hover:text-foreground cursor-pointer"
                           >
-                            <X className="size-4" />
+                            <span className="material-icons-outlined size-4" aria-hidden="true">close</span>
                           </button>
                         </div>
                       </div>
@@ -1427,7 +1393,7 @@ export default function AdminView({
                         aria-label="Remove bank filter"
                         className="rounded-full p-0.5 hover:bg-brand-navy-border/40"
                       >
-                        <X className="size-2.5" />
+                        <span className="material-icons-outlined size-2.5" aria-hidden="true">close</span>
                       </button>
                     </Badge>
                   )}
@@ -1440,7 +1406,7 @@ export default function AdminView({
                         aria-label="Remove type filter"
                         className="rounded-full p-0.5 hover:bg-brand-navy-border/40"
                       >
-                        <X className="size-2.5" />
+                        <span className="material-icons-outlined size-2.5" aria-hidden="true">close</span>
                       </button>
                     </Badge>
                   )}
@@ -1453,7 +1419,7 @@ export default function AdminView({
                         aria-label="Remove district filter"
                         className="rounded-full p-0.5 hover:bg-brand-navy-border/40"
                       >
-                        <X className="size-2.5" />
+                        <span className="material-icons-outlined size-2.5" aria-hidden="true">close</span>
                       </button>
                     </Badge>
                   )}
@@ -1466,7 +1432,7 @@ export default function AdminView({
                         aria-label="Remove budget filter"
                         className="rounded-full p-0.5 hover:bg-brand-navy-border/40"
                       >
-                        <X className="size-2.5" />
+                        <span className="material-icons-outlined size-2.5" aria-hidden="true">close</span>
                       </button>
                     </Badge>
                   )}
@@ -1479,7 +1445,7 @@ export default function AdminView({
                         aria-label="Reset sort"
                         className="rounded-full p-0.5 hover:bg-brand-dusty-border/40"
                       >
-                        <X className="size-2.5" />
+                        <span className="material-icons-outlined size-2.5" aria-hidden="true">close</span>
                       </button>
                     </Badge>
                   )}
@@ -1598,12 +1564,12 @@ export default function AdminView({
                           <TableCell className="px-2 max-w-[135px] xl:max-w-[155px] text-xs">
                             {legalOk ? (
                               <Badge variant="verified" className="text-[11px]">
-                                <FileCheck2 className="size-3 shrink-0" />
+                                <span className="material-icons-outlined size-3 shrink-0" aria-hidden="true">fact_check</span>
                                 Legal OK
                               </Badge>
                             ) : (
                               <span className="inline-flex max-w-full items-center gap-1.5 text-muted-foreground">
-                                <Clock className="size-3.5 shrink-0 text-brand-dusty-hover" aria-hidden="true" />
+                                <span className="material-icons-outlined size-3.5 shrink-0 text-brand-dusty-hover" aria-hidden="true">schedule</span>
                                 <span className="truncate">Pending Legal Check</span>
                               </span>
                             )}
@@ -1634,7 +1600,7 @@ export default function AdminView({
                                   onClick={() => handleOpenPdfViewer(prop)}
                                   className="text-brand-dusty-hover hover:text-brand-navy"
                                 >
-                                  <FileText className="size-3.5" />
+                                  <span className="material-icons-outlined size-3.5" aria-hidden="true">description</span>
                                   PDF
                                 </Button>
                               )}
@@ -1643,13 +1609,13 @@ export default function AdminView({
                                 size="xs"
                                 onClick={() => openEditPropertyModal(prop)}
                               >
-                                <Edit3 className="size-3.5" />
+                                <span className="material-icons-outlined size-3.5" aria-hidden="true">edit</span>
                                 Edit
                               </Button>
                               {isSuperAdmin ? (
                                 <>
                                   <Button size="xs" onClick={() => setConfirmVerifyTarget(prop)}>
-                                    <ShieldCheck className="size-3.5" />
+                                    <span className="material-icons-outlined size-3.5" aria-hidden="true">verified_user</span>
                                     Publish
                                   </Button>
                                   <Button
@@ -1658,7 +1624,7 @@ export default function AdminView({
                                     onClick={() => onVerifyProperty?.(prop.id, { status: 'REJECTED' })}
                                     title="Hold / Reject listing"
                                   >
-                                    <Ban className="size-3.5" />
+                                    <span className="material-icons-outlined size-3.5" aria-hidden="true">block</span>
                                     Hold
                                   </Button>
                                   <Button
@@ -1668,7 +1634,7 @@ export default function AdminView({
                                     className="text-destructive hover:bg-destructive-soft hover:text-destructive-soft-foreground"
                                     aria-label="Delete listing"
                                   >
-                                    <Trash2 className="size-3.5" />
+                                    <span className="material-icons-outlined size-3.5" aria-hidden="true">delete_outline</span>
                                   </Button>
                                 </>
                               ) : (
@@ -1681,7 +1647,7 @@ export default function AdminView({
                                       setConfirmStaffTarget(prop);
                                     }}
                                   >
-                                    <Send className="size-3.5" />
+                                    <span className="material-icons-outlined size-3.5" aria-hidden="true">send</span>
                                     Send to Admin
                                   </Button>
                                 )
@@ -1770,7 +1736,7 @@ export default function AdminView({
                               onClick={() => onViewProperty?.(prop.id)}
                               className="text-brand-dusty-hover hover:text-brand-navy"
                             >
-                              <Eye className="size-3.5" />
+                              <span className="material-icons-outlined size-3.5" aria-hidden="true">visibility</span>
                               View
                             </Button>
                             <Button
@@ -1778,7 +1744,7 @@ export default function AdminView({
                               size="xs"
                               onClick={() => openEditPropertyModal(prop)}
                             >
-                              <Edit3 className="size-3.5" />
+                              <span className="material-icons-outlined size-3.5" aria-hidden="true">edit</span>
                               Edit
                             </Button>
                             <Button
@@ -1787,7 +1753,7 @@ export default function AdminView({
                               onClick={() => onVerifyProperty?.(prop.id, { status: 'ARCHIVED' })}
                               title="Hide / Unpublish listing"
                             >
-                              <EyeOff className="size-3.5" />
+                              <span className="material-icons-outlined size-3.5" aria-hidden="true">visibility_off</span>
                               Hide
                             </Button>
                             <Button
@@ -1798,7 +1764,7 @@ export default function AdminView({
                               title="Delete listing"
                               aria-label="Delete listing"
                             >
-                              <Trash2 className="size-3.5" />
+                              <span className="material-icons-outlined size-3.5" aria-hidden="true">delete_outline</span>
                             </Button>
                           </div>
                         </TableCell>
@@ -1906,13 +1872,13 @@ export default function AdminView({
                     <div className="flex flex-wrap items-center gap-2">
                       {onSwitchToCustomer && (
                         <Button variant="outline" size="sm" onClick={onSwitchToCustomer}>
-                          <ExternalLink className="size-3.5 text-brand-dusty-hover" />
+                          <span className="material-icons-outlined size-3.5 text-brand-dusty-hover" aria-hidden="true">open_in_new</span>
                           Customer Site
                         </Button>
                       )}
                       {onAdminLogout && (
                         <Button variant="destructive-outline" size="sm" onClick={onAdminLogout}>
-                          <LogOut className="size-3.5" />
+                          <span className="material-icons-outlined size-3.5" aria-hidden="true">logout</span>
                           Log out
                         </Button>
                       )}
@@ -2040,13 +2006,11 @@ export default function AdminView({
                     </span>
                     <div role="tablist" aria-label="Preview mode" className="inline-flex w-full overflow-x-auto rounded-lg border border-border bg-secondary/80 p-0.5 text-[11px]">
                       {[
-                        { id: 'photos', label: `Photos (${previewImages.length})`, icon: ImageIcon },
-                        { id: 'video', label: 'Video', icon: Video },
-                        { id: 'pdf', label: 'PDF', icon: FileText },
-                        { id: 'docs', label: `Docs (${previewDocs.length})`, icon: FileText },
-                      ].map((t) => {
-                        const TIcon = t.icon;
-                        return (
+                        { id: 'photos', label: `Photos (${previewImages.length})`, icon: 'image' },
+                        { id: 'video', label: 'Video', icon: 'videocam' },
+                        { id: 'pdf', label: 'PDF', icon: 'description' },
+                        { id: 'docs', label: `Docs (${previewDocs.length})`, icon: 'description' },
+                      ].map((t) => (
                           <button
                             key={t.id}
                             type="button"
@@ -2059,11 +2023,10 @@ export default function AdminView({
                                 : 'text-muted-foreground hover:text-foreground'
                             }`}
                           >
-                            <TIcon className="size-3 shrink-0" />
+                            <span className="material-icons-outlined size-3 shrink-0" aria-hidden="true">{t.icon}</span>
                             <span>{t.label}</span>
                           </button>
-                        );
-                      })}
+                      ))}
                     </div>
                   </div>
 
@@ -2090,7 +2053,7 @@ export default function AdminView({
                                   aria-label="Previous preview photo"
                                   className="liquid-glass absolute left-2 top-1/2 -translate-y-1/2 flex size-8 items-center justify-center rounded-full text-foreground"
                                 >
-                                  <ChevronLeft className="size-4" />
+                                  <span className="material-icons-outlined size-4" aria-hidden="true">chevron_left</span>
                                 </button>
                               )}
                               {safeImgIdx < previewImages.length - 1 && (
@@ -2100,7 +2063,7 @@ export default function AdminView({
                                   aria-label="Next preview photo"
                                   className="liquid-glass absolute right-2 top-1/2 -translate-y-1/2 flex size-8 items-center justify-center rounded-full text-foreground"
                                 >
-                                  <ChevronRight className="size-4" />
+                                  <span className="material-icons-outlined size-4" aria-hidden="true">chevron_right</span>
                                 </button>
                               )}
                               <span className="tabular-nums absolute bottom-2 right-2 rounded bg-media-surface/75 px-2 py-0.5 text-[11px] font-medium text-media-text">
@@ -2251,13 +2214,13 @@ export default function AdminView({
 
                     <div className="space-y-1 text-xs text-muted-foreground">
                       <p className="flex items-center gap-1.5">
-                        <MapPin className="size-3.5 shrink-0 text-brand-dusty-hover" />
+                        <span className="material-icons-outlined size-3.5 shrink-0 text-brand-dusty-hover" aria-hidden="true">room</span>
                         <span className="truncate">
                           {formatLocation(editingProperty.locality) || editingProperty.address || 'Location not set'}
                         </span>
                       </p>
                       <p className="flex items-center gap-1.5">
-                        <Building2 className="size-3.5 shrink-0 text-brand-dusty-hover" />
+                        <span className="material-icons-outlined size-3.5 shrink-0 text-brand-dusty-hover" aria-hidden="true">apartment</span>
                         <span className="truncate">
                           {editingProperty.bank || 'Bank not set'}
                           {editingProperty.branch ? ` · ${editingProperty.branch}` : ''}
@@ -2709,7 +2672,7 @@ export default function AdminView({
                 setConfirmStaffTarget(null);
               }}
             >
-              <Send className="size-3.5" />
+              <span className="material-icons-outlined size-3.5" aria-hidden="true">send</span>
               Send to Admin
             </Button>
           </DialogFooter>
@@ -2746,7 +2709,7 @@ export default function AdminView({
                 setActiveTab('published');
               }}
             >
-              <ShieldCheck className="size-3.5" />
+              <span className="material-icons-outlined size-3.5" aria-hidden="true">verified_user</span>
               Confirm &amp; Publish
             </Button>
           </DialogFooter>
@@ -2764,7 +2727,7 @@ export default function AdminView({
             </DialogDescription>
           </DialogHeader>
           <div className="flex items-start gap-2.5 rounded-lg border border-destructive-border bg-destructive-soft px-3.5 py-2.5 text-xs text-destructive-soft-foreground">
-            <AlertTriangle className="size-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <span className="material-icons-outlined size-4 shrink-0 mt-0.5" aria-hidden="true">warning_amber</span>
             <span>This removes the auction notice and all associated verification metadata from the desk.</span>
           </div>
           <DialogFooter>

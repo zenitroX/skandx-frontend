@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { FolderKanban, Mail, RefreshCw, UserPlus, Users } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -100,7 +99,7 @@ export default function TeamTab({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
           <div className="flex items-start gap-3 min-w-0">
             <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg border border-brand-dusty-border bg-brand-dusty-soft text-brand-dusty">
-              <FolderKanban className="size-4" />
+              <span className="material-icons-outlined size-4" aria-hidden="true">folder_open</span>
             </div>
             <div className="min-w-0">
               <h2 className="font-serif text-xl font-medium text-foreground">
@@ -228,7 +227,7 @@ export default function TeamTab({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
           <div className="flex items-start gap-3 min-w-0">
             <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg border border-brand-navy-border bg-brand-navy-soft text-brand-navy">
-              <Users className="size-4" />
+              <span className="material-icons-outlined size-4" aria-hidden="true">group</span>
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
@@ -249,7 +248,12 @@ export default function TeamTab({
             </div>
           </div>
           <Button variant="outline" size="xs" onClick={loadTeamUsers} disabled={loadingTeam}>
-            <RefreshCw className={`size-3.5 ${loadingTeam ? 'animate-spin' : ''}`} />
+            <span
+              className={`material-icons-outlined size-3.5 ${loadingTeam ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            >
+              refresh
+            </span>
             Refresh
           </Button>
         </div>
@@ -348,7 +352,7 @@ export default function TeamTab({
             size="sm"
             className="h-9 w-full sm:col-span-2 xl:col-span-1 xl:w-auto"
           >
-            <UserPlus className="size-3.5" />
+            <span className="material-icons-outlined size-3.5" aria-hidden="true">person_add_alt</span>
             {creatingMember ? 'Adding...' : 'Add Staff'}
           </Button>
         </form>
@@ -398,7 +402,7 @@ export default function TeamTab({
                               aria-label={`Send email invitation to ${u.email}`}
                               onClick={() => inviteStaff(u.email)}
                             >
-                              <Mail className="size-3" />
+                              <span className="material-icons-outlined size-3" aria-hidden="true">mail_outline</span>
                               {inviteState?.pending ? 'Sending…' : 'Send email invitation'}
                             </Button>
                             {inviteState?.message && (

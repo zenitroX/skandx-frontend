@@ -1,6 +1,5 @@
 import React from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowLeft, PhoneCall } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
@@ -34,7 +33,7 @@ export default function CompareView({ properties, onNavigate, onViewProperty, on
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={() => onNavigate('auctions')}>
-          <ArrowLeft className="size-4" />
+          <span className="material-icons-outlined size-4" aria-hidden="true">arrow_back</span>
           Back to Listings
         </Button>
       </div>
@@ -119,7 +118,7 @@ export default function CompareView({ properties, onNavigate, onViewProperty, on
                   {compared.map((p) => (
                     <TableCell key={p.id}>
                       <Button size="sm" onClick={() => onContact(p)}>
-                        <PhoneCall className="size-3.5" />
+                        <span className="material-icons-outlined size-3.5" aria-hidden="true">call</span>
                         Contact
                       </Button>
                     </TableCell>

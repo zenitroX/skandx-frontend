@@ -1,6 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { SlidersHorizontal, RotateCcw, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -52,6 +51,7 @@ export default function PropertiesView({
   properties,
   onViewProperty,
   onContact,
+  onOpenShare,
   wishlist = [],
   onToggleWishlist,
   filters,
@@ -429,7 +429,7 @@ export default function PropertiesView({
 
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center lg:w-[540px] lg:shrink-0">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <span className="material-icons-outlined pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true">search</span>
             <Input
               value={filters.location}
               onChange={(e) => setFilters({ ...filters, location: e.target.value })}
@@ -443,7 +443,7 @@ export default function PropertiesView({
                 aria-label="Clear search"
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
               >
-                <X className="size-4" />
+                <span className="material-icons-outlined size-4" aria-hidden="true">close</span>
               </button>
             )}
           </div>
@@ -452,7 +452,7 @@ export default function PropertiesView({
             <Sheet open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
               <SheetTrigger asChild>
                 <Button variant="outline" size="default" className="lg:hidden">
-                  <SlidersHorizontal className="size-4" />
+                  <span className="material-icons-outlined size-4" aria-hidden="true">tune</span>
                   Filters
                 </Button>
               </SheetTrigger>
@@ -494,7 +494,7 @@ export default function PropertiesView({
             <div className="mb-3 flex items-center justify-between gap-2 shrink-0">
               <h2 className="text-sm font-semibold text-foreground">Filters</h2>
               <Button variant="outline" size="xs" onClick={handleResetFilters} disabled={!hasAnyActiveFilter}>
-                <RotateCcw className="size-3" />
+                <span className="material-icons-outlined size-3" aria-hidden="true">restart_alt</span>
                 Reset
               </Button>
             </div>
@@ -516,7 +516,7 @@ export default function PropertiesView({
                   className="inline-flex items-center gap-1.5 rounded-full border border-brand-navy-border bg-brand-navy-soft px-2.5 py-1 text-xs font-medium text-brand-navy hover:bg-brand-navy-soft/80 cursor-pointer"
                 >
                   <span>Search: {filters.location}</span>
-                  <X className="size-3" />
+                  <span className="material-icons-outlined size-3" aria-hidden="true">close</span>
                 </button>
               )}
               {(filters.cities || []).map((city) => (
@@ -527,7 +527,7 @@ export default function PropertiesView({
                   className="inline-flex items-center gap-1.5 rounded-full border border-brand-navy-border bg-brand-navy-soft px-2.5 py-1 text-xs font-medium text-brand-navy hover:bg-brand-navy-soft/80 cursor-pointer"
                 >
                   <span>District: {city}</span>
-                  <X className="size-3" />
+                  <span className="material-icons-outlined size-3" aria-hidden="true">close</span>
                 </button>
               ))}
               {hasActiveTypesFilter &&
@@ -541,7 +541,7 @@ export default function PropertiesView({
                       className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground hover:bg-surface-hover cursor-pointer"
                     >
                       <span>{label}</span>
-                      <X className="size-3" />
+                      <span className="material-icons-outlined size-3" aria-hidden="true">close</span>
                     </button>
                   );
                 })}
@@ -562,7 +562,7 @@ export default function PropertiesView({
                         ? `₹${(filters.maxBudget / 10000000).toFixed(2).replace(/\.00$/, '')} Cr`
                         : `₹${Math.round(filters.maxBudget / 100000)} L`}
                   </span>
-                  <X className="size-3" />
+                  <span className="material-icons-outlined size-3" aria-hidden="true">close</span>
                 </button>
               )}
               {(filters.banks || []).map((bank) => (
@@ -573,7 +573,7 @@ export default function PropertiesView({
                   className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground hover:bg-surface-hover cursor-pointer"
                 >
                   <span className="max-w-44 truncate">{bank}</span>
-                  <X className="size-3 shrink-0" />
+                  <span className="material-icons-outlined size-3 shrink-0" aria-hidden="true">close</span>
                 </button>
               ))}
               <button
@@ -621,7 +621,7 @@ export default function PropertiesView({
               <p className="text-xs text-muted-foreground">{apiError}</p>
               {onRetry && (
                 <Button variant="outline" size="sm" onClick={onRetry}>
-                  <RotateCcw className="size-3.5" />
+                  <span className="material-icons-outlined size-3.5" aria-hidden="true">restart_alt</span>
                   Retry
                 </Button>
               )}
@@ -661,6 +661,7 @@ export default function PropertiesView({
                         property={property}
                         onView={onViewProperty}
                         onContact={onContact}
+                        onShare={onOpenShare}
                         isWishlisted={wishlist.includes(property.id)}
                         onToggleWishlist={onToggleWishlist}
                       />
@@ -732,7 +733,7 @@ export default function PropertiesView({
                 Broaden your city, reserve budget, or authorizing bank selection.
               </p>
               <Button variant="outline" size="sm" onClick={handleResetFilters}>
-                <RotateCcw className="size-3.5" />
+                <span className="material-icons-outlined size-3.5" aria-hidden="true">restart_alt</span>
                 Reset filters
               </Button>
             </div>

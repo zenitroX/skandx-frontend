@@ -1,5 +1,4 @@
 import React from 'react';
-import { Copy, MessageSquare } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -39,7 +38,7 @@ export default function ShareModal({ isOpen, onClose, property, onCopyLink }) {
           <div className="flex items-center gap-2">
             <Input readOnly value={shareUrl} className="text-xs font-mono" />
             <Button type="button" variant="outline" onClick={handleCopy}>
-              <Copy className="size-4" />
+              <span className="material-icons-outlined size-4" aria-hidden="true">content_copy</span>
               Copy
             </Button>
           </div>
@@ -50,7 +49,7 @@ export default function ShareModal({ isOpen, onClose, property, onCopyLink }) {
               target="_blank"
               rel="noopener noreferrer"
             >
-              <MessageSquare className="size-4" />
+              <span className="material-icons-outlined size-4" aria-hidden="true">chat_bubble_outline</span>
               Share via WhatsApp
             </a>
           </Button>

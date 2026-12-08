@@ -1,5 +1,4 @@
 import React from 'react';
-import { ArrowRight } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ABOUT_CONTENT } from '../content/about';
@@ -37,7 +36,7 @@ export default function AboutView({ onNavigate }) {
       <div className="flex items-center gap-3">
         <Button onClick={() => onNavigate?.('auctions')}>
           {ABOUT_CONTENT.ctaLabel}
-          <ArrowRight className="size-4" />
+          <span className="material-icons-outlined size-4" aria-hidden="true">arrow_forward</span>
         </Button>
       </div>
     </div>

@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -77,7 +76,7 @@ export default function StaffInvite() {
             </span>
           </div>
           <Badge variant="verified" className="text-[11px]">
-            <ShieldCheck className="size-3.5" />
+            <span className="material-icons-outlined size-3.5" aria-hidden="true">verified_user</span>
             Verified Invite
           </Badge>
         </div>
@@ -141,7 +140,7 @@ export default function StaffInvite() {
                 </div>
                 <Button asChild variant="outline" className="w-full">
                   <a href={portal}>
-                    <ArrowLeft className="size-3.5" />
+                    <span className="material-icons-outlined size-3.5" aria-hidden="true">arrow_back</span>
                     Go to staff sign-in
                   </a>
                 </Button>

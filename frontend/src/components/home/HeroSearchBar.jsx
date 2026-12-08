@@ -1,12 +1,4 @@
 import React, { useState, useMemo } from 'react';
-import {
-  MapPin,
-  Home,
-  IndianRupee,
-  ArrowRight,
-  Check,
-  ChevronsUpDown,
-} from 'lucide-react';
 import PropertyCard from '../PropertyCard';
 import PropertyCardSkeleton from '../PropertyCardSkeleton';
 import { Button } from '@/components/ui/button';
@@ -163,12 +155,12 @@ export default function HeroSearchBar({ properties = [], user = null, loading = 
                           className="flex h-10 w-full items-center justify-between gap-2 rounded-lg bg-transparent px-3.5 text-left text-sm transition-colors hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <span className="inline-flex items-center gap-2.5 min-w-0">
-                            <MapPin className="size-4 shrink-0 text-muted-foreground" />
+                            <span className="material-icons-outlined size-4 shrink-0 text-muted-foreground" aria-hidden="true">room</span>
                             <span className={selectedStateOrCity ? 'text-foreground font-medium truncate' : 'text-muted-foreground truncate'}>
                               {selectedStateOrCity || HOME_CONTENT.hero.search.locationPlaceholder}
                             </span>
                           </span>
-                          <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground/70" />
+                          <span className="material-icons-outlined size-3.5 shrink-0 text-muted-foreground/70" aria-hidden="true">unfold_more</span>
                         </button>
                       </PopoverTrigger>
                       <PopoverContent className="w-72 p-0" align="start">
@@ -184,7 +176,7 @@ export default function HeroSearchBar({ properties = [], user = null, loading = 
                                   setLocationOpen(false);
                                 }}
                               >
-                                <Check className={`size-4 ${selectedStateOrCity === '' ? 'opacity-100' : 'opacity-0'}`} />
+                                <span className={`material-icons-outlined size-4 ${selectedStateOrCity === '' ? 'opacity-100' : 'opacity-0'}`} aria-hidden="true">check</span>
                                 {HOME_CONTENT.hero.search.allLocations}
                               </CommandItem>
                               {locationOptions.map((loc) => (
@@ -196,7 +188,7 @@ export default function HeroSearchBar({ properties = [], user = null, loading = 
                                     setLocationOpen(false);
                                   }}
                                 >
-                                  <Check className={`size-4 ${selectedStateOrCity === loc ? 'opacity-100' : 'opacity-0'}`} />
+                                  <span className={`material-icons-outlined size-4 ${selectedStateOrCity === loc ? 'opacity-100' : 'opacity-0'}`} aria-hidden="true">check</span>
                                   {loc}
                                 </CommandItem>
                               ))}
@@ -215,7 +207,7 @@ export default function HeroSearchBar({ properties = [], user = null, loading = 
                         className="h-10 data-[size=default]:h-10 w-full rounded-lg border-0 !bg-transparent px-3.5 text-sm transition-colors hover:!bg-secondary/60 focus:ring-2 focus:ring-ring data-[placeholder]:text-muted-foreground"
                       >
                         <span className="inline-flex items-center gap-2.5 truncate">
-                          <Home className="size-4 shrink-0 text-muted-foreground" />
+                          <span className="material-icons-outlined size-4 shrink-0 text-muted-foreground" aria-hidden="true">home</span>
                           <SelectValue placeholder={HOME_CONTENT.hero.search.propertyTypePlaceholder} />
                         </span>
                       </SelectTrigger>
@@ -238,7 +230,7 @@ export default function HeroSearchBar({ properties = [], user = null, loading = 
                         className="h-10 data-[size=default]:h-10 w-full rounded-lg border-0 !bg-transparent px-3.5 text-sm transition-colors hover:!bg-secondary/60 focus:ring-2 focus:ring-ring data-[placeholder]:text-muted-foreground"
                       >
                         <span className="inline-flex items-center gap-2.5 truncate">
-                          <IndianRupee className="size-4 shrink-0 text-muted-foreground" />
+                          <span className="material-icons-outlined size-4 shrink-0 text-muted-foreground" aria-hidden="true">currency_rupee</span>
                           <SelectValue placeholder={HOME_CONTENT.hero.search.budgetPlaceholder} />
                         </span>
                       </SelectTrigger>
@@ -261,7 +253,7 @@ export default function HeroSearchBar({ properties = [], user = null, loading = 
                       className="h-10 w-full rounded-lg px-6 font-medium transition-all md:w-auto"
                     >
                       <span>{HOME_CONTENT.hero.search.exploreCta}</span>
-                      <ArrowRight className="size-4" />
+                      <span className="material-icons-outlined size-4" aria-hidden="true">arrow_forward</span>
                     </Button>
                   </div>
                 </div>
