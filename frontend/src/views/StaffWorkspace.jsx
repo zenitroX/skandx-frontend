@@ -1,13 +1,4 @@
 import { useEffect, useState } from 'react';
-import {
-  AlertCircle,
-  ArrowLeft,
-  Copy,
-  ExternalLink,
-  FileText,
-  RefreshCw,
-  Search,
-} from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -123,7 +114,7 @@ export default function StaffWorkspace({ onConfirmed, allowAll = false, readOnly
         <div className="staff-section-heading border-b border-border pb-4">
           <div className="flex items-start gap-3 min-w-0">
             <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg border border-brand-navy-border bg-brand-navy-soft text-brand-navy">
-              <FileText className="size-4" />
+              <span className="material-icons-outlined size-4" aria-hidden="true">description</span>
             </div>
             <div className="min-w-0">
               <h2 className="font-serif text-xl font-medium text-foreground">Staff Workspace</h2>
@@ -150,7 +141,7 @@ export default function StaffWorkspace({ onConfirmed, allowAll = false, readOnly
               </SelectContent>
             </Select>
             <Button variant="outline" size="sm" className="h-9" disabled={saving} onClick={() => setRevision((value) => value + 1)}>
-              <RefreshCw className="size-3.5" />
+              <span className="material-icons-outlined size-3.5" aria-hidden="true">refresh</span>
               Refresh
             </Button>
           </div>
@@ -161,7 +152,7 @@ export default function StaffWorkspace({ onConfirmed, allowAll = false, readOnly
             role="alert"
             className="flex items-center gap-2 rounded-lg border border-destructive-border bg-destructive-soft px-3.5 py-2.5 text-xs font-medium text-destructive-soft-foreground"
           >
-            <AlertCircle className="size-4 shrink-0" />
+            <span className="material-icons-outlined size-4 shrink-0" aria-hidden="true">error_outline</span>
             <span>{templateError}</span>
           </div>
         )}
@@ -185,7 +176,7 @@ export default function StaffWorkspace({ onConfirmed, allowAll = false, readOnly
             role="alert"
             className="flex items-center gap-2 rounded-lg border border-destructive-border bg-destructive-soft px-3.5 py-2.5 text-xs font-medium text-destructive-soft-foreground"
           >
-            <AlertCircle className="size-4 shrink-0" />
+            <span className="material-icons-outlined size-4 shrink-0" aria-hidden="true">error_outline</span>
             <span>{error}</span>
           </div>
         )}
@@ -207,7 +198,7 @@ export default function StaffWorkspace({ onConfirmed, allowAll = false, readOnly
           <>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Button variant="outline" size="sm" onClick={() => setSelected(null)}>
-                <ArrowLeft className="size-3.5" />
+                <span className="material-icons-outlined size-3.5" aria-hidden="true">arrow_back</span>
                 Back to candidates
               </Button>
               <div className="flex flex-wrap items-center gap-2">
@@ -245,7 +236,7 @@ export default function StaffWorkspace({ onConfirmed, allowAll = false, readOnly
                     return /^https?:\/\//i.test(href || '') && (
                       <a key={field} href={href} target="_blank" rel="noreferrer">
                         <span>{label}</span>
-                        <ExternalLink className="size-3.5 shrink-0" />
+                        <span className="material-icons-outlined size-3.5 shrink-0" aria-hidden="true">open_in_new</span>
                       </a>
                     );
                   })}
@@ -268,7 +259,7 @@ export default function StaffWorkspace({ onConfirmed, allowAll = false, readOnly
                           aria-label={`Copy ${field}`}
                           className="shrink-0"
                         >
-                          <Copy className="size-3" />
+                          <span className="material-icons-outlined size-3" aria-hidden="true">content_copy</span>
                           Copy
                         </Button>
                       </dd>
@@ -365,7 +356,12 @@ export default function StaffWorkspace({ onConfirmed, allowAll = false, readOnly
                 </button>
               </div>
               <div className="relative w-full sm:max-w-xs">
-                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <span
+                  className="material-icons-outlined pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                >
+                  search
+                </span>
                 <Input
                   className="pl-9 bg-card"
                   aria-label="Filter candidates"

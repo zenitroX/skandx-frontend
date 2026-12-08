@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { ShieldCheck, KeyRound, ArrowLeft, Landmark, Eye, EyeOff } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -74,7 +73,7 @@ export default function AdminLoginView({ onLoginSuccess, onReturnToCustomer }) {
         <div className="flex items-center justify-between gap-2 px-0.5">
           <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
             <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand-navy-solid text-brand-navy-solid-foreground shadow-xs">
-              <Landmark className="size-4" aria-hidden="true" />
+              <span className="material-icons-outlined size-4" aria-hidden="true">account_balance</span>
             </span>
             <span className="font-serif text-xl font-semibold tracking-tight text-foreground whitespace-nowrap">
               skand<span className="text-brand-navy">X</span>
@@ -85,7 +84,7 @@ export default function AdminLoginView({ onLoginSuccess, onReturnToCustomer }) {
             </span>
           </div>
           <Badge variant="verified" className="shrink-0 gap-1 whitespace-nowrap px-2 py-0.5 text-[10px] sm:text-[11px] font-medium">
-            <ShieldCheck className="size-3 sm:size-3.5" aria-hidden="true" />
+            <span className="material-icons-outlined size-3.5" aria-hidden="true">verified_user</span>
             Verified Portal
           </Badge>
         </div>
@@ -153,9 +152,9 @@ export default function AdminLoginView({ onLoginSuccess, onReturnToCustomer }) {
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {showPassword ? (
-                      <EyeOff className="size-4" aria-hidden="true" />
+                      <span className="material-icons-outlined size-4" aria-hidden="true">visibility_off</span>
                     ) : (
-                      <Eye className="size-4" aria-hidden="true" />
+                      <span className="material-icons-outlined size-4" aria-hidden="true">visibility</span>
                     )}
                   </button>
                 </div>
@@ -182,7 +181,7 @@ export default function AdminLoginView({ onLoginSuccess, onReturnToCustomer }) {
                       onClick={() => handleUseDemoCreds('admin')}
                       className="w-full text-xs"
                     >
-                      <KeyRound className="size-3.5 text-brand-dusty-hover" aria-hidden="true" />
+                      <span className="material-icons-outlined size-3.5 text-brand-dusty-hover" aria-hidden="true">vpn_key</span>
                       Demo Admin
                     </Button>
                     <Button
@@ -192,7 +191,7 @@ export default function AdminLoginView({ onLoginSuccess, onReturnToCustomer }) {
                       onClick={() => handleUseDemoCreds('staff')}
                       className="w-full text-xs"
                     >
-                      <KeyRound className="size-3.5 text-brand-dusty-hover" aria-hidden="true" />
+                      <span className="material-icons-outlined size-3.5 text-brand-dusty-hover" aria-hidden="true">vpn_key</span>
                       Demo Staff
                     </Button>
                   </div>
@@ -208,7 +207,7 @@ export default function AdminLoginView({ onLoginSuccess, onReturnToCustomer }) {
                 onClick={onReturnToCustomer}
                 className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-xs font-medium text-muted-foreground transition-colors hover:text-brand-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
               >
-                <ArrowLeft className="size-3.5 shrink-0" aria-hidden="true" />
+                <span className="material-icons-outlined size-3.5 shrink-0" aria-hidden="true">arrow_back</span>
                 Return to customer marketplace
               </button>
               <span className="whitespace-nowrap text-[11px] font-medium text-muted-foreground">

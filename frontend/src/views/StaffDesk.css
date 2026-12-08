@@ -543,7 +543,7 @@
   letter-spacing: -0.01em;
 }
 
-.staff-console-brand svg {
+.staff-console-brand :is(svg, .material-icons-outlined) {
   color: var(--brand-navy);
 }
 
@@ -583,7 +583,7 @@
   font-weight: 600;
 }
 
-.staff-console-sidebar nav :is(a[aria-current], button[aria-pressed='true']) svg {
+.staff-console-sidebar nav :is(a[aria-current], button[aria-pressed='true']) :is(svg, .material-icons-outlined) {
   color: var(--sidebar-item-active-fg);
 }
 

@@ -1,13 +1,4 @@
 import React from 'react';
-import {
-  AlertCircle,
-  AlertTriangle,
-  ExternalLink,
-  Globe,
-  Play,
-  RefreshCw,
-  Terminal,
-} from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -68,7 +59,7 @@ export default function CrawlerTab({
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
           <div className="flex items-start gap-3 min-w-0">
             <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg border border-brand-dusty-border bg-brand-dusty-soft text-brand-dusty">
-              <Globe className="size-4" />
+              <span className="material-icons-outlined size-4" aria-hidden="true">public</span>
             </div>
             <div className="min-w-0">
               <h2 className="font-serif text-lg font-medium text-foreground">
@@ -83,7 +74,7 @@ export default function CrawlerTab({
             <Button asChild variant="outline" size="sm">
               <a href={ZENSCRAPE_URL} target="_blank" rel="noopener noreferrer">
                 Open Zenscrape
-                <ExternalLink className="size-3.5" />
+                <span className="material-icons-outlined size-3.5" aria-hidden="true">open_in_new</span>
               </a>
             </Button>
           )}
@@ -94,7 +85,7 @@ export default function CrawlerTab({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
           <div className="flex items-start gap-3 min-w-0">
             <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg border border-brand-navy-border bg-brand-navy-soft text-brand-navy">
-              <Terminal className="size-4" />
+              <span className="material-icons-outlined size-4" aria-hidden="true">terminal</span>
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
@@ -129,7 +120,7 @@ export default function CrawlerTab({
               </Select>
             )}
             <Button type="button" variant="outline" size="sm" onClick={loadScrapeTemplates}>
-              <RefreshCw className="size-3.5" />
+              <span className="material-icons-outlined size-3.5" aria-hidden="true">refresh</span>
               Refresh templates
             </Button>
             <Button
@@ -137,7 +128,7 @@ export default function CrawlerTab({
               onClick={handleTriggerScrapeClick}
               disabled={!templateCatalog || isScrapingRunning || (directScraper && !manualTemplate)}
             >
-              <Play className="size-3.5" />
+              <span className="material-icons-outlined size-3.5" aria-hidden="true">play_arrow</span>
               {isScrapingRunning ? 'Queueing...' : 'Run Scraper'}
             </Button>
           </div>
@@ -148,14 +139,14 @@ export default function CrawlerTab({
             role="alert"
             className="mx-5 mt-4 flex items-center gap-2 rounded-lg border border-destructive-border bg-destructive-soft px-3.5 py-2.5 text-xs font-medium text-destructive-soft-foreground"
           >
-            <AlertCircle className="size-4 shrink-0" />
+            <span className="material-icons-outlined size-4 shrink-0" aria-hidden="true">error_outline</span>
             <span>{templateError}</span>
           </div>
         )}
 
         {directScraper && !scraperTemplates.length && (
           <div className="mx-5 mt-4 flex items-center gap-2 rounded-lg border border-pending-border bg-pending-soft px-3.5 py-2.5 text-xs font-medium text-pending-foreground">
-            <AlertTriangle className="size-4 shrink-0" />
+            <span className="material-icons-outlined size-4 shrink-0" aria-hidden="true">warning_amber</span>
             <span>
               No templates are available. Create one in Zenscrape with its own schedule disabled.
             </span>
@@ -303,7 +294,12 @@ export default function CrawlerTab({
             </span>
           </div>
           <Button variant="outline" size="xs" onClick={loadScrapeRuns} disabled={loadingRuns}>
-            <RefreshCw className={`size-3 ${loadingRuns ? 'animate-spin' : ''}`} />
+            <span
+              className={`material-icons-outlined size-3 ${loadingRuns ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            >
+              refresh
+            </span>
             Refresh
           </Button>
         </div>

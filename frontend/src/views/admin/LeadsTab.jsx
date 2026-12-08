@@ -1,5 +1,4 @@
 import React from 'react';
-import { Users } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -40,7 +39,7 @@ export default function LeadsTab({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
         <div className="flex items-start gap-3 min-w-0">
           <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg border border-brand-navy-border bg-brand-navy-soft text-brand-navy">
-            <Users className="size-4" />
+            <span className="material-icons-outlined size-4" aria-hidden="true">group</span>
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -90,7 +89,7 @@ export default function LeadsTab({
               <TableCell colSpan={5} className="py-12 text-center">
                 <div className="mx-auto flex max-w-xs flex-col items-center gap-2">
                   <div className="flex size-10 items-center justify-center rounded-full border border-brand-beige-border bg-brand-beige text-brand-beige-foreground">
-                    <Users className="size-4" />
+                    <span className="material-icons-outlined size-4" aria-hidden="true">group</span>
                   </div>
                   <p className="text-sm font-medium text-foreground">
                     No buyer leads match the selected status filter.
