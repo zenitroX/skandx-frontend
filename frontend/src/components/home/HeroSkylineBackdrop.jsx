@@ -1,9 +1,25 @@
 import React, { useEffect, useRef } from 'react';
 
-const LEFT_STOP_FRAME = 150;
+const LEFT_STOP_FRAME = 72;
 const RIGHT_STOP_FRAME = 89;
 const ANIMATION_SPEED = 0.8;
+const SCRUB_SMOOTHNESS = 12;
+const DEFAULT_HERO_HEIGHT = 440;
 let hasPlayedInitialEntrance = false;
+
+function readCombinedScrollTop(mainEl) {
+  if (typeof window === 'undefined') return 0;
+  return Math.max(
+    window.scrollY || 0,
+    document.documentElement?.scrollTop || 0,
+    document.body?.scrollTop || 0,
+    mainEl?.scrollTop || 0
+  );
+}
+
+function clamp01(value) {
+  return Math.min(1, Math.max(0, value));
+}
 
 export default function HeroSkylineBackdrop({ className = '' }) {
   const hostRef = useRef(null);
@@ -18,6 +34,13 @@ export default function HeroSkylineBackdrop({ className = '' }) {
 
     let cancelled = false;
     let isInView = true;
+    let scrollRafId = 0;
+    let lastScrubTime = 0;
+    let hostHeight = hostEl.getBoundingClientRect().height || DEFAULT_HERO_HEIGHT;
+
+    const mainEl =
+      hostEl.closest('#main') ||
+      (typeof document !== 'undefined' ? document.getElementById('main') : null);
 
     const motionQuery =
       typeof window !== 'undefined' && typeof window.matchMedia === 'function'
@@ -41,22 +64,137 @@ export default function HeroSkylineBackdrop({ className = '' }) {
 
     const entries = [];
 
+    const readScrollOffset = () =>
+      readCombinedScrollTop(mainEl) ||
+      Math.max(0, -hostEl.getBoundingClientRect().top);
+
+    const readProgress = () => {
+      const scrubDistance = Math.max(180, Math.round(hostHeight * 0.65));
+      return clamp01(readScrollOffset() / scrubDistance);
+    };
+
+    const stopScrubLoop = () => {
+      if (scrollRafId) {
+        cancelAnimationFrame(scrollRafId);
+        scrollRafId = 0;
+      }
+    };
+
+    const applyEntryFrame = (entry, frame, force = false) => {
+      if (!entry.anim) return;
+      const clamped = Math.min(entry.stopFrame, Math.max(0, frame));
+      if (!force && Math.abs(clamped - entry.renderedFrame) < 0.05) return;
+      entry.renderedFrame = clamped;
+      entry.anim.goToAndStop(clamped, true);
+    };
+
     const lockAtFinalFrame = (entry) => {
       if (!entry.anim) return;
-      entry.done = true;
+      entry.introDone = true;
       entry.anim.loop = false;
-      entry.anim.goToAndStop(entry.stopFrame, true);
-      if (entries.length === specs.length && entries.every((item) => item.done)) {
+      entry.currentFrame = entry.stopFrame;
+      entry.targetFrame = entry.stopFrame;
+      applyEntryFrame(entry, entry.stopFrame, true);
+      if (entries.length === specs.length && entries.every((item) => item.introDone)) {
         hasPlayedInitialEntrance = true;
       }
     };
 
-    const syncPlayback = () => {
-      const lockAll = Boolean(motionQuery?.matches || hasPlayedInitialEntrance);
+    const scrubStep = (now) => {
+      scrollRafId = 0;
+      if (cancelled || motionQuery?.matches) return;
+
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastScrubTime) / 1000));
+      lastScrubTime = now;
+      const alpha = 1 - Math.exp(-SCRUB_SMOOTHNESS * dt);
+
+      let needsNextFrame = false;
+      entries.forEach((entry) => {
+        if (!entry.anim || !entry.introDone) return;
+        const diff = entry.targetFrame - entry.currentFrame;
+        if (Math.abs(diff) <= 0.04) {
+          entry.currentFrame = entry.targetFrame;
+          applyEntryFrame(entry, entry.targetFrame, true);
+          return;
+        }
+        entry.currentFrame += diff * alpha;
+        applyEntryFrame(entry, entry.currentFrame);
+        needsNextFrame = true;
+      });
+
+      if (needsNextFrame) {
+        scrollRafId = requestAnimationFrame(scrubStep);
+      }
+    };
+
+    const scheduleScrubStep = () => {
+      if (!scrollRafId && !cancelled) {
+        lastScrubTime = performance.now();
+        scrollRafId = requestAnimationFrame(scrubStep);
+      }
+    };
+
+    const finishIntroToScrub = (entry) => {
+      if (!entry.anim || entry.introDone) return;
+      entry.introDone = true;
+      entry.anim.loop = false;
+      entry.currentFrame = entry.stopFrame;
+      if (entries.length === specs.length && entries.every((item) => item.introDone)) {
+        hasPlayedInitialEntrance = true;
+      }
+      const progress = readProgress();
+      entry.targetFrame = entry.stopFrame * (1 - progress);
+      if (progress <= 0.001) {
+        entry.currentFrame = entry.stopFrame;
+        applyEntryFrame(entry, entry.stopFrame, true);
+      } else {
+        scheduleScrubStep();
+      }
+    };
+
+    const handleScroll = () => {
+      if (cancelled || motionQuery?.matches || entries.length === 0) return;
+
+      const scrollTop = readScrollOffset();
+      const progress = readProgress();
+
       entries.forEach((entry) => {
         if (!entry.anim) return;
-        if (lockAll || entry.done) {
-          lockAtFinalFrame(entry);
+        if (!entry.introDone) {
+          // Hand off seamlessly from active intro build once the user starts scrolling
+          if (scrollTop <= 6) return;
+          const raw = Number(entry.anim.currentRawFrame);
+          entry.currentFrame = Number.isFinite(raw)
+            ? Math.min(entry.stopFrame, Math.max(0, raw))
+            : entry.stopFrame;
+          entry.introDone = true;
+          entry.anim.pause();
+          hasPlayedInitialEntrance = true;
+        }
+        entry.targetFrame = entry.stopFrame * (1 - progress);
+      });
+
+      if (entries.some((entry) => entry.introDone)) {
+        scheduleScrubStep();
+      }
+    };
+
+    const syncPlayback = () => {
+      if (motionQuery?.matches) {
+        stopScrubLoop();
+        entries.forEach((entry) => lockAtFinalFrame(entry));
+        return;
+      }
+
+      const progress = readProgress();
+      entries.forEach((entry) => {
+        if (!entry.anim) return;
+        if (entry.introDone || hasPlayedInitialEntrance) {
+          entry.introDone = true;
+          entry.anim.pause();
+          entry.targetFrame = entry.stopFrame * (1 - progress);
+          entry.currentFrame = entry.targetFrame;
+          applyEntryFrame(entry, entry.targetFrame, true);
           return;
         }
         if (document.hidden || !isInView) {
@@ -67,18 +205,38 @@ export default function HeroSkylineBackdrop({ className = '' }) {
       });
     };
 
-    let observer = null;
+    let intersectionObserver = null;
     if (typeof IntersectionObserver !== 'undefined') {
-      observer = new IntersectionObserver(
+      intersectionObserver = new IntersectionObserver(
         ([entry]) => {
           isInView = Boolean(entry?.isIntersecting);
-          syncPlayback();
+          if (!motionQuery?.matches && !hasPlayedInitialEntrance) {
+            entries.forEach((item) => {
+              if (!item.anim || item.introDone) return;
+              if (document.hidden || !isInView) item.anim.pause();
+              else item.anim.play();
+            });
+          }
         },
         { threshold: 0.05 }
       );
-      observer.observe(hostEl);
+      intersectionObserver.observe(hostEl);
     }
 
+    let resizeObserver = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(([entry]) => {
+        const nextHeight = entry?.contentRect?.height;
+        if (nextHeight > 0) {
+          hostHeight = nextHeight;
+          handleScroll();
+        }
+      });
+      resizeObserver.observe(hostEl);
+    }
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    document.addEventListener('scroll', handleScroll, { capture: true, passive: true });
     document.addEventListener('visibilitychange', syncPlayback);
     if (motionQuery) {
       if (typeof motionQuery.addEventListener === 'function') {
@@ -104,7 +262,10 @@ export default function HeroSkylineBackdrop({ className = '' }) {
           const entry = {
             anim: null,
             stopFrame: spec.stopFrame,
-            done: false,
+            introDone: false,
+            currentFrame: 0,
+            targetFrame: spec.stopFrame,
+            renderedFrame: -1,
             onEnterFrame: null,
             onComplete: null,
           };
@@ -124,21 +285,27 @@ export default function HeroSkylineBackdrop({ className = '' }) {
 
           entry.anim = anim;
           entry.onEnterFrame = () => {
-            if (!entry.anim || entry.done) return;
+            if (!entry.anim || entry.introDone) return;
             if (entry.anim.currentRawFrame >= entry.stopFrame) {
-              lockAtFinalFrame(entry);
+              finishIntroToScrub(entry);
             }
           };
           entry.onComplete = () => {
-            lockAtFinalFrame(entry);
+            finishIntroToScrub(entry);
           };
 
           anim.addEventListener('enterFrame', entry.onEnterFrame);
           anim.addEventListener('complete', entry.onComplete);
           entries.push(entry);
 
-          if (motionQuery?.matches || hasPlayedInitialEntrance) {
+          if (motionQuery?.matches) {
             lockAtFinalFrame(entry);
+          } else if (hasPlayedInitialEntrance || readScrollOffset() > 6) {
+            const initialFrame = entry.stopFrame * (1 - readProgress());
+            entry.introDone = true;
+            entry.currentFrame = initialFrame;
+            entry.targetFrame = initialFrame;
+            applyEntryFrame(entry, initialFrame, true);
           } else if (!document.hidden && isInView) {
             anim.goToAndPlay(0, true);
           } else {
@@ -152,7 +319,11 @@ export default function HeroSkylineBackdrop({ className = '' }) {
 
     return () => {
       cancelled = true;
-      observer?.disconnect();
+      stopScrubLoop();
+      intersectionObserver?.disconnect();
+      resizeObserver?.disconnect();
+      window.removeEventListener('scroll', handleScroll);
+      document.removeEventListener('scroll', handleScroll, { capture: true });
       document.removeEventListener('visibilitychange', syncPlayback);
       if (motionQuery) {
         if (typeof motionQuery.removeEventListener === 'function') {
