@@ -46,11 +46,11 @@ export default function ServicesView({ onOpenAuth, onNavigate }) {
                 key={s.title}
                 className={`flex ${isRight ? 'md:justify-end' : 'md:justify-start'}`}
               >
-                <article className="w-full md:w-[68%] lg:w-[54%] flex flex-col rounded-2xl border-0 bg-white/55 p-6 sm:p-7 backdrop-blur-xl backdrop-saturate-150 shadow-[0_8px_32px_rgba(26,50,99,0.06)] transition-[background-color,box-shadow] duration-200 hover:bg-white/65 hover:shadow-[0_12px_36px_rgba(26,50,99,0.10)] dark:bg-slate-900/55 dark:shadow-[0_8px_32px_rgba(0,0,0,0.32)] dark:hover:bg-slate-900/65">
+                <article className="fintech-glass-card w-full md:w-[68%] lg:w-[54%] flex flex-col p-6 sm:p-7">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border-0 bg-brand-navy-soft/85 text-brand-navy">
-                        <span className="material-icons-outlined size-4" aria-hidden="true">
+                      <div className="inline-flex shrink-0 items-center justify-center text-brand-navy">
+                        <span className="material-icons-outlined size-7" aria-hidden="true">
                           {iconName}
                         </span>
                       </div>
@@ -74,7 +74,7 @@ export default function ServicesView({ onOpenAuth, onNavigate }) {
                       {s.details.map((detail) => (
                         <li key={detail} className="flex items-start gap-2 leading-snug">
                           <span
-                            className="material-icons-outlined size-3.5 text-brand-navy shrink-0 mt-0.5"
+                            className="material-icons-outlined size-3.5 text-[#f0c811] shrink-0 mt-0.5"
                             aria-hidden="true"
                           >
                             check_circle_outline
@@ -89,7 +89,7 @@ export default function ServicesView({ onOpenAuth, onNavigate }) {
                     <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs font-medium text-foreground/85">
                       {s.deliverable && (
                         <span className="inline-flex items-center gap-1.5 text-foreground/90">
-                          <span className="material-icons-outlined size-3 text-brand-dusty-hover dark:text-brand-dusty" aria-hidden="true">
+                          <span className="material-icons-outlined size-3 text-black dark:text-white" aria-hidden="true">
                             description
                           </span>
                           Deliverable: {s.deliverable}
@@ -97,7 +97,7 @@ export default function ServicesView({ onOpenAuth, onNavigate }) {
                       )}
                       {s.timeline && (
                         <span className="inline-flex items-center gap-1.5">
-                          <span className="material-icons-outlined size-3 text-brand-dusty-hover dark:text-brand-dusty" aria-hidden="true">
+                          <span className="material-icons-outlined size-3 text-black dark:text-white" aria-hidden="true">
                             schedule
                           </span>
                           {s.timeline}

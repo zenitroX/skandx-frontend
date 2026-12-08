@@ -375,7 +375,7 @@ export default function PropertyCard({
         </Button>
         <Button
           type="button"
-          variant="outline"
+          variant="gold"
           size="sm"
           className="px-4"
           onClick={(e) => {

@@ -3,18 +3,20 @@ import { cva } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const cardVariants = cva(
-  "flex flex-col gap-6 rounded-xl border border-border py-6 text-card-foreground",
+  "flex flex-col gap-6 rounded-xl border-0 py-6 text-card-foreground",
   {
     variants: {
       variant: {
         default: "bg-card shadow-[var(--shadow-card)]",
         interactive:
-          "bg-card shadow-[var(--shadow-card)] transition-[border-color,box-shadow,background-color] duration-150 hover:border-border-strong hover:shadow-[var(--shadow-card-hover)]",
+          "bg-card shadow-[var(--shadow-card)] transition-[box-shadow,background-color] duration-150 hover:shadow-[var(--shadow-card-hover)]",
         subtle: "bg-card-subtle",
         beige:
-          "border-brand-beige-border bg-brand-beige text-brand-beige-foreground",
+          "bg-brand-beige text-brand-beige-foreground",
         pastelBlue:
-          "border-card-pastel-blue-border bg-card-pastel-blue text-card-pastel-blue-foreground shadow-[var(--shadow-card)] [&_[data-slot=card-title]]:text-card-pastel-blue-foreground [&_[data-slot=card-description]]:text-card-pastel-blue-muted",
+          "bg-card-pastel-blue text-card-pastel-blue-foreground shadow-[var(--shadow-card)] [&_[data-slot=card-title]]:text-card-pastel-blue-foreground [&_[data-slot=card-description]]:text-card-pastel-blue-muted",
+        glass:
+          "fintech-glass-card rounded-2xl text-foreground",
         flat: "bg-card",
       },
     },

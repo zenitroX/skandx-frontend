@@ -9,6 +9,9 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PasswordInput } from '@/components/ui/password-input';
+import { PhoneInput } from '@/components/ui/phone-input';
+import { isValidPhoneNumber } from '../../lib/phone';
 import { supabase } from '../../lib/supabaseClient';
 
 export default function AuthModal({ isOpen, onClose, initialMode = 'login', onLogin }) {
@@ -86,7 +89,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onLo
         setError('Please enter your full name.');
         return;
       }
-      if (!trimmedPhone || trimmedPhone.replace(/\D/g, '').length < 7) {
+      if (!isValidPhoneNumber(trimmedPhone)) {
         setError('Please enter a valid mobile number.');
         return;
       }
@@ -229,12 +232,10 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onLo
           {mode === 'register' && (
             <div className="space-y-1.5">
               <Label htmlFor="auth-phone">Mobile Number</Label>
-              <Input
+              <PhoneInput
                 id="auth-phone"
-                type="tel"
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="+91 98400 00000"
+                onChange={setPhone}
                 required
               />
             </div>
@@ -243,9 +244,10 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onLo
           {mode !== 'reset' && (
             <div className="space-y-1.5">
               <Label htmlFor="auth-password">Password</Label>
-              <Input
+              <PasswordInput
                 id="auth-password"
-                type="password"
+                resetKey={`${isOpen}-${mode}`}
+                autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Minimum 6 characters"

@@ -85,17 +85,18 @@ export default function HomeView({
             {TRUST_POINTS.map((item) => (
               <div
                 key={item.title}
-                className="fintech-card-pastel-blue rounded-md p-5 space-y-2.5"
+                className="fintech-glass-card p-5 sm:p-6 space-y-2.5"
               >
-                <div className="flex items-center gap-3">
-                  <div className="fintech-card-pastel-blue-icon inline-flex size-8 shrink-0 items-center justify-center rounded-md">
-                    <span className="material-icons-outlined size-4" aria-hidden="true">
-                      {item.iconName}
-                    </span>
-                  </div>
-                  <h2 className="text-sm font-semibold text-card-pastel-blue-foreground">{item.title}</h2>
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className="material-icons-outlined size-6 shrink-0 text-brand-navy"
+                    aria-hidden="true"
+                  >
+                    {item.iconName}
+                  </span>
+                  <h2 className="text-sm font-semibold text-foreground">{item.title}</h2>
                 </div>
-                <p className="text-sm leading-relaxed text-card-pastel-blue-muted">{item.desc}</p>
+                <p className="text-sm leading-relaxed text-foreground/80">{item.desc}</p>
               </div>
             ))}
           </div>
@@ -216,8 +217,13 @@ export default function HomeView({
               {ABOUT_CONTENT.subtitle}
             </p>
             <div className="pt-1">
-              <Button variant="link" size="sm" onClick={() => onNavigate('about')} className="px-0 h-auto text-foreground">
-                Read more about SKANDX
+              <Button
+                variant="link"
+                size="sm"
+                onClick={() => onNavigate('about')}
+                className="group px-0 h-auto text-foreground hover:no-underline"
+              >
+                <span className="underline-offset-4 group-hover:underline">Read more about SKANDX</span>
                 <span className="material-icons-outlined size-3.5" aria-hidden="true">arrow_forward</span>
               </Button>
             </div>
@@ -225,9 +231,9 @@ export default function HomeView({
 
           <div className="grid gap-4 sm:grid-cols-3">
             {ABOUT_CONTENT.principles.map((p) => (
-              <div key={p.title} className="fintech-card-pastel-blue rounded-lg p-4 space-y-1.5">
-                <h3 className="text-sm font-semibold text-card-pastel-blue-foreground">{p.title}</h3>
-                <p className="text-xs leading-relaxed text-card-pastel-blue-muted">{p.desc}</p>
+              <div key={p.title} className="fintech-glass-card p-5 space-y-2">
+                <h3 className="text-sm font-semibold text-foreground">{p.title}</h3>
+                <p className="text-xs leading-relaxed text-foreground/80">{p.desc}</p>
               </div>
             ))}
           </div>
