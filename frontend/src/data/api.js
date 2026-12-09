@@ -37,11 +37,14 @@ export function mapAuctionItem(item, index = 0) {
   const locality = localityParts.length > 0 ? localityParts.join(', ') : 'Tamil Nadu';
 
   const meta = item.metadata || item.raw_extracted_json || {};
-  const images = Array.isArray(item.images) && item.images.length > 0
+  // Real photos only (scraper `images` column, then raw/metadata). Placeholders are display-only.
+  const sourceImages = Array.isArray(item.images) && item.images.length > 0
     ? item.images
-    : (Array.isArray(meta.images) && meta.images.length > 0
-        ? meta.images
-        : [GALLERY_POOL[index % GALLERY_POOL.length], GALLERY_POOL[(index + 1) % GALLERY_POOL.length], GALLERY_POOL[0]]);
+    : (Array.isArray(meta.images) && meta.images.length > 0 ? meta.images : []);
+  const hasPlaceholderImages = sourceImages.length === 0;
+  const images = hasPlaceholderImages
+    ? [GALLERY_POOL[index % GALLERY_POOL.length], GALLERY_POOL[(index + 1) % GALLERY_POOL.length], GALLERY_POOL[0]]
+    : sourceImages;
 
   const rawAreaDesc = String(item.area_description || '').trim();
   const isPureAreaMeasure = /^[\d,.]+\s*(sq\.?\s*ft|sq\.?\s*feet|sqft|sq\.?\s*m|sqm|acres?|cents?|grounds?)\.?$/i.test(rawAreaDesc);
@@ -103,6 +106,8 @@ export function mapAuctionItem(item, index = 0) {
     createdAt: item.created_at || item.scraped_at || null,
     verifiedDate: item.created_at ? new Date(item.created_at).toLocaleDateString('en-IN') : 'Not yet confirmed',
     images,
+    sourceImages,
+    hasPlaceholderImages,
     desc: item.desc || meta.desc || cleanAreaDesc || `SARFAESI bank auction notice for ${item.property_title || 'Bank Foreclosure Asset'} in ${formatLocation(locality) || locality} issued by ${item.bank_name || 'authorized bank'}. Review verification status and risk disclosures before participating.`,
     isLiveApi: true,
     sourcePortal: item.source_portal || null,

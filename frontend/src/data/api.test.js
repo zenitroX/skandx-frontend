@@ -50,6 +50,19 @@ test('mapAuctionItem marks unpublished items as unverified with fallback gallery
   assert.equal(mapped.status, 'PENDING_REVIEW');
   assert.equal(mapped.type, 'residential');
   assert.equal(mapped.images.length, 3);
+  assert.deepEqual(mapped.sourceImages, []);
+  assert.equal(mapped.hasPlaceholderImages, true);
+});
+
+test('mapAuctionItem prefers scraped images column over raw metadata', () => {
+  const mapped = mapAuctionItem({
+    id: 'p-100',
+    images: ['https://cdn.example/a.jpg'],
+    raw_extracted_json: { images: ['https://portal.example/orig.jpg'] },
+  });
+  assert.deepEqual(mapped.images, ['https://cdn.example/a.jpg']);
+  assert.deepEqual(mapped.sourceImages, ['https://cdn.example/a.jpg']);
+  assert.equal(mapped.hasPlaceholderImages, false);
 });
 
 test('new staff drafts remain in Staff Verification until submitted to admin', () => {
