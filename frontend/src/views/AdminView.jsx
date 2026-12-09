@@ -609,11 +609,16 @@ export default function AdminView({
     const legalOk = prop.verificationDimensions?.legal_title_checked?.status === 'COMPLETED';
     setPreviewTab('photos');
     setPreviewImgIdx(0);
+    const realImages = Array.isArray(prop.sourceImages)
+      ? prop.sourceImages
+      : (Array.isArray(prop.images) && !prop.hasPlaceholderImages ? prop.images : []);
     const initial = {
       ...prop,
       possessionType: normalizePossessionType(prop.possessionType) || 'PHYSICAL',
       reviewNotes: prop.reviewNotes || '',
-      imagesText: Array.isArray(prop.images) ? prop.images.join('\n') : '',
+      // Edit only real photos; never persist the display-only placeholder gallery.
+      images: realImages,
+      imagesText: realImages.join('\n'),
       docsText: Array.isArray(prop.docs) ? prop.docs.join('\n') : '',
     };
     setEditingProperty({
