@@ -83,6 +83,13 @@ def test_prepare_skandx_draft_contract_and_skips_missing_reserve():
     assert prepare_skandx_draft({"bank_name": "SBI", "reserve_price_inr": 0}) is None
     assert prepare_skandx_draft({"bank_name": "SBI", "reserve_price_inr": None}) is None
     assert prepare_skandx_draft({"bank_name": "", "reserve_price_inr": 5000000}) is None
+    # No EMD or auction date: skipped rather than invented (both are NOT NULL columns)
+    assert prepare_skandx_draft(
+        {"bank_name": "SBI", "reserve_price_inr": 5000000, "auction_date": "2026-12-20"}
+    ) is None
+    assert prepare_skandx_draft(
+        {"bank_name": "SBI", "reserve_price_inr": 5000000, "emd_amount_inr": 500000}
+    ) is None
 
     draft = prepare_skandx_draft(
         {
@@ -91,6 +98,7 @@ def test_prepare_skandx_draft_contract_and_skips_missing_reserve():
             "village_or_locality": "Velachery",
             "survey_numbers": ["123/4A"],
             "reserve_price_inr": "50,00,000",
+            "emd_amount_inr": "5,00,000",
             "auction_date": "2026-12-20T11:00:00+05:30",
             "notice_url": "https://sbi.bank.in/notice.pdf",
         },
@@ -99,14 +107,55 @@ def test_prepare_skandx_draft_contract_and_skips_missing_reserve():
     assert draft is not None
     assert draft["publication_status"] == "PENDING_ADMIN_APPROVAL"
     assert draft["review_status"] == "NEEDS_MANUAL_REVIEW"
-    assert draft["verification_dimensions"] == {}
-    assert draft["risk_disclosures"] == []
+    assert "verification_dimensions" not in draft
+    assert "risk_disclosures" not in draft
     assert draft["reserve_price_inr"] == 5000000
     assert draft["emd_amount_inr"] == 500000
+    assert draft["asset_category"] == "OTHER"
     assert draft["source_portal"] == "sbi"
 
 
-def test_sync_rows_to_skandx_preserves_published_status(monkeypatch):
+class _FakeResp:
+    def __init__(self, body_bytes):
+        self._buf = io.BytesIO(body_bytes)
+    def __enter__(self):
+        return self
+    def __exit__(self, *args):
+        return False
+    def read(self):
+        return self._buf.read()
+
+
+_SAMPLE_ROW = {
+    "bank_name": "State Bank of India",
+    "district": "Chennai",
+    "village_or_locality": "Velachery",
+    "survey_numbers": ["123/4A"],
+    "reserve_price_inr": 5000000,
+    "emd_amount_inr": 500000,
+    "borrower_name": "Fresh Borrower",
+    "content_sha256": "new-sha",
+    "auction_date": "2026-12-20T11:00:00+05:30",
+}
+
+
+def _run_sync_against(monkeypatch, existing_row):
+    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "test-service-key")
+    calls = []
+
+    def fake_urlopen(req, timeout=20):
+        if req.get_method() == "GET":
+            return _FakeResp(json.dumps([existing_row] if existing_row else []).encode("utf-8"))
+        calls.append((req.get_method(), req.full_url, json.loads(req.data.decode("utf-8")), dict(req.header_items())))
+        return _FakeResp(b"")
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    res = sync_rows_to_skandx([_SAMPLE_ROW], source_portal="sbi")
+    return res, calls
+
+
+def test_sync_skips_when_unconfigured(monkeypatch):
     monkeypatch.delenv("SUPABASE_URL", raising=False)
     monkeypatch.delenv("SUPABASE_SERVICE_ROLE_KEY", raising=False)
     assert sync_rows_to_skandx([{"bank_name": "SBI", "reserve_price_inr": 1000000}]) == {
@@ -114,52 +163,57 @@ def test_sync_rows_to_skandx_preserves_published_status(monkeypatch):
         "skipped": 1,
     }
 
-    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
-    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "test-service-key")
 
-    sample_row = {
-        "bank_name": "State Bank of India",
-        "district": "Chennai",
-        "village_or_locality": "Velachery",
-        "survey_numbers": ["123/4A"],
-        "reserve_price_inr": 5000000,
-        "auction_date": "2026-12-20T11:00:00+05:30",
+def test_resync_of_published_row_only_touches_provenance(monkeypatch):
+    expected_hash = prepare_skandx_draft(_SAMPLE_ROW)["auction_event_hash"]
+    existing = {
+        "auction_event_hash": expected_hash,
+        "review_status": "PUBLISHED",
+        "publication_status": "PUBLISHED",
+        "borrower_name": None,
+        "reserve_price_inr": 4800000,
+        "verification_dimensions": {"title": {"status": "verified"}},
+        "risk_disclosures": ["Tenant in occupation"],
+        "raw_extracted_json": {"images": ["https://cdn/admin.jpg"], "desc": "Admin copy"},
     }
-    expected_hash = prepare_skandx_draft(sample_row)["auction_event_hash"]
-    posted_payloads = []
-
-    class FakeResp:
-        def __init__(self, body_bytes):
-            self._buf = io.BytesIO(body_bytes)
-        def __enter__(self):
-            return self
-        def __exit__(self, *args):
-            return False
-        def read(self):
-            return self._buf.read()
-
-    def fake_urlopen(req, timeout=20):
-        if req.get_method() == "GET":
-            return FakeResp(
-                json.dumps([
-                    {
-                        "auction_event_hash": expected_hash,
-                        "review_status": "PUBLISHED",
-                        "publication_status": "PUBLISHED",
-                    }
-                ]).encode("utf-8")
-            )
-        posted_payloads.append(json.loads(req.data.decode("utf-8")))
-        return FakeResp(b"")
-
-    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
-    res = sync_rows_to_skandx([sample_row], source_portal="sbi")
+    res, calls = _run_sync_against(monkeypatch, existing)
     assert res == {"synced": 1, "skipped": 0}
-    assert len(posted_payloads) == 1
-    upserted = posted_payloads[0][0]
-    assert upserted["auction_event_hash"] == expected_hash
-    assert upserted["review_status"] == "PUBLISHED"
-    assert upserted["publication_status"] == "PUBLISHED"
+    assert len(calls) == 1
+    method, url, patch, _ = calls[0]
+    assert method == "PATCH"
+    assert url.endswith(f"auction_event_hash=eq.{expected_hash}")
+    assert set(patch) == {"last_source_confirmed_at", "content_sha256"}
+
+
+def test_resync_of_unreviewed_row_backfills_blank_columns_only(monkeypatch):
+    expected_hash = prepare_skandx_draft(_SAMPLE_ROW)["auction_event_hash"]
+    existing = {
+        "auction_event_hash": expected_hash,
+        "review_status": "NEEDS_MANUAL_REVIEW",
+        "publication_status": "PENDING_ADMIN_APPROVAL",
+        "borrower_name": "",
+        "district": "Unknown",
+        "reserve_price_inr": 4800000,
+    }
+    _, calls = _run_sync_against(monkeypatch, existing)
+    method, _, patch, _ = calls[0]
+    assert method == "PATCH"
+    assert patch["borrower_name"] == "Fresh Borrower"
+    assert patch["district"] == "Chennai"
+    for col in ("reserve_price_inr", "review_status", "publication_status",
+                "verification_dimensions", "risk_disclosures", "raw_extracted_json", "slug"):
+        assert col not in patch, col
+
+
+def test_new_row_is_inserted_with_ignore_duplicates(monkeypatch):
+    _, calls = _run_sync_against(monkeypatch, None)
+    assert len(calls) == 1
+    method, url, payload, headers = calls[0]
+    assert method == "POST"
+    assert "on_conflict=auction_event_hash" in url
+    assert "resolution=ignore-duplicates" in headers.get("Prefer", "")
+    assert payload[0]["review_status"] == "NEEDS_MANUAL_REVIEW"
+    assert payload[0]["last_source_confirmed_at"]
 
 
 def test_sync_rows_to_skandx_chunks_large_batches(monkeypatch):
@@ -173,6 +227,7 @@ def test_sync_rows_to_skandx_chunks_large_batches(monkeypatch):
             "village_or_locality": "Velachery",
             "survey_numbers": [f"100/{i}"],
             "reserve_price_inr": 5000000 + i,
+            "emd_amount_inr": 500000,
             "auction_date": "2026-12-20T11:00:00+05:30",
         }
         for i in range(60)

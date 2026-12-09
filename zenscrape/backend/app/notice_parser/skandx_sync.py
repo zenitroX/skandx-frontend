@@ -9,6 +9,7 @@ import os
 import re
 import urllib.parse
 import urllib.request
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from .fingerprint import generate_asset_fingerprint, generate_auction_event_hash
@@ -57,9 +58,11 @@ def prepare_skandx_draft(row: Dict[str, Any], source_portal: str = "Zenscrape") 
     if not bank_name or not reserve_price or reserve_price <= 0:
         return None
 
+    # emd_amount_inr and auction_date are NOT NULL in auction_properties. Never invent them:
+    # a guessed EMD reads as a real figure to bidders, so rows without one are skipped.
     emd_amount = _parse_int(row.get("emd_amount_inr") or row.get("emd_amount") or row.get("emd"))
     if not emd_amount or emd_amount <= 0:
-        emd_amount = round(reserve_price * 0.1)
+        return None
 
     district = str(row.get("district") or row.get("city") or "Unknown").strip() or "Unknown"
     locality = str(
@@ -68,6 +71,8 @@ def prepare_skandx_draft(row: Dict[str, Any], source_portal: str = "Zenscrape") 
     survey_numbers = _normalize_surveys(row.get("survey_numbers"))
     patta_or_door = row.get("patta_or_door_no") or row.get("auction_id")
     auction_date = row.get("auction_date") or row.get("auction_start_date")
+    if not auction_date:
+        return None
 
     asset_fp = generate_asset_fingerprint(
         bank_name=bank_name,
@@ -81,7 +86,7 @@ def prepare_skandx_draft(row: Dict[str, Any], source_portal: str = "Zenscrape") 
         part for part in "".join(c if c.isalnum() else " " for c in f"{bank_name} {locality}".lower()).split()
     ) or "auction"
 
-    raw_cat = str(row.get("asset_category") or "LAND_PLOT").upper()
+    raw_cat = str(row.get("asset_category") or "OTHER").upper()
     category = raw_cat if raw_cat in _VALID_CATEGORIES else "OTHER"
     raw_poss = str(row.get("possession_type") or "UNKNOWN").upper()
     possession = raw_poss if raw_poss in _VALID_POSSESSION else "UNKNOWN"
@@ -124,8 +129,6 @@ def prepare_skandx_draft(row: Dict[str, Any], source_portal: str = "Zenscrape") 
         "images": row.get("images") if isinstance(row.get("images"), list) else [],
         "publication_status": "PENDING_ADMIN_APPROVAL",
         "review_status": "NEEDS_MANUAL_REVIEW",
-        "verification_dimensions": {},
-        "risk_disclosures": [],
         "raw_extracted_json": dict(row),
     }
 
@@ -147,9 +150,79 @@ def _supabase_request(url: str, key: str, method: str = "GET", payload: Any = No
 
 _SYNC_CHUNK_SIZE = 50
 
+# Columns this sync owns outright: provenance of the source document. Always refreshed.
+SCRAPER_OWNED_COLUMNS = ("content_sha256", "notice_pdf_url")
+
+# Set once on insert and never changed by a re-sync: identity, workflow state, and
+# anything an admin or staff member curates (raw_extracted_json holds admin media/descriptions).
+NEVER_UPDATED_COLUMNS = frozenset({
+    "id",
+    "asset_fingerprint",
+    "auction_event_hash",
+    "slug",
+    "review_status",
+    "publication_status",
+    "review_notes",
+    "verification_dimensions",
+    "risk_disclosures",
+    "property_title",
+    "raw_extracted_json",
+    "created_at",
+})
+
+_UNREVIEWED_REVIEW_STATUS = "NEEDS_MANUAL_REVIEW"
+_UNREVIEWED_PUBLICATION_STATUS = "PENDING_ADMIN_APPROVAL"
+_PLACEHOLDER_STRINGS = {"unknown", "see auction notice"}
+
+
+def _is_blank(value: Any) -> bool:
+    if value is None:
+        return True
+    if isinstance(value, str):
+        return not value.strip() or value.strip().lower() in _PLACEHOLDER_STRINGS
+    if isinstance(value, (list, dict)):
+        return len(value) == 0
+    return False
+
+
+def build_existing_row_patch(existing: Dict[str, Any], draft: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Patch for an auction event that is already stored.
+
+    Provenance columns are refreshed and last_source_confirmed_at is stamped. While the
+    row is still in the state the sync inserted it in, blank columns are backfilled; a
+    non-blank value is never replaced. Once a person has moved the row out of that state,
+    only provenance changes. Workflow, verification, identity and raw_extracted_json are
+    never written.
+    """
+    patch: Dict[str, Any] = {"last_source_confirmed_at": datetime.now(timezone.utc).isoformat()}
+    for col in SCRAPER_OWNED_COLUMNS:
+        if draft.get(col):
+            patch[col] = draft[col]
+
+    unreviewed = (
+        (existing.get("review_status") or _UNREVIEWED_REVIEW_STATUS) == _UNREVIEWED_REVIEW_STATUS
+        and (existing.get("publication_status") or _UNREVIEWED_PUBLICATION_STATUS) == _UNREVIEWED_PUBLICATION_STATUS
+    )
+    if not unreviewed:
+        return patch
+
+    for col, value in draft.items():
+        if col in NEVER_UPDATED_COLUMNS or col in patch or _is_blank(value):
+            continue
+        if _is_blank(existing.get(col)):
+            patch[col] = value
+    return patch
+
 
 def sync_rows_to_skandx(rows: List[Dict[str, Any]], source_portal: str = "Zenscrape") -> Dict[str, int]:
-    """Upsert Zenscrape rows into SKANDX's Supabase `auction_properties` without overwriting existing statuses."""
+    """
+    Sync Zenscrape rows into SKANDX's Supabase `auction_properties`.
+
+    New auction events are inserted (ignoring a row that appeared concurrently). Existing
+    events are patched via build_existing_row_patch, so admin edits, media, verification
+    and status survive re-syncs.
+    """
     supabase_url = (os.getenv("SUPABASE_URL") or "").rstrip("/")
     service_key = os.getenv("SUPABASE_SERVICE_ROLE_KEY") or ""
     if not supabase_url or not service_key:
@@ -164,16 +237,12 @@ def sync_rows_to_skandx(rows: List[Dict[str, Any]], source_portal: str = "Zenscr
     if not drafts:
         return {"synced": 0, "skipped": len(rows)}
 
-    upsert_url = f"{supabase_url}/rest/v1/auction_properties?on_conflict=auction_event_hash"
+    table_url = f"{supabase_url}/rest/v1/auction_properties"
+    insert_url = f"{table_url}?on_conflict=auction_event_hash"
     for idx in range(0, len(drafts), _SYNC_CHUNK_SIZE):
         chunk = drafts[idx : idx + _SYNC_CHUNK_SIZE]
-        # Preserve existing review_status / publication_status so PUBLISHED rows are never reverted to draft
         hashes_csv = ",".join(urllib.parse.quote(d["auction_event_hash"], safe="") for d in chunk)
-        existing_url = (
-            f"{supabase_url}/rest/v1/auction_properties"
-            f"?select=auction_event_hash,review_status,publication_status"
-            f"&auction_event_hash=in.({hashes_csv})"
-        )
+        existing_url = f"{table_url}?select=*&auction_event_hash=in.({hashes_csv})"
         existing_rows = _supabase_request(existing_url, service_key, method="GET") or []
         existing_by_hash = {
             r["auction_event_hash"]: r
@@ -181,19 +250,29 @@ def sync_rows_to_skandx(rows: List[Dict[str, Any]], source_portal: str = "Zenscr
             if isinstance(r, dict) and r.get("auction_event_hash")
         }
 
+        now_iso = datetime.now(timezone.utc).isoformat()
+        new_drafts: List[Dict[str, Any]] = []
         for draft in chunk:
             existing = existing_by_hash.get(draft["auction_event_hash"])
-            if existing:
-                if existing.get("review_status"):
-                    draft["review_status"] = existing["review_status"]
-                if existing.get("publication_status"):
-                    draft["publication_status"] = existing["publication_status"]
+            if existing is None:
+                new_drafts.append({**draft, "last_source_confirmed_at": now_iso})
+                continue
+            patch = build_existing_row_patch(existing, draft)
+            hash_q = urllib.parse.quote(draft["auction_event_hash"], safe="")
+            _supabase_request(
+                f"{table_url}?auction_event_hash=eq.{hash_q}",
+                service_key,
+                method="PATCH",
+                payload=patch,
+                extra_headers={"Prefer": "return=minimal"},
+            )
 
-        _supabase_request(
-            upsert_url,
-            service_key,
-            method="POST",
-            payload=chunk,
-            extra_headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
-        )
+        if new_drafts:
+            _supabase_request(
+                insert_url,
+                service_key,
+                method="POST",
+                payload=new_drafts,
+                extra_headers={"Prefer": "resolution=ignore-duplicates,return=minimal"},
+            )
     return {"synced": len(drafts), "skipped": len(rows) - len(drafts)}
