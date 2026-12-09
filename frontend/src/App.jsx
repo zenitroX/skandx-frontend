@@ -637,9 +637,10 @@ export default function App() {
                 typeof tokenOrSession === 'string'
                   ? {
                       token: tokenOrSession,
-                      name: maybeUser?.name || 'Chief Auction Officer',
-                      email: maybeUser?.email || 'admin@skandx.com',
-                      role: maybeUser?.role || 'SUPER_ADMIN',
+                      name: maybeUser?.name || 'Administrator',
+                      email: maybeUser?.email || '',
+                      // The server always returns the role; never assume the highest one.
+                      role: maybeUser?.role || 'VERIFICATION_OFFICER',
                       loginTime: Date.now(),
                     }
                   : tokenOrSession;
@@ -928,8 +929,13 @@ export default function App() {
             }
             aria-label={COMMON_CONTENT.floating.contactAriaLabel}
             className={`${
-              activePage === 'properties' ? 'hidden lg:inline-flex' : 'inline-flex'
-            } liquid-glass-primary items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
+              // Buyer portal already has call/WhatsApp in its advisory card.
+              activePage === 'dashboard'
+                ? 'hidden'
+                : activePage === 'properties'
+                  ? 'hidden lg:inline-flex'
+                  : 'inline-flex'
+            } items-center gap-2 rounded-full bg-brand-amber px-4 py-2.5 text-sm font-semibold text-brand-amber-on-solid shadow-[0_8px_24px_rgba(240,200,17,0.45)] transition-[filter,box-shadow,transform] hover:brightness-95 hover:shadow-[0_10px_28px_rgba(240,200,17,0.55)] active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`}
           >
             <span className="material-icons-outlined size-4" aria-hidden="true">call</span>
             <span>{COMMON_CONTENT.floating.contactLabel}</span>

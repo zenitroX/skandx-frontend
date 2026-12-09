@@ -10,7 +10,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { formatPriceShort, formatSqft, typeLabel, formatLocation } from '../data/propertiesData';
+import { formatPriceShort, formatSqft, typeLabel, formatLocation, formatPossessionLabel } from '../data/propertiesData';
 
 export default function CompareView({ properties, onNavigate, onViewProperty, onContact }) {
   const [searchParams] = useSearchParams();
@@ -87,7 +87,7 @@ export default function CompareView({ properties, onNavigate, onViewProperty, on
                     const d = new Date(p.auctionEnd);
                     return Number.isNaN(d.getTime()) ? 'To be confirmed' : d.toLocaleDateString('en-IN');
                   }],
-                  ['Possession', (p) => p.possessionType || 'To be confirmed'],
+                  ['Possession', (p) => formatPossessionLabel(p.possessionType, 'As per notice')],
                   ['Bank', (p) => p.bank || 'Not available'],
                   ['Verification', (p) => {
                     const dims = p.verificationDimensions || {};

@@ -39,6 +39,7 @@ import {
   formatLocation,
   safeHttpUrl,
   getYoutubeEmbedUrl,
+  formatPossessionLabel,
 } from '../data/propertiesData';
 import {
   API_BASE,
@@ -111,6 +112,18 @@ const SCRAPE_RUN_STATUS_BADGE = {
   blocked: 'border-pending-border bg-pending-soft text-pending-foreground',
   login_required: 'border-pending-border bg-pending-soft text-pending-foreground',
   failed: 'border-destructive-border bg-destructive-soft text-destructive-soft-foreground',
+};
+
+// One icon colour per admin section, so items are easy to tell apart at a glance.
+const NAV_ICON_COLORS = {
+  dashboard: 'text-sky-600 dark:text-sky-400',
+  verification: 'text-amber-600 dark:text-amber-400',
+  published: 'text-emerald-600 dark:text-emerald-400',
+  leads: 'text-violet-600 dark:text-violet-400',
+  team: 'text-rose-600 dark:text-rose-400',
+  scrapers: 'text-teal-600 dark:text-teal-400',
+  'staff-candidates': 'text-indigo-600 dark:text-indigo-400',
+  profile: 'text-slate-600 dark:text-slate-400',
 };
 
 export default function AdminView({
@@ -523,7 +536,7 @@ export default function AdminView({
       ? {
           legal_title_checked: {
             status: 'COMPLETED',
-            reviewed_by: adminSession?.email || 'staff@skandx.com',
+            reviewed_by: adminSession?.email || null,
             reviewed_at: new Date().toISOString(),
           },
         }
@@ -564,7 +577,7 @@ export default function AdminView({
     onVerifyProperty?.(editingProperty.id, {
       title: editingProperty.title,
       type: editingProperty.type || 'residential',
-      possessionType: editingProperty.possessionType || 'Physical',
+      possessionType: editingProperty.possessionType || 'UNKNOWN',
       status: nextStatus,
       bank: editingProperty.bank,
       branch: editingProperty.branch,
@@ -729,7 +742,7 @@ export default function AdminView({
 
   const officerInitials = (adminSession?.name || 'CA').slice(0, 2).toUpperCase();
   const officerName =
-    adminSession?.name || (isSuperAdmin ? 'Chief Auction Officer' : 'Verification Staff');
+    adminSession?.name || (isSuperAdmin ? 'Administrator' : 'Verification Staff');
   const officerRoleLabel = isSuperAdmin ? 'Business Admin' : userRole;
 
   const renderProfileDropdownContent = (side = 'top', align = 'start') => (
@@ -837,7 +850,7 @@ export default function AdminView({
                     isSuperAdmin
                       ? `relative flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors cursor-pointer lg:w-full ${
                           active
-                            ? 'bg-sidebar-item-active-bg text-sidebar-item-active-fg font-semibold lg:before:absolute lg:before:left-0 lg:before:top-1.5 lg:before:bottom-1.5 lg:before:w-[3px] lg:before:rounded-r-full lg:before:bg-primary'
+                            ? 'bg-sidebar-item-active-bg text-sidebar-item-active-fg font-semibold'
                             : 'font-medium text-muted-foreground hover:bg-sidebar-item-hover hover:text-foreground'
                         }`
                       : `flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors lg:w-full ${
@@ -847,13 +860,7 @@ export default function AdminView({
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
                     <span
-                      className={`material-icons-outlined size-4 shrink-0 ${
-                        isSuperAdmin
-                          ? active
-                            ? 'text-primary'
-                            : 'text-brand-dusty-hover'
-                          : ''
-                      }`}
+                      className={`material-icons-outlined size-4 shrink-0 ${NAV_ICON_COLORS[item.id] || 'text-brand-dusty-hover'}`}
                       aria-hidden="true"
                     >
                       {item.icon}
@@ -861,21 +868,10 @@ export default function AdminView({
                     <span className="whitespace-nowrap truncate">{item.label}</span>
                   </span>
                   {item.attention && item.count > 0 ? (
-                    <span className="ml-auto inline-flex items-center rounded-full border border-brand-amber-border bg-brand-amber-soft px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums text-brand-amber-foreground">
-                      {item.count}
-                    </span>
-                  ) : typeof item.count === 'number' ? (
                     <span
-                      className={`ml-auto inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-medium leading-none tabular-nums ${
-                        isSuperAdmin
-                          ? active
-                            ? 'bg-card/85 text-sidebar-item-active-fg'
-                            : 'bg-secondary text-muted-foreground'
-                          : 'bg-secondary/80 text-secondary-foreground'
-                      }`}
-                    >
-                      {item.count}
-                    </span>
+                      className="ml-auto size-2 rounded-full bg-primary"
+                      aria-label={`${item.count} waiting`}
+                    />
                   ) : item.live ? (
                     <span
                       className="ml-auto size-2 rounded-full bg-verified animate-pulse"
@@ -947,92 +943,6 @@ export default function AdminView({
               {adminSession?.name || adminSession?.email}
             </span>
           </header>
-        )}
-
-        {activeTab === 'dashboard' && (
-          <div className="fintech-section-header flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-widest text-indigo-foreground mb-1">
-                SKANDX Operations
-              </p>
-              <h1 className="font-serif text-2xl sm:text-3xl font-medium tracking-tight text-foreground">
-                Admin Operations Desk
-              </h1>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Review OCR-extracted auction notices, manage live listings, and monitor scraper runs.
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              {adminApprovalProperties.length > 0 ? (
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    setQueueFilter('admin_approval');
-                    setActiveTab('verification');
-                  }}
-                >
-                  <span className="material-icons-outlined size-3.5" aria-hidden="true">verified_user</span>
-                  Review Pending ({adminApprovalProperties.length})
-                </Button>
-              ) : (
-                <Button variant="outline" size="sm" onClick={() => setActiveTab('published')}>
-                  <span className="material-icons-outlined size-3.5 text-verified" aria-hidden="true">check_circle_outline</span>
-                  View Live Listings
-                </Button>
-              )}
-            </div>
-          </div>
-        )}
-
-        {activeTab === 'verification' && (
-          <div className="fintech-section-header flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-widest text-indigo-foreground mb-1">
-                Operations / Verification
-              </p>
-              <h1 className="font-serif text-2xl sm:text-3xl font-medium tracking-tight text-foreground">
-                {isSuperAdmin ? 'Admin Approval Queue' : 'Staff Verification Queue'}
-              </h1>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {isSuperAdmin
-                  ? 'Review properties verified by Staff (legal & detail check), then Publish to live site or Hold/Reject.'
-                  : 'Verify scraped notices, fix property details, complete Legal & Document Check, and send to Admin.'}
-              </p>
-            </div>
-            <Badge
-              variant={
-                (isSuperAdmin ? adminApprovalProperties.length : staffPendingProperties.length) > 0
-                  ? 'pending'
-                  : 'neutral'
-              }
-              className="tabular-nums"
-            >
-              <span className="fintech-badge-dot" aria-hidden="true" />
-              {isSuperAdmin
-                ? `${adminApprovalProperties.length} Ready for Admin`
-                : `${staffPendingProperties.length} Pending Check`}
-            </Badge>
-          </div>
-        )}
-
-        {activeTab === 'published' && (
-          <div className="fintech-section-header flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-widest text-indigo-foreground mb-1">
-                Operations / Inventory
-              </p>
-              <h1 className="font-serif text-2xl sm:text-3xl font-medium tracking-tight text-foreground">
-                Published Properties
-              </h1>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Live listings visible on the customer marketplace.
-              </p>
-            </div>
-            <Badge variant="verified" className="tabular-nums">
-              <span className="fintech-badge-dot" aria-hidden="true" />
-              {filteredPublished.length} Published
-            </Badge>
-          </div>
         )}
 
         <div className="space-y-5 min-w-0">
@@ -1250,7 +1160,7 @@ export default function AdminView({
                     <span className="material-icons-outlined size-4" aria-hidden="true">tune</span>
                     <span>Filter</span>
                     {activeFilterCount > 0 && (
-                      <span className="rounded-full bg-primary text-primary-foreground px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums">
+                      <span className="rounded-full bg-primary text-primary-foreground px-1.5 py-0.5 text-xs font-semibold leading-none tabular-nums">
                         {activeFilterCount}
                       </span>
                     )}
@@ -1542,7 +1452,7 @@ export default function AdminView({
                     filteredPending.map((prop, idx) => {
                       const statusKey = prop.status || 'PENDING_REVIEW';
                       const legalOk = prop.verificationDimensions?.legal_title_checked?.status === 'COMPLETED';
-                      const locationLabel = `${formatLocation(prop.locality) || 'Tamil Nadu'} · ${formatScrapedAt(prop)}`;
+                      const locationLabel = `${formatLocation(prop.locality) || 'Location not stated'} · ${formatScrapedAt(prop)}`;
                       return (
                         <TableRow key={prop.id}>
                           <TableCell className="px-2 pl-4 tabular-nums text-xs text-muted-foreground">
@@ -1669,110 +1579,116 @@ export default function AdminView({
           {/* TAB 2: PUBLISHED PROPERTIES */}
           {activeTab === 'published' && (
             <Card className="py-0 gap-0 overflow-hidden">
-              <div className="fintech-toolbar flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
-                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Live Marketplace Inventory
-                </span>
-                <Badge variant="verified" className="tabular-nums">
-                  <span className="fintech-badge-dot" aria-hidden="true" />
-                  {filteredPublished.length} Published
-                </Badge>
-              </div>
 
               <Table>
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
-                    <TableHead className="w-10 px-2.5">#</TableHead>
-                    <TableHead className="px-2.5">Property</TableHead>
-                    <TableHead className="px-2.5">Bank</TableHead>
-                    <TableHead className="px-2.5">Reserve</TableHead>
+                    <TableHead className="w-14 pl-5 pr-2">S/No</TableHead>
+                    <TableHead className="w-[28%] px-2.5">Property</TableHead>
+                    <TableHead className="w-[20%] px-2.5">Bank</TableHead>
+                    <TableHead className="px-2.5 text-right">Reserve</TableHead>
                     <TableHead className="px-2.5">Scraped</TableHead>
-                    <TableHead className="px-2.5">Status</TableHead>
-                    <TableHead className="px-2.5 text-right">Actions</TableHead>
+                    <TableHead className="pl-2.5 pr-5 text-right">
+                      <span className="sr-only">Actions</span>
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredPublished.length === 0 ? (
                     <TableRow className="hover:bg-transparent">
-                      <TableCell colSpan={7} className="py-12 text-center text-sm text-muted-foreground">
+                      <TableCell colSpan={6} className="py-12 text-center text-sm text-muted-foreground">
                         No published listings match your search.
                       </TableCell>
                     </TableRow>
                   ) : (
-                    filteredPublished.map((prop, idx) => (
-                      <TableRow key={prop.id}>
-                        <TableCell className="px-2.5 tabular-nums text-xs text-muted-foreground">
-                          {idx + 1}
-                        </TableCell>
-                        <TableCell className="px-2.5 max-w-[200px] xl:max-w-[250px]">
-                          <p className="font-medium text-foreground truncate" title={prop.title}>
-                            {prop.title}
-                          </p>
-                          <p className="mt-0.5 text-xs text-muted-foreground truncate" title={formatLocation(prop.locality) || 'Tamil Nadu'}>
-                            {formatLocation(prop.locality) || 'Tamil Nadu'}
-                          </p>
-                        </TableCell>
-                        <TableCell className="px-2.5 max-w-[135px] xl:max-w-[165px] text-xs font-medium text-muted-foreground">
-                          <span className="block truncate" title={prop.bank}>
-                            {prop.bank}
-                          </span>
-                        </TableCell>
-                        <TableCell className="px-2.5 tabular-nums text-xs font-semibold text-foreground whitespace-nowrap">
-                          {prop.reserve ? formatPriceShort(prop.reserve) : '—'}
-                        </TableCell>
-                        <TableCell className="px-2.5 max-w-[155px] text-xs text-muted-foreground whitespace-nowrap tabular-nums">
-                          <span className="block truncate" title={formatScrapedAt(prop)}>
-                            {formatScrapedAt(prop)}
-                          </span>
-                        </TableCell>
-                        <TableCell className="px-2.5">
-                          <Badge variant="verified" className="text-[11px]">
-                            <span className="fintech-badge-dot" aria-hidden="true" />
-                            PUBLISHED
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="px-2.5 text-right">
-                          <div className="inline-flex items-center justify-end gap-1">
-                            <Button
-                              variant="ghost"
-                              size="xs"
+                    filteredPublished.map((prop, idx) => {
+                      const thumb = safeHttpUrl(prop.images?.[0]);
+                      const location = formatLocation(prop.locality) || 'Location not stated';
+                      return (
+                        <TableRow key={prop.id} className="group">
+                          <TableCell className="pl-5 pr-2 tabular-nums text-sm text-muted-foreground">
+                            {idx + 1}
+                          </TableCell>
+                          <TableCell className="px-2.5 py-3">
+                            <button
+                              type="button"
                               onClick={() => onViewProperty?.(prop.id)}
-                              className="text-brand-dusty-hover hover:text-brand-navy"
+                              className="flex w-full max-w-[260px] xl:max-w-[300px] items-center gap-3 text-left cursor-pointer rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             >
-                              <span className="material-icons-outlined size-3.5" aria-hidden="true">visibility</span>
-                              View
-                            </Button>
-                            <Button
-                              variant="outline"
-                              size="xs"
-                              onClick={() => openEditPropertyModal(prop)}
-                            >
-                              <span className="material-icons-outlined size-3.5" aria-hidden="true">edit</span>
-                              Edit
-                            </Button>
-                            <Button
-                              variant="outline"
-                              size="xs"
-                              onClick={() => onVerifyProperty?.(prop.id, { status: 'ARCHIVED' })}
-                              title="Hide / Unpublish listing"
-                            >
-                              <span className="material-icons-outlined size-3.5" aria-hidden="true">visibility_off</span>
-                              Hide
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon-xs"
-                              onClick={() => setConfirmDeleteTarget(prop)}
-                              className="text-destructive hover:bg-destructive-soft hover:text-destructive-soft-foreground"
-                              title="Delete listing"
-                              aria-label="Delete listing"
-                            >
-                              <span className="material-icons-outlined size-3.5" aria-hidden="true">delete_outline</span>
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))
+                              <span className="size-11 shrink-0 overflow-hidden rounded-md bg-muted">
+                                {thumb ? (
+                                  <img src={thumb} alt="" loading="lazy" className="size-full object-cover" />
+                                ) : (
+                                  <span className="flex size-full items-center justify-center material-icons-outlined text-base text-muted-foreground" aria-hidden="true">
+                                    home_work
+                                  </span>
+                                )}
+                              </span>
+                              <span className="min-w-0">
+                                <span className="block truncate text-sm font-medium text-foreground group-hover:underline underline-offset-2" title={prop.title}>
+                                  {prop.title}
+                                </span>
+                                <span className="mt-0.5 block truncate text-xs text-muted-foreground" title={location}>
+                                  {location}
+                                </span>
+                              </span>
+                            </button>
+                          </TableCell>
+                          <TableCell className="px-2.5 max-w-[160px] text-sm text-muted-foreground">
+                            <span className="block truncate" title={prop.bank}>
+                              {prop.bank}
+                            </span>
+                          </TableCell>
+                          <TableCell className="px-2.5 text-right tabular-nums text-sm font-semibold text-foreground whitespace-nowrap">
+                            {prop.reserve ? formatPriceShort(prop.reserve) : '—'}
+                          </TableCell>
+                          <TableCell className="px-2.5 text-xs text-muted-foreground whitespace-nowrap tabular-nums">
+                            {formatScrapedAt(prop)}
+                          </TableCell>
+                          <TableCell className="pl-2.5 pr-5 text-right">
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => openEditPropertyModal(prop)}
+                              >
+                                <span className="material-icons-outlined size-4" aria-hidden="true">edit</span>
+                                Edit
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                onClick={() => onViewProperty?.(prop.id)}
+                                title="View listing"
+                                aria-label="View listing"
+                                className="text-brand-amber hover:text-brand-amber hover:bg-brand-amber-soft"
+                              >
+                                <span className="material-icons-outlined text-[20px] leading-none" aria-hidden="true">open_in_new</span>
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                onClick={() => onVerifyProperty?.(prop.id, { status: 'ARCHIVED' })}
+                                title="Hide (unpublish) listing"
+                                aria-label="Hide (unpublish) listing"
+                              >
+                                <span className="material-icons-outlined text-[20px] leading-none" aria-hidden="true">visibility_off</span>
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                onClick={() => setConfirmDeleteTarget(prop)}
+                                className="text-destructive hover:bg-destructive-soft hover:text-destructive-soft-foreground"
+                                title="Delete listing"
+                                aria-label="Delete listing"
+                              >
+                                <span className="material-icons-outlined text-[20px] leading-none" aria-hidden="true">delete_outline</span>
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })
                   )}
                 </TableBody>
               </Table>
@@ -1833,24 +1749,6 @@ export default function AdminView({
 
             {activeTab === 'profile' && (
               <div className="space-y-6">
-                <div className="fintech-section-header flex flex-wrap items-end justify-between gap-4">
-                  <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-widest text-indigo-foreground mb-1">
-                      Operations / Account
-                    </p>
-                    <h1 className="font-serif text-2xl sm:text-3xl font-medium tracking-tight text-foreground">
-                      Officer Profile
-                    </h1>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Manage your auction desk identity, verification jurisdiction, and session controls.
-                    </p>
-                  </div>
-                  <Badge variant="verified" className="gap-1.5">
-                    <span className="fintech-badge-dot" aria-hidden="true" />
-                    Active Session
-                  </Badge>
-                </div>
-
                 {/* Officer Identity Banner */}
                 <Card className="py-0 gap-0 overflow-hidden">
                   <CardContent className="p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
@@ -1868,7 +1766,7 @@ export default function AdminView({
                           </Badge>
                         </div>
                         <p className="text-xs text-muted-foreground truncate">
-                          @{adminSession?.username || 'admin'} · {adminSession?.email || 'admin@skandx.com'}
+                          @{adminSession?.username || 'admin'} · {adminSession?.email || '—'}
                         </p>
                       </div>
                     </div>
@@ -1902,7 +1800,7 @@ export default function AdminView({
                           Assigned Role
                         </p>
                         <p className="mt-1 text-sm font-medium text-foreground">
-                          {adminSession?.role || 'Chief Auction Officer'}
+                          {adminSession?.role || '—'}
                         </p>
                       </div>
                       <div className="rounded-lg border border-border bg-card-subtle p-3.5">
@@ -1910,7 +1808,7 @@ export default function AdminView({
                           Desk Identifier
                         </p>
                         <p className="mt-1 text-sm font-medium text-foreground break-all">
-                          {adminSession?.email || adminSession?.username || 'admin@skandx.com'}
+                          {adminSession?.email || adminSession?.username || '—'}
                         </p>
                       </div>
                       <div className="rounded-lg border border-border bg-card-subtle p-3.5">
@@ -2200,7 +2098,7 @@ export default function AdminView({
                         {editingProperty.type || 'residential'}
                       </Badge>
                       <Badge variant="outline" className="text-[10px]">
-                        {editingProperty.possessionType || 'Physical'} Possession
+                        {formatPossessionLabel(editingProperty.possessionType, 'Possession not stated')}{editingProperty.possessionType && editingProperty.possessionType.toUpperCase() !== 'UNKNOWN' ? ' Possession' : ''}
                       </Badge>
                     </div>
 
@@ -2318,13 +2216,18 @@ export default function AdminView({
                       <div className="space-y-1.5 sm:col-span-2">
                         <Label htmlFor="edit-possession">Possession</Label>
                         <Select
-                          value={editingProperty.possessionType || 'Physical'}
+                          value={
+                            ['physical', 'symbolic'].includes(String(editingProperty.possessionType || '').toLowerCase())
+                              ? formatPossessionLabel(editingProperty.possessionType)
+                              : 'UNKNOWN'
+                          }
                           onValueChange={(val) => setEditingProperty({ ...editingProperty, possessionType: val })}
                         >
                           <SelectTrigger id="edit-possession" className="w-full">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
+                            <SelectItem value="UNKNOWN">Not stated in notice</SelectItem>
                             <SelectItem value="Physical">Physical</SelectItem>
                             <SelectItem value="Symbolic">Symbolic</SelectItem>
                           </SelectContent>

@@ -36,7 +36,7 @@ export const HOME_CONTENT = {
     {
       iconKey: 'landmark',
       title: 'Guided EMD and financing support',
-      desc: 'Dedicated advisory on Earnest Money Deposits, site inspections, and official e-Bikray / IBAPI / MSTC bidding.',
+      desc: 'Dedicated advisory on Earnest Money Deposits, site inspections, and official bidding on {portals}.',
     },
   ],
   exploreByCity: {

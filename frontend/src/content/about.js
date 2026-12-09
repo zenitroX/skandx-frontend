@@ -14,7 +14,7 @@ export const ABOUT_CONTENT = {
     },
     {
       title: 'Statutory portal clarity',
-      desc: 'Bidding occurs exclusively on bank-empanelled portals (e-Bikray, IBAPI, MSTC, C1 India). SKANDX provides diligence and facilitation.',
+      desc: 'Bidding occurs exclusively on bank-empanelled portals ({portals}). SKANDX provides diligence and facilitation.',
     },
   ],
   mission: {
@@ -92,13 +92,13 @@ export const ABOUT_CONTENT = {
         icon: 'verified_user',
         badge: 'Non-Custodial Platform',
         title: 'Strict Bidding Neutrality',
-        desc: 'SKANDX does not conduct auctions, pool investor funds, accept EMDs, or place competing bids. Binding bids and deposits are submitted strictly in the buyer’s own name on official bank-empanelled portals (e-Bikray / Baanknet, IBAPI, MSTC, and C1 India).',
+        desc: 'SKANDX does not conduct auctions, pool investor funds, accept EMDs, or place competing bids. Binding bids and deposits are submitted strictly in the buyer’s own name on official bank-empanelled portals ({portals}).',
       },
       {
         icon: 'support_agent',
         badge: 'Chennai Advisory Desk',
         title: 'Institutional Coverage & Advisory Support',
-        desc: 'Coverage across State Bank of India, Canara Bank, Bank of India, Indian Bank, HDB Financial Services, and ARC mandates—supported directly by our advisory desk at Tidel Park, Taramani, Chennai (1800 - 202 - SKANDX · auctions@skandx.in).',
+        desc: 'Coverage across State Bank of India, Canara Bank, Bank of India, Indian Bank, HDB Financial Services, and ARC mandates—supported directly by our advisory desk at Tidel Park, Taramani, Chennai ({hotline} · {email}).',
       },
     ],
   },

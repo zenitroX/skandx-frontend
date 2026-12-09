@@ -83,7 +83,7 @@ export const SERVICES_CONTENT = {
       desc: 'Technical and procedural preparation across official bank e-auction platforms so qualified bids are never lost to KYC mismatches, Class-3 Digital Signature token issues, or auto-extension cut-offs.',
       details: [
         'Bidder profile registration, PAN/KYC validation, and refund account verification',
-        'Readiness across e-Bikray (Baanknet), IBAPI, MSTC, and C1 India portals',
+        'Readiness across {portals} portals',
         'Class-3 Digital Signature Certificate (DSC) setup and mock-bid walkthrough',
         'Bid increment planning and 5–10 minute auto-extension window readiness',
       ],

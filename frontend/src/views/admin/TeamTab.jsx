@@ -310,7 +310,7 @@ export default function TeamTab({
               type="email"
               value={newMember.email}
               onChange={(e) => setNewMember({ ...newMember, email: e.target.value })}
-              placeholder="staff@skandx.com"
+              placeholder="name@company.com"
               required
             />
           </div>

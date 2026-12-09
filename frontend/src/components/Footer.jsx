@@ -2,8 +2,10 @@ import React from 'react';
 import { COMMON_CONTENT } from '../content/common';
 import { scrollMainToTop } from '../data/propertiesData';
 import HeroSkylineBackdrop from './home/HeroSkylineBackdrop';
+import { useFillSettingsTokens } from '@/hooks/useSiteSettings';
 
 export default function Footer({ setActivePage }) {
+  const fill = useFillSettingsTokens();
   const { brand, footer } = COMMON_CONTENT;
   const navigate = (page) => {
     setActivePage(page);
@@ -27,7 +29,7 @@ export default function Footer({ setActivePage }) {
               {footer.description}
             </p>
             <p className="max-w-md text-xs leading-relaxed text-muted-foreground border-l-2 border-border pl-3">
-              {footer.statutoryNotice}
+              {fill(footer.statutoryNotice)}
             </p>
           </div>
 
@@ -47,9 +49,9 @@ export default function Footer({ setActivePage }) {
           <div className="space-y-2.5 text-sm">
             <h4 className="font-semibold text-foreground">{footer.advisoryHeading}</h4>
             <div className="space-y-1.5 text-muted-foreground">
-              <p className="tabular-nums font-medium text-foreground">{footer.advisoryPhone}</p>
-              <p>{footer.advisoryEmail}</p>
-              <p className="text-xs leading-relaxed">{footer.advisoryAddress}</p>
+              <p className="tabular-nums font-medium text-foreground">{fill(footer.advisoryPhone)}</p>
+              <p>{fill(footer.advisoryEmail)}</p>
+              <p className="text-xs leading-relaxed">{fill(footer.advisoryAddress)}</p>
             </div>
           </div>
         </div>
