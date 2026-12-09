@@ -713,7 +713,12 @@ export default function Header({
           {user && user.isLoggedIn ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="hidden sm:inline-flex gap-2 pl-1.5 pr-2.5">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  // The buyer portal sidebar already shows the account and Log out.
+                  className={`${activePage === 'dashboard' ? 'hidden' : 'hidden sm:inline-flex'} gap-2 pl-1.5 pr-2.5`}
+                >
                   <UserAvatar
                     avatarUrl={user.avatarUrl}
                     initials={user.initials || (user.name || 'US').slice(0, 2).toUpperCase()}

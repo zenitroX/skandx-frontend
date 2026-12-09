@@ -41,7 +41,7 @@ export const COMMON_CONTENT = {
     description:
       'Institutional discovery, legal scrutiny, and buyer facilitation for Indian bank auction properties under the SARFAESI Act, 2002 and Debt Recovery Tribunal (DRT) proceedings.',
     statutoryNotice:
-      'Statutory notice: SKANDX does not conduct or accept live auction bids. All binding bids and Earnest Money Deposits (EMD) are submitted exclusively on official bank-empanelled portals (e-Bikray, IBAPI, MSTC, C1 India).',
+      'Statutory notice: SKANDX does not conduct or accept live auction bids. All binding bids and Earnest Money Deposits (EMD) are submitted exclusively on official bank-empanelled portals ({portals}).',
     marketplaceHeading: 'Marketplace',
     marketplaceLinks: [
       { page: 'auctions', label: 'Verified Listings' },
@@ -50,10 +50,9 @@ export const COMMON_CONTENT = {
       { page: 'about', label: 'About SKANDX' },
     ],
     advisoryHeading: 'Advisory Desk',
-    advisoryPhone: '1800 - 202 - SKANDX',
-    advisoryEmail: 'auctions@skandx.in',
-    advisoryAddress:
-      '7th Floor, Tidel Park, Rajiv Gandhi Salai, Taramani, Chennai – 600113, Tamil Nadu',
+    advisoryPhone: '{hotline}',
+    advisoryEmail: '{email}',
+    advisoryAddress: '{address}',
     copyrightSuffix: 'SKANDX Technologies Pvt. Ltd. All rights reserved.',
     coverageNote: 'Coverage across SBI, Canara Bank, ICICI Bank, Indian Bank & partner PSBs.',
   },

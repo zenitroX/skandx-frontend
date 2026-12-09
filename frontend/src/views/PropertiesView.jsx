@@ -30,22 +30,12 @@ import {
 import PropertyCard from '../components/PropertyCard';
 import PropertyCardSkeleton from '../components/PropertyCardSkeleton';
 import { isPlaceholderText, scrollMainToTop } from '../data/propertiesData';
+import { useSiteSettings } from '@/hooks/useSiteSettings';
 import { fetchLiveAuctions } from '../data/api';
 import { buildAuctionQueryParams } from '../data/auctionQuery';
 
-const PROPERTY_TYPES = [
-  { id: 'residential', label: 'Residential' },
-  { id: 'commercial', label: 'Commercial' },
-  { id: 'land', label: 'Land / Plots' },
-  { id: 'industrial', label: 'Industrial' },
-];
-
-const BUDGET_PRESETS = [
-  { label: 'Any budget', min: 0, max: 100000000 },
-  { label: 'Under ₹50 Lakhs', min: 0, max: 5000000 },
-  { label: '₹50 Lakhs – ₹1.5 Cr', min: 5000000, max: 15000000 },
-  { label: 'Above ₹1.5 Cr', min: 15000000, max: 100000000 },
-];
+// Internal "no upper limit" value for the budget filter.
+const NO_MAX_BUDGET = 100000000;
 
 const ITEMS_PER_PAGE = 10;
 
@@ -58,6 +48,15 @@ export default function PropertiesView({
   filters,
   setFilters,
 }) {
+  const { asset_groups: assetGroups, budget_ranges: budgetRanges } = useSiteSettings();
+  const allTypeIds = useMemo(() => assetGroups.map((g) => g.id), [assetGroups]);
+  const budgetPresets = useMemo(
+    () => [
+      { label: 'Any budget', min: 0, max: NO_MAX_BUDGET },
+      ...budgetRanges.map((b) => ({ label: b.label, min: b.min ?? 0, max: b.max ?? NO_MAX_BUDGET })),
+    ],
+    [budgetRanges]
+  );
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [showAllCities, setShowAllCities] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
@@ -137,8 +136,10 @@ export default function PropertiesView({
     if (!stateParam && !cityParam && !typeParam && !budgetParam) return;
 
     const locationVal = (cityParam ? cityParam.replace(/-/g, ' ') : stateParam).trim();
-    let mappedTypes = ['residential', 'commercial', 'land', 'industrial'];
-    if (typeParam && typeParam !== 'all') {
+    let mappedTypes = allTypeIds;
+    if (typeParam && typeParam !== 'all' && allTypeIds.includes(typeParam)) {
+      mappedTypes = [typeParam];
+    } else if (typeParam && typeParam !== 'all') {
       const low = typeParam.toLowerCase();
       if (low.includes('commercial') || low.includes('office') || low.includes('shop')) mappedTypes = ['commercial'];
       else if (low.includes('plot') || low.includes('land')) mappedTypes = ['land'];
@@ -147,7 +148,7 @@ export default function PropertiesView({
     }
 
     let minBudget = 0;
-    let maxBudget = 100000000;
+    let maxBudget = NO_MAX_BUDGET;
     if (budgetParam && budgetParam !== 'all' && budgetParam.includes('-')) {
       const [minStr, maxStr] = budgetParam.split('-');
       const parsedMin = Number(minStr);
@@ -165,7 +166,7 @@ export default function PropertiesView({
       minBudget,
       maxBudget,
     }));
-  }, [searchParams, setFilters]);
+  }, [searchParams, setFilters, allTypeIds]);
 
   const totalCount = pagination?.total ?? pageItems.length;
   const totalPages = Math.max(1, pagination?.total_pages || 1);
@@ -211,9 +212,9 @@ export default function PropertiesView({
     setFilters({
       location: '',
       cities: [],
-      types: ['residential', 'commercial', 'land', 'industrial'],
+      types: allTypeIds,
       minBudget: 0,
-      maxBudget: 100000000,
+      maxBudget: NO_MAX_BUDGET,
       banks: [],
       sort: 'ending',
     });
@@ -224,9 +225,9 @@ export default function PropertiesView({
   const visibleCities = hasExtraCities && !showAllCities ? cityOptions.slice(0, 3) : cityOptions;
   const selectedCities = (filters.cities || []).map((c) => c.toLowerCase());
   const hasActiveTypesFilter =
-    filters.types.length > 0 && filters.types.length < PROPERTY_TYPES.length;
+    filters.types.length > 0 && filters.types.length < allTypeIds.length;
   const hasActiveBudget =
-    (filters.minBudget || 0) > 0 || (filters.maxBudget && filters.maxBudget < 100000000);
+    (filters.minBudget || 0) > 0 || (filters.maxBudget && filters.maxBudget < NO_MAX_BUDGET);
   const hasAnyActiveFilter =
     Boolean(filters.location?.trim()) ||
     selectedCities.length > 0 ||
@@ -302,7 +303,7 @@ export default function PropertiesView({
               setFilters((prev) => ({
                 ...prev,
                 minBudget: 0,
-                maxBudget: val >= 50000000 ? 100000000 : val,
+                maxBudget: val >= 50000000 ? NO_MAX_BUDGET : val,
               }));
             }}
             className="w-full h-1.5 cursor-pointer appearance-none rounded-lg bg-secondary accent-primary"
@@ -314,7 +315,7 @@ export default function PropertiesView({
           </div>
         </div>
         <div className="grid grid-cols-2 gap-1.5 pt-0.5">
-          {BUDGET_PRESETS.map((b) => {
+          {budgetPresets.map((b) => {
             const key = `${b.min}-${b.max}`;
             const active = activeBudgetKey === key;
             return (
@@ -344,7 +345,7 @@ export default function PropertiesView({
           Property Type
         </Label>
         <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
-          {PROPERTY_TYPES.map((t) => (
+          {assetGroups.map((t) => (
             <label key={t.id} className="flex items-center gap-2 text-xs sm:text-sm text-foreground cursor-pointer truncate">
               <input
                 type="checkbox"
@@ -503,7 +504,7 @@ export default function PropertiesView({
               ))}
               {hasActiveTypesFilter &&
                 filters.types.map((tId) => {
-                  const label = PROPERTY_TYPES.find((t) => t.id === tId)?.label || tId;
+                  const label = assetGroups.find((t) => t.id === tId)?.label || tId;
                   return (
                     <button
                       key={tId}
@@ -519,7 +520,7 @@ export default function PropertiesView({
               {hasActiveBudget && (
                 <button
                   type="button"
-                  onClick={() => setFilters((prev) => ({ ...prev, minBudget: 0, maxBudget: 100000000 }))}
+                  onClick={() => setFilters((prev) => ({ ...prev, minBudget: 0, maxBudget: NO_MAX_BUDGET }))}
                   className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground hover:bg-surface-hover cursor-pointer"
                 >
                   <span>
@@ -527,7 +528,7 @@ export default function PropertiesView({
                     {filters.minBudget > 0
                       ? `₹${Math.round(filters.minBudget / 100000)}L–`
                       : 'Up to '}
-                    {filters.maxBudget >= 100000000
+                    {filters.maxBudget >= NO_MAX_BUDGET
                       ? 'Any'
                       : filters.maxBudget >= 10000000
                         ? `₹${(filters.maxBudget / 10000000).toFixed(2).replace(/\.00$/, '')} Cr`

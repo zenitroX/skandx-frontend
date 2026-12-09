@@ -20,13 +20,8 @@ import {
   safeHttpUrl,
   scrollMainToTop,
 } from '../data/propertiesData';
-
-const PROCESS_STEPS = [
-  { step: '01', title: 'Inquire', desc: 'Connect with our advisory desk for notice summary.' },
-  { step: '02', title: 'Verify', desc: 'Review 8-point title, EC, and municipal due diligence.' },
-  { step: '03', title: 'Inspect', desc: 'Schedule an accompanied site visit with ground staff.' },
-  { step: '04', title: 'Bid on official portal', desc: 'Deposit EMD and bid on e-Bikray / IBAPI / MSTC.' },
-];
+import { useSiteSettings } from '@/hooks/useSiteSettings';
+import { portalsLabel, telHref, whatsappHref } from '@/lib/siteSettings';
 
 export default function PropertyDetailsView({
   property,
@@ -40,6 +35,7 @@ export default function PropertyDetailsView({
   onOpenSiteVisit,
   onDownloadBrochure,
 }) {
+  const { contact, process_steps: processSteps, bidding_portals: biddingPortals } = useSiteSettings();
   const [activeIndex, setActiveIndex] = useState(0);
   const [galleryPaused, setGalleryPaused] = useState(false);
 
@@ -48,7 +44,7 @@ export default function PropertyDetailsView({
     setActiveIndex(0);
     scrollMainToTop(true);
 
-    const cleanLocality = formatCleanLocation(property.locality, 'Tamil Nadu');
+    const cleanLocality = formatCleanLocation(property.locality, property.state || 'Location as per notice');
     document.title = `${property.title} — Bank Auction in ${cleanLocality} | SKANDX`;
   }, [property]);
 
@@ -74,13 +70,13 @@ export default function PropertyDetailsView({
   if (!property) return null;
 
   const isWishlisted = wishlist.includes(property.id);
-  const fullAddress = formatCleanLocation(property.address || property.locality, 'Tamil Nadu');
+  const fullAddress = formatCleanLocation(property.address || property.locality, property.state || '');
   const shortLocality = formatCleanLocation(property.locality, '');
   const cleanLocation =
     shortLocality && shortLocality.length <= 120
       ? shortLocality
       : formatCleanLocation(
-          [property.district, property.taluk, 'Tamil Nadu'].filter(Boolean).join(', '),
+          [property.district, property.taluk, property.state].filter(Boolean).join(', '),
           fullAddress
         );
   const hasExtendedAddress = Boolean(fullAddress && fullAddress !== cleanLocation);
@@ -113,11 +109,13 @@ export default function PropertyDetailsView({
     .filter((p) => p.id !== property.id && p.verified && (p.type === property.type || p.bank === property.bank))
     .slice(0, 3);
 
-  const whatsappMsg = encodeURIComponent(
+  const whatsappLink = whatsappHref(
+    contact,
     `Hello SKANDX Desk, I am inquiring about verified auction listing: ${property.title} in ${cleanLocation} (Reserve: ${
       hasValidReserve ? formatPriceShort(reserveNum) : 'On request'
     }).`
   );
+  const hotlineLink = telHref(contact);
 
   const dims = property.verificationDimensions || {};
   const dimEntries = Object.entries(dims);
@@ -360,10 +358,10 @@ export default function PropertyDetailsView({
             </CardHeader>
             <CardContent className="pt-0">
               <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-4">
-                {PROCESS_STEPS.map((s) => (
-                  <div key={s.step} className="rounded-md border border-border bg-secondary/30 p-3 space-y-1">
-                    <span className="tabular-nums text-[11px] font-semibold text-muted-foreground">
-                      STEP {s.step}
+                {processSteps.map((s, i) => (
+                  <div key={s.title} className="rounded-md border border-border bg-secondary/30 p-3 space-y-1">
+                    <span className="tabular-nums text-xs font-semibold text-muted-foreground">
+                      Step {String(i + 1).padStart(2, '0')}
                     </span>
                     <p className="text-sm font-semibold text-foreground">{s.title}</p>
                     <p className="text-xs leading-relaxed text-muted-foreground">{s.desc}</p>
@@ -372,7 +370,7 @@ export default function PropertyDetailsView({
               </div>
               <p className="mt-3 text-xs text-muted-foreground">
                 Statutory bidding and EMD deposits occur exclusively on official bank-empanelled
-                portals (e-Bikray, IBAPI, MSTC, C1 India), never directly on SKANDX.
+                portals ({portalsLabel(biddingPortals, ', ')}), never directly on SKANDX.
               </p>
             </CardContent>
           </Card>
@@ -453,12 +451,14 @@ export default function PropertyDetailsView({
                   <span className="material-icons-outlined size-4" aria-hidden="true">call</span>
                   Contact
                 </Button>
-                <Button asChild variant="outline" size="sm" className="w-full tabular-nums">
-                  <a href="tel:18002027526">
-                    <span className="material-icons-outlined size-3.5" aria-hidden="true">call</span>
-                    Hotline: 1800 - 202 - SKANDX
-                  </a>
-                </Button>
+                {hotlineLink && (
+                  <Button asChild variant="outline" size="sm" className="w-full tabular-nums">
+                    <a href={hotlineLink}>
+                      <span className="material-icons-outlined size-3.5" aria-hidden="true">call</span>
+                      Hotline: {contact.hotline_display}
+                    </a>
+                  </Button>
+                )}
                 <Button
                   asChild
                   variant="outline"
@@ -466,7 +466,7 @@ export default function PropertyDetailsView({
                   className="w-full bg-verified-soft/60 text-verified-foreground hover:bg-verified-soft-hover/70"
                 >
                   <a
-                    href={`https://api.whatsapp.com/send?phone=919176011223&text=${whatsappMsg}`}
+                    href={whatsappLink || undefined}
                     target="_blank"
                     rel="noopener noreferrer"
                   >

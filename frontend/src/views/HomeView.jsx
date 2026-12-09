@@ -11,6 +11,7 @@ import { useHorizontalScroll } from '../hooks/useHorizontalScroll';
 import { HOME_CONTENT } from '../content/home';
 import { ABOUT_CONTENT } from '../content/about';
 import { scrollMainToTop } from '../data/propertiesData';
+import { useFillSettingsTokens } from '@/hooks/useSiteSettings';
 
 const TRUST_ICON_MAP = {
   shield: 'verified_user',
@@ -32,6 +33,7 @@ export default function HomeView({
   onNavigate,
   onViewProperty,
 }) {
+  const fill = useFillSettingsTokens();
   const navigate = useNavigate();
   const verifiedListings = (properties || []).filter((p) => p.verified && p.status === 'PUBLISHED');
   const featured = verifiedListings.slice(0, 10);
@@ -96,7 +98,7 @@ export default function HomeView({
                   </span>
                   <h2 className="text-sm font-semibold text-foreground">{item.title}</h2>
                 </div>
-                <p className="text-sm leading-relaxed text-foreground/80">{item.desc}</p>
+                <p className="text-sm leading-relaxed text-foreground/80">{fill(item.desc)}</p>
               </div>
             ))}
           </div>
@@ -233,7 +235,7 @@ export default function HomeView({
             {ABOUT_CONTENT.principles.map((p) => (
               <div key={p.title} className="fintech-glass-card p-5 space-y-2">
                 <h3 className="text-sm font-semibold text-foreground">{p.title}</h3>
-                <p className="text-xs leading-relaxed text-foreground/80">{p.desc}</p>
+                <p className="text-xs leading-relaxed text-foreground/80">{fill(p.desc)}</p>
               </div>
             ))}
           </div>

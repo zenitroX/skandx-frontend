@@ -156,6 +156,7 @@ export function formatPossessionLabel(val, fallback = 'As per notice') {
   const lower = trimmed.toLowerCase();
   if (lower === 'physical') return 'Physical';
   if (lower === 'symbolic') return 'Symbolic';
+  if (lower === 'unknown') return fallback;
   return trimmed.charAt(0).toUpperCase() + trimmed.slice(1).toLowerCase();
 }
 

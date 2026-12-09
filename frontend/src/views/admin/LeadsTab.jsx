@@ -18,12 +18,42 @@ import {
   TableRow,
 } from '@/components/ui/table';
 
-const LEAD_STATUS_DARK_FALLBACK = {
-  REQUEST_RECEIVED: 'dark:bg-info-soft dark:hover:bg-info-soft',
-  CONTACTED: 'dark:bg-indigo-soft dark:hover:bg-indigo-soft',
-  IN_PROGRESS: 'dark:bg-pending-soft dark:hover:bg-pending-soft',
-  CLOSED: 'dark:bg-neutral-soft dark:hover:bg-neutral-soft',
+// Readable label + colour per lead status (stored values stay REQUEST_RECEIVED etc.).
+const LEAD_STATUS_META = {
+  REQUEST_RECEIVED: {
+    label: 'Request received',
+    dot: 'bg-sky-500',
+    trigger: 'bg-sky-50 text-sky-800 hover:bg-sky-100 dark:bg-sky-500/15 dark:text-sky-300 dark:hover:bg-sky-500/20',
+  },
+  CONTACTED: {
+    label: 'Contacted',
+    dot: 'bg-violet-500',
+    trigger: 'bg-violet-50 text-violet-800 hover:bg-violet-100 dark:bg-violet-500/15 dark:text-violet-300 dark:hover:bg-violet-500/20',
+  },
+  IN_PROGRESS: {
+    label: 'In progress',
+    dot: 'bg-amber-500',
+    trigger: 'bg-amber-50 text-amber-800 hover:bg-amber-100 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/20',
+  },
+  CLOSED: {
+    label: 'Closed',
+    dot: 'bg-emerald-500',
+    trigger: 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/20',
+  },
 };
+
+function statusLabel(status) {
+  return LEAD_STATUS_META[status]?.label || String(status || '').replace(/_/g, ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase());
+}
+
+function StatusOption({ status }) {
+  return (
+    <span className="inline-flex items-center gap-2">
+      <span className={`size-2 shrink-0 rounded-full ${LEAD_STATUS_META[status]?.dot || 'bg-muted-foreground'}`} aria-hidden="true" />
+      {statusLabel(status)}
+    </span>
+  );
+}
 
 export default function LeadsTab({
   leads,
@@ -65,8 +95,8 @@ export default function LeadsTab({
           <SelectContent>
             <SelectItem value="ALL">All Statuses ({leads.length})</SelectItem>
             {leadStatuses.map((st) => (
-              <SelectItem key={st} value={st}>
-                {st}
+              <SelectItem key={st} value={st} className="text-sm">
+                <StatusOption status={st} />
               </SelectItem>
             ))}
           </SelectContent>
@@ -111,7 +141,7 @@ export default function LeadsTab({
             filteredLeads.map((lead, idx) => {
               const status = lead.status || 'REQUEST_RECEIVED';
               const statusClass =
-                leadStatusStyle[status] || leadStatusStyle.REQUEST_RECEIVED || '';
+                LEAD_STATUS_META[status]?.trigger || leadStatusStyle[status] || '';
               return (
                 <TableRow key={lead.id}>
                   <TableCell className="tabular-nums text-xs font-medium text-muted-foreground">
@@ -130,9 +160,9 @@ export default function LeadsTab({
                     {lead.propertyTitle}
                   </TableCell>
                   <TableCell>
-                    <Badge variant="neutral" className="text-[11px] font-medium">
-                      {lead.inquiryType || 'Site Inspection'}
-                    </Badge>
+                    <span className="text-sm text-foreground/90">
+                      {lead.inquiryType ? statusLabel(lead.inquiryType) : '—'}
+                    </span>
                   </TableCell>
                   <TableCell>
                     <Select
@@ -142,16 +172,16 @@ export default function LeadsTab({
                       <SelectTrigger
                         size="sm"
                         aria-label={`Lead status for ${lead.customerName || 'buyer'}`}
-                        className={`h-8 w-48 text-xs font-medium ${
-                          LEAD_STATUS_DARK_FALLBACK[status] || ''
-                        } ${statusClass}`}
+                        className={`h-8 w-48 border-0 text-sm font-medium shadow-none ${statusClass}`}
                       >
-                        <SelectValue />
+                        <SelectValue>
+                          <StatusOption status={status} />
+                        </SelectValue>
                       </SelectTrigger>
                       <SelectContent>
                         {leadStatuses.map((st) => (
-                          <SelectItem key={st} value={st}>
-                            {st}
+                          <SelectItem key={st} value={st} className="text-sm">
+                            <StatusOption status={st} />
                           </SelectItem>
                         ))}
                       </SelectContent>

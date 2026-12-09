@@ -10,6 +10,9 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { joinCities, matchesAnyCity } from '@/lib/cities';
+import { useSiteSettings } from '@/hooks/useSiteSettings';
+import { budgetRangeValue } from '@/lib/siteSettings';
 import {
   Command,
   CommandEmpty,
@@ -21,29 +24,8 @@ import {
 import { getPublishedLocationOptions } from '../../data/propertiesData';
 import { HOME_CONTENT } from '../../content/home';
 
-// TODO: Replace fixed fallback list once backend /api/auctions consistently returns granular asset_category values for all 8 sub-types.
-const DEFAULT_PROPERTY_TYPES = [
-  'Residential Flat',
-  'Independent House',
-  'Villa',
-  'Plot / Land',
-  'Commercial Office',
-  'Shop / Retail',
-  'Industrial',
-  'Warehouse',
-];
-
-const BUDGET_RANGES = [
-  { value: '0-1000000', label: 'Under ₹10 L' },
-  { value: '1000000-2500000', label: '₹10 L–₹25 L' },
-  { value: '2500000-5000000', label: '₹25 L–₹50 L' },
-  { value: '5000000-10000000', label: '₹50 L–₹1 Cr' },
-  { value: '10000000-30000000', label: '₹1 Cr–₹3 Cr' },
-  { value: '30000000-100000000', label: 'Above ₹3 Cr' },
-];
-
 function HeroLocationSpotlight({ properties = [], user = null, loading = false, apiError = null, onViewProperty }) {
-  const preferredCity = (user?.city || '').trim();
+  const preferredCity = joinCities(user?.city);
 
   const property = useMemo(() => {
     const published = (properties || []).filter(
@@ -52,11 +34,7 @@ function HeroLocationSpotlight({ properties = [], user = null, loading = false, 
     if (published.length === 0) return null;
 
     if (preferredCity) {
-      const needle = preferredCity.toLowerCase();
-      const matched = published.filter((p) => {
-        const hay = `${p.locality || ''} ${p.district || ''} ${p.state || ''} ${p.city || ''}`.toLowerCase();
-        return hay.includes(needle);
-      });
+      const matched = published.filter((p) => matchesAnyCity(p, preferredCity));
       if (matched.length > 0) {
         return matched[Math.floor(Math.random() * matched.length)];
       }
@@ -72,6 +50,7 @@ function HeroLocationSpotlight({ properties = [], user = null, loading = false, 
 }
 
 export default function HeroSearchBar({ properties = [], user = null, loading = false, apiError = null, onExplore, onViewProperty }) {
+  const { asset_groups: assetGroups, budget_ranges: budgetRanges } = useSiteSettings();
   const [locationOpen, setLocationOpen] = useState(false);
   const [selectedStateOrCity, setSelectedStateOrCity] = useState('');
   const [propertyType, setPropertyType] = useState('');
@@ -79,16 +58,6 @@ export default function HeroSearchBar({ properties = [], user = null, loading = 
 
   const locationOptions = useMemo(() => getPublishedLocationOptions(properties), [properties]);
 
-  const typeOptions = useMemo(() => {
-    const fromData = Array.from(
-      new Set(
-        (properties || [])
-          .filter((p) => p.verified && p.assetCategory)
-          .map((p) => String(p.assetCategory).replace(/_/g, ' ').trim())
-      )
-    );
-    return fromData.length >= 4 ? fromData : DEFAULT_PROPERTY_TYPES;
-  }, [properties]);
 
   const handleExplore = () => {
     const params = new URLSearchParams();
@@ -204,9 +173,9 @@ export default function HeroSearchBar({ properties = [], user = null, loading = 
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">{HOME_CONTENT.hero.search.allPropertyTypes}</SelectItem>
-                        {typeOptions.map((t) => (
-                          <SelectItem key={t} value={t}>
-                            {t}
+                        {assetGroups.map((g) => (
+                          <SelectItem key={g.id} value={g.id}>
+                            {g.label}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -227,8 +196,8 @@ export default function HeroSearchBar({ properties = [], user = null, loading = 
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">{HOME_CONTENT.hero.search.anyBudget}</SelectItem>
-                        {BUDGET_RANGES.map((b) => (
-                          <SelectItem key={b.value} value={b.value}>
+                        {budgetRanges.map((b) => (
+                          <SelectItem key={b.id} value={budgetRangeValue(b)}>
                             {b.label}
                           </SelectItem>
                         ))}

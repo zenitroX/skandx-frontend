@@ -192,7 +192,7 @@ export default function PropertyCard({
   variant = 'default',
 }) {
   const [imgFailed, setImgFailed] = useState(false);
-  const locationText = formatCleanLocation(property.locality, 'Tamil Nadu');
+  const locationText = formatCleanLocation(property.locality, property.state || 'Location as per notice');
   const possessionLabel = formatPossessionLabel(property.possessionType, 'As per notice');
   const isVerified = Boolean(property.verified);
   const imgSrc = property.images?.[0] || property.image || '';

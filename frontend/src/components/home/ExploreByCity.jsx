@@ -4,7 +4,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useHorizontalScroll } from '../../hooks/useHorizontalScroll';
 import { HOME_CONTENT } from '../../content/home';
 import { isPlaceholderText } from '../../data/propertiesData';
+import { useSiteSettings } from '@/hooks/useSiteSettings';
 
+// Generic skyline photos, used only for cities without their own photo in
+// site_settings.city_images ({ "chennai": "https://..." }).
 const CITY_IMAGES = [
   'https://images.unsplash.com/photo-1582510003544-4d00b7f74220?auto=format&fit=crop&w=640&q=75',
   'https://images.unsplash.com/photo-1570168007204-dfb528c6958f?auto=format&fit=crop&w=640&q=75',
@@ -34,8 +37,9 @@ function toCitySlug(name) {
 
 function CityTile({ city, tab, onSelectCity }) {
   const [imgFailed, setImgFailed] = useState(false);
+  const { city_images: cityImages } = useSiteSettings();
   const slug = toCitySlug(city.name);
-  const imageUrl = getCityImage(slug);
+  const imageUrl = cityImages?.[slug] || getCityImage(slug);
 
   return (
     <button

@@ -2,6 +2,7 @@ import React from 'react';
 import { Button } from '@/components/ui/button';
 import { SERVICES_CONTENT } from '../content/services';
 import ServicesBackdrop from '../components/services/ServicesBackdrop';
+import { useFillSettingsTokens } from '@/hooks/useSiteSettings';
 
 const ICON_MAP = {
   scale: 'balance',
@@ -13,6 +14,7 @@ const ICON_MAP = {
 };
 
 export default function ServicesView({ onOpenAuth, onNavigate }) {
+  const fill = useFillSettingsTokens();
   return (
     <div className="relative min-h-[calc(100dvh-3rem)] overflow-x-clip bg-background">
       {/* Fixed viewport backdrop pinned below header; only service content scrolls over it */}
@@ -20,7 +22,7 @@ export default function ServicesView({ onOpenAuth, onNavigate }) {
         aria-hidden="true"
         className="pointer-events-none sticky top-12 z-0 h-[calc(100dvh-3rem)] overflow-hidden"
       >
-        <ServicesBackdrop />
+        <ServicesBackdrop variant="cityscape" />
       </div>
 
       <div className="relative z-10 -mt-[calc(100dvh-3rem)] mx-auto max-w-[1440px] px-4 py-12 sm:px-6">
@@ -72,14 +74,14 @@ export default function ServicesView({ onOpenAuth, onNavigate }) {
                   {Array.isArray(s.details) && s.details.length > 0 && (
                     <ul className="mt-4 space-y-2 text-sm text-foreground/90">
                       {s.details.map((detail) => (
-                        <li key={detail} className="flex items-start gap-2 leading-snug">
+                        <li key={fill(detail)} className="flex items-start gap-2 leading-snug">
                           <span
                             className="material-icons-outlined size-3.5 text-[#f0c811] shrink-0 mt-0.5"
                             aria-hidden="true"
                           >
                             check_circle_outline
                           </span>
-                          <span>{detail}</span>
+                          <span>{fill(detail)}</span>
                         </li>
                       ))}
                     </ul>

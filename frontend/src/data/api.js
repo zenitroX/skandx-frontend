@@ -1,4 +1,5 @@
 import { GALLERY_POOL, formatLocation } from './propertiesData.js';
+import { DEFAULT_SITE_SETTINGS } from '../lib/siteSettings.js';
 import { supabase } from '../lib/supabaseClient.js';
 import { queryAuctionsLocally } from './auctionQuery.js';
 import { encryptHybridPayload, supportsHybridCrypto } from '../lib/hybridCrypto.js';
@@ -19,8 +20,11 @@ export function getAdminAuthHeader() {
   return {};
 }
 
-function mapAssetCategoryToUiType(assetCategory) {
-  const raw = String(assetCategory || '').toLowerCase();
+function mapAssetCategoryToUiType(assetCategory, groups = DEFAULT_SITE_SETTINGS.asset_groups) {
+  const code = String(assetCategory || '').toUpperCase();
+  const group = groups.find((g) => Array.isArray(g.categories) && g.categories.includes(code));
+  if (group) return group.id;
+  const raw = code.toLowerCase();
   if (raw.includes('commercial') || raw.includes('office') || raw.includes('shop')) return 'commercial';
   if (raw.includes('plot') || raw.includes('land') || raw.includes('agricultural')) return 'land';
   if (raw.includes('industrial') || raw.includes('shed') || raw.includes('factory')) return 'industrial';
@@ -35,7 +39,8 @@ export function mapAuctionItem(item, index = 0) {
   const daysAhead = auctionTime != null ? (auctionTime - Date.now()) / 86400000 : null;
   const type = item.ui_type || mapAssetCategoryToUiType(item.asset_category);
   const localityParts = [item.village_or_locality, item.district, item.state].filter(Boolean);
-  const locality = localityParts.length > 0 ? localityParts.join(', ') : 'Tamil Nadu';
+  // No location in the notice: leave it empty rather than guessing a state.
+  const locality = localityParts.join(', ');
 
   const meta = item.metadata || item.raw_extracted_json || {};
   // Real photos only (scraper `images` column, then raw/metadata). Placeholders are display-only.
@@ -51,8 +56,8 @@ export function mapAuctionItem(item, index = 0) {
   const isPureAreaMeasure = /^[\d,.]+\s*(sq\.?\s*ft|sq\.?\s*feet|sqft|sq\.?\s*m|sqm|acres?|cents?|grounds?)\.?$/i.test(rawAreaDesc);
   const cleanAreaDesc = isPureAreaMeasure ? '' : rawAreaDesc;
 
-  const furnishing = item.furnishing || meta.furnishing || 'NA';
-  const projectName = item.project_name || meta.project_name || 'NA';
+  const furnishing = item.furnishing || meta.furnishing || null;
+  const projectName = item.project_name || meta.project_name || null;
   const builtUpArea = item.built_up_area || meta.built_up_area || (isPureAreaMeasure ? rawAreaDesc : null);
   const beds = item.beds != null ? Number(item.beds) : (meta.beds != null ? Number(meta.beds) : null);
   const baths = item.baths != null ? Number(item.baths) : (meta.baths != null ? Number(meta.baths) : null);
@@ -65,7 +70,8 @@ export function mapAuctionItem(item, index = 0) {
     badge: meta.badge || 'BANK AUCTION',
     type,
     assetCategory: item.asset_category || null,
-    possessionType: item.possession_type || 'Physical',
+    // Possession must come from the notice; never assume physical.
+    possessionType: item.possession_type || null,
     locality,
     village: item.village_or_locality || null,
     district: item.district || null,
@@ -76,8 +82,8 @@ export function mapAuctionItem(item, index = 0) {
     bank: item.bank_name || 'Not available',
     branch: item.branch_name || 'Not available',
     assetCode: item.patta_or_door_no || String(item.id || ''),
-    contact: item.contact_phone || '1800 - 202 - SKANDX',
-    officer: item.authorized_officer_name || 'Auction Advisory Desk',
+    contact: item.contact_phone || null,
+    officer: item.authorized_officer_name || null,
     reserve,
     previousReserve: item.previous_reserve_price_inr != null ? Number(item.previous_reserve_price_inr) : null,
     priceDropPct: item.price_drop_percentage != null ? Number(item.price_drop_percentage) : null,
@@ -99,7 +105,7 @@ export function mapAuctionItem(item, index = 0) {
     daysAhead,
     auctionEnd: auctionTime,
     auctionDateIso: item.auction_date || null,
-    featured: index < 4,
+    featured: Boolean(item.is_featured ?? meta.featured),
     verified: (item.publication_status || item.review_status) === 'PUBLISHED',
     status: item.publication_status === 'PENDING_ADMIN_APPROVAL' &&
       ['PENDING_STAFF_REVIEW', 'PENDING_REVIEW', 'NEEDS_MANUAL_REVIEW', 'needs_review'].includes(item.review_status)

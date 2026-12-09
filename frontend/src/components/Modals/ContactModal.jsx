@@ -19,15 +19,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { formatPriceShort } from '../../data/propertiesData';
-
-const ASSISTANCE_OPTIONS = [
-  { value: 'General Auction Guidance', paid: false, label: 'General Auction Guidance (Free)' },
-  { value: 'Physical Property Inspection', paid: true, label: 'Physical Property Inspection' },
-  { value: 'Document Review', paid: true, label: 'Document Review Coordination' },
-  { value: 'Legal Coordination', paid: true, label: 'Legal Consultation Coordination' },
-  { value: 'Auction Guidance', paid: true, label: 'Auction Participation Guidance' },
-  { value: 'Complete Buyer Assistance', paid: true, label: 'Complete Buyer Assistance' },
-];
+import { useSiteSettings } from '@/hooks/useSiteSettings';
+import { telHref, whatsappHref } from '@/lib/siteSettings';
 
 export default function ContactModal({
   isOpen,
@@ -37,6 +30,7 @@ export default function ContactModal({
   currentUser,
   initialInquiryType = 'General Auction Guidance',
 }) {
+  const { contact, assistance_options: assistanceOptions, service_fee_pct: feePct } = useSiteSettings();
   const isLoggedIn = Boolean(currentUser?.isLoggedIn);
   const [name, setName] = useState(isLoggedIn ? currentUser?.name || '' : '');
   const [phone, setPhone] = useState(isLoggedIn ? currentUser?.phone || '' : '');
@@ -70,13 +64,15 @@ export default function ContactModal({
 
   if (!property) return null;
 
-  const selectedOption = ASSISTANCE_OPTIONS.find((o) => o.value === inquiryType) || ASSISTANCE_OPTIONS[0];
+  const selectedOption = assistanceOptions.find((o) => o.value === inquiryType) || assistanceOptions[0];
   const requiresAgreement = selectedOption.paid;
-  const whatsappMsg = encodeURIComponent(
+  const whatsappLink = whatsappHref(
+    contact,
     `Hello SKANDX Desk, I am inquiring about verified auction listing: ${property.title} (Reserve: ${
       property.reserve ? formatPriceShort(property.reserve) : 'On request'
     }).`
   );
+  const hotlineLink = telHref(contact);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -100,7 +96,7 @@ export default function ContactModal({
       return;
     }
     if (requiresAgreement && (!agreementAccepted || !acceptedName.trim())) {
-      setError('Please accept the proposed 5% service agreement and enter your full name.');
+      setError(`Please accept the proposed ${feePct}% service agreement and enter your full name.`);
       return;
     }
 
@@ -164,9 +160,9 @@ export default function ContactModal({
             {/* Section 1 & 2: Hotline + WhatsApp */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
               <Button asChild size="lg" className="w-full justify-center tabular-nums">
-                <a href="tel:18002027526">
+                <a href={hotlineLink || undefined}>
                   <span className="material-icons-outlined size-4" aria-hidden="true">call</span>
-                  1800 - 202 - SKANDX
+                  {contact.hotline_display}
                 </a>
               </Button>
               <Button
@@ -176,7 +172,7 @@ export default function ContactModal({
                 className="w-full justify-center border-verified-border bg-verified-soft/70 text-verified-foreground hover:bg-verified-soft-hover/70 hover:text-verified-foreground"
               >
                 <a
-                  href={`https://api.whatsapp.com/send?phone=919176011223&text=${whatsappMsg}`}
+                  href={whatsappLink || undefined}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
@@ -212,9 +208,9 @@ export default function ContactModal({
                     <SelectValue placeholder="Select assistance service" />
                   </SelectTrigger>
                   <SelectContent>
-                    {ASSISTANCE_OPTIONS.map((opt) => (
+                    {assistanceOptions.map((opt) => (
                       <SelectItem key={opt.value} value={opt.value}>
-                        {opt.label}
+                        {opt.paid ? opt.label : `${opt.label} (Free)`}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -287,9 +283,9 @@ export default function ContactModal({
                   <div className="flex items-start gap-2">
                     <span className="material-icons-outlined size-4 text-pending shrink-0 mt-0.5" aria-hidden="true">gpp_maybe</span>
                     <div>
-                      <p className="font-semibold">Proposed 5% Service Fee Mandate</p>
+                      <p className="font-semibold">Proposed {feePct}% Service Fee Mandate</p>
                       <p className="text-pending-foreground/90 mt-0.5">
-                        Substantive assistance carries a proposed 5% commission on the successful
+                        Substantive assistance carries a proposed {feePct}% commission on the successful
                         hammer price. No fee applies if you do not win the auction.
                       </p>
                     </div>
@@ -301,7 +297,7 @@ export default function ContactModal({
                       onChange={(e) => setAgreementAccepted(e.target.checked)}
                       className="mt-0.5"
                     />
-                    <span>I acknowledge and accept the proposed 5% service agreement.</span>
+                    <span>I acknowledge and accept the proposed {feePct}% service agreement.</span>
                   </label>
                   <div className="space-y-1">
                     <Label htmlFor="contact-accepted-name" className="text-xs">

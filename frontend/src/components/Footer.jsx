@@ -1,8 +1,11 @@
 import React from 'react';
 import { COMMON_CONTENT } from '../content/common';
 import { scrollMainToTop } from '../data/propertiesData';
+import HeroSkylineBackdrop from './home/HeroSkylineBackdrop';
+import { useFillSettingsTokens } from '@/hooks/useSiteSettings';
 
 export default function Footer({ setActivePage }) {
+  const fill = useFillSettingsTokens();
   const { brand, footer } = COMMON_CONTENT;
   const navigate = (page) => {
     setActivePage(page);
@@ -10,8 +13,9 @@ export default function Footer({ setActivePage }) {
   };
 
   return (
-    <footer className="border-t border-border bg-card text-foreground">
-      <div className="w-full px-4 py-6 sm:px-6">
+    <footer className="relative overflow-hidden bg-card text-foreground">
+      <HeroSkylineBackdrop mode="footer" />
+      <div className="relative z-10 w-full px-4 py-6 sm:px-6">
         <div className="grid gap-10 md:grid-cols-4">
           <div className="md:col-span-2 space-y-3">
             <button
@@ -25,7 +29,7 @@ export default function Footer({ setActivePage }) {
               {footer.description}
             </p>
             <p className="max-w-md text-xs leading-relaxed text-muted-foreground border-l-2 border-border pl-3">
-              {footer.statutoryNotice}
+              {fill(footer.statutoryNotice)}
             </p>
           </div>
 
@@ -45,9 +49,9 @@ export default function Footer({ setActivePage }) {
           <div className="space-y-2.5 text-sm">
             <h4 className="font-semibold text-foreground">{footer.advisoryHeading}</h4>
             <div className="space-y-1.5 text-muted-foreground">
-              <p className="tabular-nums font-medium text-foreground">{footer.advisoryPhone}</p>
-              <p>{footer.advisoryEmail}</p>
-              <p className="text-xs leading-relaxed">{footer.advisoryAddress}</p>
+              <p className="tabular-nums font-medium text-foreground">{fill(footer.advisoryPhone)}</p>
+              <p>{fill(footer.advisoryEmail)}</p>
+              <p className="text-xs leading-relaxed">{fill(footer.advisoryAddress)}</p>
             </div>
           </div>
         </div>

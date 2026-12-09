@@ -39,7 +39,7 @@ test('mapAuctionItem normalizes published property fields and EMD percentage', (
   assert.equal(mapped.locality, 'Velachery, Chennai, Tamil Nadu');
 });
 
-test('mapAuctionItem marks unpublished items as unverified with fallback gallery', () => {
+test('mapAuctionItem marks unpublished items as unverified without inventing photos or possession', () => {
   const mapped = mapAuctionItem({
     id: 'p-99',
     bank_name: 'Canara Bank',
@@ -49,6 +49,10 @@ test('mapAuctionItem marks unpublished items as unverified with fallback gallery
   assert.equal(mapped.verified, false);
   assert.equal(mapped.status, 'PENDING_REVIEW');
   assert.equal(mapped.type, 'residential');
+  assert.equal(mapped.possessionType, null);
+  assert.equal(mapped.officer, null);
+  assert.equal(mapped.locality, '');
+  assert.equal(mapped.featured, false);
   assert.equal(mapped.images.length, 3);
   assert.deepEqual(mapped.sourceImages, []);
   assert.equal(mapped.hasPlaceholderImages, true);

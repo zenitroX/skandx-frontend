@@ -22,15 +22,15 @@ export default function AdminLoginView({ onLoginSuccess, onReturnToCustomer }) {
       const data = await loginAdminApi(email.trim(), password);
       if (data && data.status === 'success' && data.token) {
         const user = data.admin || data.user || {
-          name: 'Chief Auction Officer',
+          name: 'Administrator',
           email: email.trim().toLowerCase(),
-          role: 'SUPER_ADMIN',
+          role: 'VERIFICATION_OFFICER',
         };
         const adminSession = {
           token: data.token,
-          name: user.name || 'Chief Auction Officer',
+          name: user.name || 'Administrator',
           email: user.email || email,
-          role: user.role || 'SUPER_ADMIN',
+          role: user.role || 'VERIFICATION_OFFICER',
           loginTime: Date.now(),
         };
         sessionStorage.setItem('skandx_admin_session', JSON.stringify(adminSession));
@@ -44,18 +44,6 @@ export default function AdminLoginView({ onLoginSuccess, onReturnToCustomer }) {
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const handleUseDemoCreds = (role = 'admin') => {
-    if (!import.meta.env.DEV) return;
-    if (role === 'staff') {
-      setEmail('staff@skandx.com');
-      setPassword('skandx@staff2026');
-    } else {
-      setEmail('admin@skandx.com');
-      setPassword('skandx@admin2026');
-    }
-    setError('');
   };
 
   return (
@@ -125,7 +113,7 @@ export default function AdminLoginView({ onLoginSuccess, onReturnToCustomer }) {
                   autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@skandx.com"
+                  placeholder="you@company.com"
                   required
                 />
               </div>
@@ -148,39 +136,6 @@ export default function AdminLoginView({ onLoginSuccess, onReturnToCustomer }) {
                 {isLoading ? 'Authenticating...' : 'Sign in to Operations Desk'}
               </Button>
 
-              {import.meta.env.DEV && (
-                <div className="pt-1 space-y-2.5">
-                  <div className="relative flex items-center">
-                    <span className="w-full border-t border-border" aria-hidden="true" />
-                    <span className="relative mx-auto shrink-0 bg-card px-2.5 text-[11px] font-medium text-muted-foreground">
-                      Development Quick Fill
-                    </span>
-                    <span className="w-full border-t border-border" aria-hidden="true" />
-                  </div>
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleUseDemoCreds('admin')}
-                      className="w-full text-xs"
-                    >
-                      <span className="material-icons-outlined size-3.5 text-brand-dusty-hover" aria-hidden="true">vpn_key</span>
-                      Demo Admin
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleUseDemoCreds('staff')}
-                      className="w-full text-xs"
-                    >
-                      <span className="material-icons-outlined size-3.5 text-brand-dusty-hover" aria-hidden="true">vpn_key</span>
-                      Demo Staff
-                    </Button>
-                  </div>
-                </div>
-              )}
             </form>
           </CardContent>
 
