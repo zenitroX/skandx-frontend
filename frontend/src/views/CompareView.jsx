@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -12,10 +12,14 @@ import {
 } from '@/components/ui/table';
 import { formatPriceShort, formatSqft, typeLabel, formatLocation } from '../data/propertiesData';
 
-export default function CompareView({ properties, onNavigate, onViewProperty, onContact }) {
+export default function CompareView({ properties, onNavigate, onViewProperty, onContact, onEnsureProperties }) {
   const [searchParams] = useSearchParams();
   const idsParam = searchParams.get('ids') || '';
   const selectedIds = idsParam.split(',').map((s) => s.trim()).filter(Boolean);
+
+  useEffect(() => {
+    if (onEnsureProperties && idsParam) onEnsureProperties(idsParam.split(',').map((s) => s.trim()).filter(Boolean));
+  }, [idsParam, onEnsureProperties]);
   const compared =
     selectedIds.length > 0
       ? properties.filter((p) => selectedIds.includes(String(p.id)))

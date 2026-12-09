@@ -1,5 +1,6 @@
 import { GALLERY_POOL, formatLocation } from './propertiesData.js';
 import { supabase } from '../lib/supabaseClient.js';
+import { queryAuctionsLocally } from './auctionQuery.js';
 import { encryptHybridPayload, supportsHybridCrypto } from '../lib/hybridCrypto.js';
 
 // Support external backend URL when frontend is hosted separately (e.g. Vercel -> Render)
@@ -66,6 +67,7 @@ export function mapAuctionItem(item, index = 0) {
     assetCategory: item.asset_category || null,
     possessionType: item.possession_type || 'Physical',
     locality,
+    village: item.village_or_locality || null,
     district: item.district || null,
     state: item.state || null,
     taluk: item.taluk || null,
@@ -108,6 +110,7 @@ export function mapAuctionItem(item, index = 0) {
     images,
     sourceImages,
     hasPlaceholderImages,
+    docs: Array.isArray(item.docs) ? item.docs : (Array.isArray(meta.docs) ? meta.docs : []),
     desc: item.desc || meta.desc || cleanAreaDesc || `SARFAESI bank auction notice for ${item.property_title || 'Bank Foreclosure Asset'} in ${formatLocation(locality) || locality} issued by ${item.bank_name || 'authorized bank'}. Review verification status and risk disclosures before participating.`,
     isLiveApi: true,
     sourcePortal: item.source_portal || null,
@@ -121,7 +124,10 @@ export function mapAuctionItem(item, index = 0) {
 }
 
 /**
- * Fetch live bank auction listings for customers (published only, loaded directly from Supabase / Backend API).
+ * Fetch one page of live bank auction listings (published only) from the backend API.
+ * params follow the /api/v1/auctions contract (page, limit, q, district, type, bank, min_price,
+ * max_price, sort, ids, facets). Returns { source, latencyMs, properties, pagination, facets, error }.
+ * Falls back to a direct Supabase anon query, filtered and paged locally with the same rules.
  */
 export async function fetchLiveAuctions(params = {}) {
   const qs = new URLSearchParams();
@@ -152,11 +158,15 @@ export async function fetchLiveAuctions(params = {}) {
       const json = await res.json();
 
       if (json.status === 'success' && Array.isArray(json.data)) {
-        const mapped = json.data.map(mapAuctionItem);
+        const pagination = json.pagination || null;
+        const offset = pagination ? (pagination.page - 1) * pagination.limit : 0;
+        const mapped = json.data.map((item, i) => mapAuctionItem(item, offset + i));
         return {
           source: json.source || 'SUPABASE_LIVE',
           latencyMs: json.latency_ms || 0,
           properties: mapped,
+          pagination,
+          facets: json.facets || null,
           error: null,
         };
       }
@@ -174,10 +184,13 @@ export async function fetchLiveAuctions(params = {}) {
         .eq('publication_status', 'PUBLISHED')
         .order('auction_date', { ascending: true });
       if (!error && Array.isArray(data)) {
+        const local = queryAuctionsLocally(data.map(mapAuctionItem), params);
         return {
           source: 'SUPABASE_ANON_RLS',
           latencyMs: 0,
-          properties: data.map(mapAuctionItem),
+          properties: local.properties,
+          pagination: local.pagination,
+          facets: ['true', '1', true, 1].includes(params.facets) ? local.facets : null,
           error: null,
         };
       }
@@ -191,8 +204,54 @@ export async function fetchLiveAuctions(params = {}) {
     source: 'ERROR',
     latencyMs: 0,
     properties: [],
+    pagination: null,
+    facets: null,
     error: lastErr instanceof Error ? lastErr.message : 'Failed to load auction listings',
   };
+}
+
+/**
+ * Fetch a single published listing by id or slug (used when it is not on a page already loaded).
+ * Returns the mapped property, or null when it does not exist or cannot be loaded.
+ */
+export async function fetchAuctionById(idOrSlug) {
+  if (!idOrSlug) return null;
+  const path = `/api/v1/auctions/${encodeURIComponent(idOrSlug)}`;
+  const candidateUrls = [];
+  if (API_BASE) candidateUrls.push(`${API_BASE}${path}`);
+  if (import.meta.env.DEV) candidateUrls.push(`http://localhost:8000${path}`);
+  candidateUrls.push(path);
+
+  for (const endpoint of candidateUrls) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 7000);
+      const res = await fetch(endpoint, { headers: { Accept: 'application/json' }, signal: controller.signal });
+      clearTimeout(timeoutId);
+      if (res.status === 404) return null;
+      if (!res.ok) continue;
+      const json = await res.json();
+      if (json.status === 'success' && json.data) return mapAuctionItem(json.data);
+    } catch {
+      // try next candidate
+    }
+  }
+
+  if (supabase) {
+    try {
+      const column = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idOrSlug) || /^\d+$/.test(idOrSlug) ? 'id' : 'slug';
+      const { data, error } = await supabase
+        .from('auction_properties')
+        .select('*')
+        .eq('publication_status', 'PUBLISHED')
+        .eq(column, idOrSlug)
+        .maybeSingle();
+      if (!error && data) return mapAuctionItem(data);
+    } catch {
+      // ignore
+    }
+  }
+  return null;
 }
 
 async function getCustomerAuthHeader() {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Routes, Route, Navigate, useNavigate, useLocation, useParams } from 'react-router-dom';
 import Header from './components/Header';
 import Footer from './components/Footer';
@@ -27,6 +27,7 @@ import {
 import { scrollMainToTop, safeHttpUrl } from './data/propertiesData';
 import {
   fetchLiveAuctions,
+  fetchAuctionById,
   submitLeadApi,
   verifyPropertyApi,
   updateLeadStatusApi,
@@ -62,9 +63,26 @@ function getActivePageFromPath(pathname) {
 
 function PropertyDetailRoute({ properties, loading, apiError, onRetry, ...props }) {
   const { idOrSlug } = useParams();
-  const property = properties.find((p) => String(p.id) === idOrSlug || (p.slug && p.slug === idOrSlug));
+  const listed = properties.find((p) => String(p.id) === idOrSlug || (p.slug && p.slug === idOrSlug));
+  // The app-wide list holds only the first page of listings; fetch anything else directly.
+  const [fetched, setFetched] = useState({ key: null, property: null, done: false });
 
-  if (!property && loading) {
+  const hasListed = Boolean(listed);
+  useEffect(() => {
+    if (hasListed || loading || !idOrSlug) return undefined;
+    let cancelled = false;
+    fetchAuctionById(idOrSlug).then((p) => {
+      if (!cancelled) setFetched({ key: idOrSlug, property: p, done: true });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [hasListed, loading, idOrSlug]);
+
+  const property = listed || (fetched.key === idOrSlug ? fetched.property : null);
+  const fetchingDirect = !listed && !loading && !(fetched.key === idOrSlug && fetched.done);
+
+  if (!property && (loading || fetchingDirect)) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 space-y-6 animate-pulse">
         <div className="h-5 w-40 rounded bg-muted" />
@@ -162,6 +180,9 @@ export default function App() {
   });
 
   const [properties, setProperties] = useState([]);
+  // Listings outside the first page that a saved list, compare view or detail page needed.
+  const [extraProperties, setExtraProperties] = useState([]);
+  const requestedExtraIds = React.useRef(new Set());
   const [adminProperties, setAdminProperties] = useState([]);
   const [apiSource, setApiSource] = useState('LOADING');
   const [apiError, setApiError] = useState(null);
@@ -239,6 +260,35 @@ export default function App() {
   useEffect(() => {
     loadAuctions();
   }, [loadAuctions]);
+
+  const knownProperties = useMemo(() => {
+    const ids = new Set(properties.map((p) => String(p.id)));
+    return [...properties, ...extraProperties.filter((p) => !ids.has(String(p.id)))];
+  }, [properties, extraProperties]);
+
+  // Load listings by id that are not on the first page (the API returns 20 per page by default).
+  const ensurePropertiesLoaded = useCallback(
+    async (ids) => {
+      const known = new Set(knownProperties.map((p) => String(p.id)));
+      const missing = Array.from(new Set((ids || []).map(String))).filter(
+        (id) => id && !known.has(id) && !requestedExtraIds.current.has(id)
+      );
+      if (missing.length === 0) return;
+      missing.forEach((id) => requestedExtraIds.current.add(id));
+      const loaded = [];
+      for (let i = 0; i < missing.length; i += 50) {
+        const chunk = missing.slice(i, i + 50);
+        const res = await fetchLiveAuctions({ ids: chunk.join(','), limit: 50 });
+        if (!res.error) loaded.push(...(res.properties || []));
+      }
+      if (loaded.length === 0) return;
+      setExtraProperties((prev) => {
+        const have = new Set(prev.map((p) => String(p.id)));
+        return [...prev, ...loaded.filter((p) => !have.has(String(p.id)))];
+      });
+    },
+    [knownProperties]
+  );
 
   // Sync Supabase customer session and saved_properties
   useEffect(() => {
@@ -587,7 +637,7 @@ export default function App() {
 
   const handleToggleWishlist = async (id) => {
     const isSaved = wishlist.includes(id);
-    const target = properties.find((p) => p.id === id);
+    const target = knownProperties.find((p) => p.id === id);
     const name = target ? target.title : 'Property';
 
     setWishlist((prev) => (isSaved ? prev.filter((item) => item !== id) : [...prev, id]));
@@ -625,6 +675,10 @@ export default function App() {
     location.pathname.startsWith('/admin') ||
     location.hash === '#admin';
   const isLoadingListings = apiSource === 'LOADING';
+
+  useEffect(() => {
+    if (!isLoadingListings && wishlist.length > 0) ensurePropertiesLoaded(wishlist);
+  }, [wishlist, isLoadingListings, ensurePropertiesLoaded]);
   const listingsError = apiSource === 'ERROR' && properties.length === 0 ? apiError : null;
 
   if (isAdminPortal && !adminSession) {
@@ -790,7 +844,6 @@ export default function App() {
               path="/auctions"
               element={
                 <PropertiesView
-                  properties={properties}
                   onViewProperty={handleViewProperty}
                   onContact={handleOpenContact}
                   wishlist={wishlist}
@@ -798,9 +851,6 @@ export default function App() {
                   onOpenShare={(p) => setShareTarget(p)}
                   filters={filters}
                   setFilters={setFilters}
-                  loading={isLoadingListings}
-                  apiError={listingsError}
-                  onRetry={loadAuctions}
                 />
               }
             />
@@ -808,7 +858,6 @@ export default function App() {
               path="/properties"
               element={
                 <PropertiesView
-                  properties={properties}
                   onViewProperty={handleViewProperty}
                   onContact={handleOpenContact}
                   wishlist={wishlist}
@@ -816,9 +865,6 @@ export default function App() {
                   onOpenShare={(p) => setShareTarget(p)}
                   filters={filters}
                   setFilters={setFilters}
-                  loading={isLoadingListings}
-                  apiError={listingsError}
-                  onRetry={loadAuctions}
                 />
               }
             />
@@ -826,7 +872,7 @@ export default function App() {
               path="/properties/:idOrSlug"
               element={
                 <PropertyDetailRoute
-                  properties={properties}
+                  properties={knownProperties}
                   loading={isLoadingListings}
                   apiError={listingsError}
                   onRetry={loadAuctions}
@@ -845,7 +891,8 @@ export default function App() {
               path="/compare"
               element={
                 <CompareView
-                  properties={properties}
+                  properties={knownProperties}
+                  onEnsureProperties={ensurePropertiesLoaded}
                   onNavigate={navigateTo}
                   onViewProperty={handleViewProperty}
                   onContact={handleOpenContact}
@@ -863,7 +910,7 @@ export default function App() {
                 <DashboardView
                   user={user}
                   wishlist={wishlist}
-                  properties={properties}
+                  properties={knownProperties}
                   onNavigate={navigateTo}
                   onViewProperty={handleViewProperty}
                   onContact={handleOpenContact}
