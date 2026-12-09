@@ -21,7 +21,7 @@ import {
   CommandItem,
   CommandList,
 } from '@/components/ui/command';
-import { formatLocation } from '../../data/propertiesData';
+import { getPublishedLocationOptions } from '../../data/propertiesData';
 import { HOME_CONTENT } from '../../content/home';
 
 function HeroLocationSpotlight({ properties = [], user = null, loading = false, apiError = null, onViewProperty }) {
@@ -56,23 +56,7 @@ export default function HeroSearchBar({ properties = [], user = null, loading = 
   const [propertyType, setPropertyType] = useState('');
   const [budget, setBudget] = useState('');
 
-  const locationOptions = useMemo(() => {
-    const seen = new Set();
-    const list = [];
-    (properties || [])
-      .filter((p) => p.verified && p.status === 'PUBLISHED')
-      .forEach((p) => {
-        const clean = formatLocation(p.locality || p.district || '');
-        clean.split(',').forEach((part) => {
-          const val = part.trim();
-          if (val && !seen.has(val.toLowerCase())) {
-            seen.add(val.toLowerCase());
-            list.push(val);
-          }
-        });
-      });
-    return list.sort((a, b) => a.localeCompare(b));
-  }, [properties]);
+  const locationOptions = useMemo(() => getPublishedLocationOptions(properties), [properties]);
 
 
   const handleExplore = () => {
@@ -135,6 +119,13 @@ export default function HeroSearchBar({ properties = [], user = null, loading = 
                       <PopoverContent className="w-72 p-0" align="start">
                         <Command>
                           <CommandInput placeholder={HOME_CONTENT.hero.search.locationSearchPlaceholder} />
+                          {(loading || apiError || locationOptions.length === 0) && (
+                            <p role="status" className="px-3 py-2 text-xs text-muted-foreground">
+                              {loading ? 'Loading locations…' : apiError
+                                ? 'Locations are unavailable. Refresh the page to try again.'
+                                : 'No states or districts are available in the current listings.'}
+                            </p>
+                          )}
                           <CommandList>
                             <CommandEmpty>{HOME_CONTENT.hero.search.locationEmpty}</CommandEmpty>
                             <CommandGroup>

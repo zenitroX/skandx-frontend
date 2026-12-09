@@ -51,8 +51,10 @@ import {
   updateScrapeScheduleApi,
   fetchAdminUsersApi,
 } from '../data/api';
+import { buildAdminPropertyChanges, normalizePossessionType } from '../data/adminPropertyPayload';
 import LeadsTab from './admin/LeadsTab';
 import StaffWorkspace from './StaffWorkspace';
+import StaffGeminiSettings from './StaffGeminiSettings';
 import CrawlerTab from './admin/CrawlerTab';
 import TeamTab from './admin/TeamTab';
 
@@ -546,23 +548,24 @@ export default function AdminView({
   const handleSaveEdit = (e) => {
     e.preventDefault();
     if (!editingProperty) return;
+    const original = editingProperty._original || {};
+    // Only send image/document lists when the admin edited the text box, so placeholder
+    // gallery images shown for listings without photos are never persisted.
     const parsedImages =
-      typeof editingProperty.imagesText === 'string'
+      typeof editingProperty.imagesText === 'string' && editingProperty.imagesText !== original.imagesText
         ? editingProperty.imagesText
             .split(/[\n,]+/)
             .map((s) => safeHttpUrl(s))
             .filter(Boolean)
-        : Array.isArray(editingProperty.images)
-          ? editingProperty.images.map((s) => safeHttpUrl(s)).filter(Boolean)
-          : editingProperty.images;
+        : undefined;
 
     const parsedDocs =
-      typeof editingProperty.docsText === 'string'
+      typeof editingProperty.docsText === 'string' && editingProperty.docsText !== original.docsText
         ? editingProperty.docsText
             .split(/[\n,]+/)
             .map((s) => s.trim())
             .filter(Boolean)
-        : editingProperty.docs;
+        : undefined;
 
     let nextStatus = editingProperty.status || (isSuperAdmin ? 'PUBLISHED' : 'PENDING_ADMIN_APPROVAL');
     if (!isSuperAdmin && nextStatus === 'PUBLISHED') {
@@ -575,35 +578,8 @@ export default function AdminView({
         : editingProperty.verificationDimensions;
 
     onVerifyProperty?.(editingProperty.id, {
-      title: editingProperty.title,
-      type: editingProperty.type || 'residential',
-      possessionType: editingProperty.possessionType || 'UNKNOWN',
       status: nextStatus,
-      bank: editingProperty.bank,
-      branch: editingProperty.branch,
-      assetCode: editingProperty.assetCode,
-      officer: editingProperty.officer,
-      contact: editingProperty.contact,
-      locality: editingProperty.locality,
-      district: editingProperty.district,
-      pincode: editingProperty.pincode,
-      address: editingProperty.address,
-      reserve: editingProperty.reserve !== '' && editingProperty.reserve != null && Number.isFinite(Number(editingProperty.reserve)) ? Number(editingProperty.reserve) : undefined,
-      emd: editingProperty.emd !== '' && editingProperty.emd != null ? Number(editingProperty.emd) : undefined,
-      increment: editingProperty.increment !== '' && editingProperty.increment != null ? Number(editingProperty.increment) : undefined,
-      area: editingProperty.area !== '' && editingProperty.area != null ? Number(editingProperty.area) : undefined,
-      builtUpArea: editingProperty.builtUpArea || undefined,
-      beds: editingProperty.beds !== '' && editingProperty.beds != null ? Number(editingProperty.beds) : undefined,
-      baths: editingProperty.baths !== '' && editingProperty.baths != null ? Number(editingProperty.baths) : undefined,
-      auctionDateIso: editingProperty.auctionDateIso || undefined,
-      emdLastDate: editingProperty.emdLastDate || undefined,
-      images: parsedImages,
-      docs: parsedDocs,
-      videoUrl: editingProperty.videoUrl || '',
-      sourceUrl: editingProperty.sourceUrl || '',
-      biddingPortalUrl: editingProperty.biddingPortalUrl || '',
-      desc: editingProperty.desc || '',
-      review_notes: editingProperty.reviewNotes || '',
+      ...buildAdminPropertyChanges(original, editingProperty, { images: parsedImages, docs: parsedDocs }),
       ...(dims ? { verification_dimensions: dims } : {}),
     });
     setEditingProperty(null);
@@ -645,12 +621,22 @@ export default function AdminView({
     const legalOk = prop.verificationDimensions?.legal_title_checked?.status === 'COMPLETED';
     setPreviewTab('photos');
     setPreviewImgIdx(0);
-    setEditingProperty({
+    const realImages = Array.isArray(prop.sourceImages)
+      ? prop.sourceImages
+      : (Array.isArray(prop.images) && !prop.hasPlaceholderImages ? prop.images : []);
+    const initial = {
       ...prop,
-      legalCheckOk: legalOk,
+      possessionType: normalizePossessionType(prop.possessionType) || 'PHYSICAL',
       reviewNotes: prop.reviewNotes || '',
-      imagesText: Array.isArray(prop.images) ? prop.images.join('\n') : '',
+      // Edit only real photos; never persist the display-only placeholder gallery.
+      images: realImages,
+      imagesText: realImages.join('\n'),
       docsText: Array.isArray(prop.docs) ? prop.docs.join('\n') : '',
+    };
+    setEditingProperty({
+      ...initial,
+      legalCheckOk: legalOk,
+      _original: initial,
     });
   };
 
@@ -1379,8 +1365,8 @@ export default function AdminView({
             <div className="staff-console-body">
               <StaffWorkspace
                 readOnly={!canReviewCandidates}
-                onConfirmed={async () => {
-                  await onCandidateConfirmed?.();
+                onConfirmed={async (propertyId) => {
+                  await onCandidateConfirmed?.(propertyId);
                   setQueueFilter('staff_pending');
                   setActiveTab('verification');
                 }}
@@ -1404,10 +1390,10 @@ export default function AdminView({
                 <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-card p-1">
                   {(isSuperAdmin
                     ? [
+                        { id: 'all', label: `All (${pendingProperties.length})` },
                         { id: 'admin_approval', label: `Ready for Admin (${adminApprovalProperties.length})` },
                         { id: 'staff_pending', label: `With Staff (${staffPendingProperties.length})` },
                         { id: 'held', label: `Held / Rejected (${heldRejectedProperties.length})` },
-                        { id: 'all', label: `All (${pendingProperties.length})` },
                       ]
                     : [
                         { id: 'staff_pending', label: `Pending Check (${staffPendingProperties.length})` },
@@ -1527,10 +1513,20 @@ export default function AdminView({
                               </Button>
                               {isSuperAdmin ? (
                                 <>
-                                  <Button size="xs" onClick={() => setConfirmVerifyTarget(prop)}>
+                                  {statusKey === 'PENDING_ADMIN_APPROVAL' && <Button size="xs" onClick={() => setConfirmVerifyTarget(prop)}>
                                     <span className="material-icons-outlined size-3.5" aria-hidden="true">verified_user</span>
                                     Publish
-                                  </Button>
+                                  </Button>}
+                                  {isStaffQueueStatus(statusKey) && (
+                                    <Button size="xs" onClick={() => {
+                                      setStaffCheckOk(false);
+                                      setStaffNotes(prop.reviewNotes || '');
+                                      setConfirmStaffTarget(prop);
+                                    }}>
+                                      <span className="material-icons-outlined size-3.5" aria-hidden="true">verified_user</span>
+                                      Complete Staff Verification
+                                    </Button>
+                                  )}
                                   <Button
                                     variant="outline"
                                     size="xs"
@@ -1786,6 +1782,8 @@ export default function AdminView({
                     </div>
                   </CardContent>
                 </Card>
+
+                {canReviewCandidates && <StaffGeminiSettings />}
 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
                   <Card className="lg:col-span-2 py-0 gap-0 overflow-hidden">
@@ -2217,8 +2215,8 @@ export default function AdminView({
                         <Label htmlFor="edit-possession">Possession</Label>
                         <Select
                           value={
-                            ['physical', 'symbolic'].includes(String(editingProperty.possessionType || '').toLowerCase())
-                              ? formatPossessionLabel(editingProperty.possessionType)
+                            ['PHYSICAL', 'SYMBOLIC'].includes(String(editingProperty.possessionType || '').toUpperCase())
+                              ? String(editingProperty.possessionType).toUpperCase()
                               : 'UNKNOWN'
                           }
                           onValueChange={(val) => setEditingProperty({ ...editingProperty, possessionType: val })}
@@ -2228,8 +2226,8 @@ export default function AdminView({
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="UNKNOWN">Not stated in notice</SelectItem>
-                            <SelectItem value="Physical">Physical</SelectItem>
-                            <SelectItem value="Symbolic">Symbolic</SelectItem>
+                            <SelectItem value="PHYSICAL">Physical</SelectItem>
+                            <SelectItem value="SYMBOLIC">Symbolic</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
@@ -2310,11 +2308,11 @@ export default function AdminView({
                     </h3>
                     <div className="grid gap-3 sm:grid-cols-6">
                       <div className="space-y-1.5 sm:col-span-2">
-                        <Label htmlFor="edit-locality">Locality</Label>
+                        <Label htmlFor="edit-locality">Village / Locality</Label>
                         <Input
                           id="edit-locality"
-                          value={editingProperty.locality || ''}
-                          onChange={(e) => setEditingProperty({ ...editingProperty, locality: e.target.value })}
+                          value={editingProperty.village || ''}
+                          onChange={(e) => setEditingProperty({ ...editingProperty, village: e.target.value })}
                         />
                       </div>
                       <div className="space-y-1.5 sm:col-span-2">
@@ -2535,10 +2533,12 @@ export default function AdminView({
       <Dialog open={Boolean(confirmStaffTarget)} onOpenChange={(open) => { if (!open) setConfirmStaffTarget(null); }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="font-serif text-xl font-medium">Send to Admin for Approval</DialogTitle>
+            <DialogTitle className="font-serif text-xl font-medium">
+              {isSuperAdmin ? 'Complete Staff Verification' : 'Send to Admin for Approval'}
+            </DialogTitle>
             <DialogDescription>
               Confirm Legal &amp; Document verification for{' '}
-              <strong className="text-foreground">{confirmStaffTarget?.title}</strong> before forwarding to Business Admin.
+              <strong className="text-foreground">{confirmStaffTarget?.title}</strong> before marking it ready for Admin Approval.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-1">
@@ -2579,7 +2579,7 @@ export default function AdminView({
               }}
             >
               <span className="material-icons-outlined size-3.5" aria-hidden="true">send</span>
-              Send to Admin
+              {isSuperAdmin ? 'Mark Ready for Admin' : 'Send to Admin'}
             </Button>
           </DialogFooter>
         </DialogContent>

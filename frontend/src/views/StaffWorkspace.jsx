@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { fetchStaffCandidatesApi, fetchStaffCandidateTemplatesApi, reviewStaffCandidateApi } from '@/data/api';
+import StaffGeminiSuggestions from './StaffGeminiSuggestions';
 import './StaffDesk.css';
 
 const draftFields = [
@@ -86,7 +87,7 @@ export default function StaffWorkspace({ onConfirmed, allowAll = false, readOnly
     setSaving(true);
     setReviewStatus('');
     try {
-      await reviewStaffCandidateApi({
+      const result = await reviewStaffCandidateApi({
         candidate_id: selected, operation, fields: draft, location_confirmed: locationConfirmed,
       });
       setCandidates((previous) => previous.filter(({ id }) => id !== selected));
@@ -94,7 +95,7 @@ export default function StaffWorkspace({ onConfirmed, allowAll = false, readOnly
       setReviewStatus(operation === 'confirm' ? 'Sent to Staff Verification.' : 'Candidate dismissed.');
       toast.success(operation === 'confirm' ? 'Sent to Staff Verification' : 'Candidate dismissed');
       if (operation === 'confirm' && onConfirmed) {
-        await onConfirmed().catch(() => {
+        await onConfirmed(result.property_id).catch(() => {
           const message = 'The draft was saved. Reload the page to refresh Staff Verification.';
           setReviewStatus(message);
           toast.info(message);
@@ -241,6 +242,11 @@ export default function StaffWorkspace({ onConfirmed, allowAll = false, readOnly
                     );
                   })}
                 </div>
+
+                {!allowAll && !readOnly && (
+                  <StaffGeminiSuggestions key={candidate.id} candidateId={candidate.id}
+                    fields={draftFields} draft={draft} setDraft={setDraft} disabled={saving} />
+                )}
 
                 <p className="staff-copy-status text-xs font-medium text-verified-foreground" role="status">
                   {copyStatus}

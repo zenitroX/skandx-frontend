@@ -1,7 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mapAuctionItem } from './api.js';
-import { safeHttpUrl, formatLocation, formatCleanLocation, formatPossessionLabel } from './propertiesData.js';
+import { safeHttpUrl, formatLocation, formatCleanLocation, formatPossessionLabel, getPublishedLocationOptions } from './propertiesData.js';
+
+test('homepage location options use published states and districts without address fragments', () => {
+  const published = { publication_status: 'PUBLISHED', state: 'Tamil Nadu' };
+  const properties = [
+    mapAuctionItem({ ...published, district: 'Chennai', village_or_locality: 'Saidapet, East Mada Street' }),
+    mapAuctionItem({ ...published, district: 'chennai', state: 'Tamil  Nadu' }),
+    mapAuctionItem({ ...published, district: 'Unknown' }),
+    mapAuctionItem({ ...published, district: 'Street, Ward 2' }),
+    mapAuctionItem({ district: 'Salem', publication_status: 'PENDING_ADMIN_APPROVAL' }),
+  ];
+  assert.deepEqual(getPublishedLocationOptions(properties), ['Chennai', 'Tamil Nadu']);
+});
 
 test('mapAuctionItem normalizes published property fields and EMD percentage', () => {
   const mapped = mapAuctionItem({
@@ -37,11 +49,24 @@ test('mapAuctionItem marks unpublished items as unverified without inventing pho
   assert.equal(mapped.verified, false);
   assert.equal(mapped.status, 'PENDING_REVIEW');
   assert.equal(mapped.type, 'residential');
-  assert.equal(mapped.images.length, 0);
   assert.equal(mapped.possessionType, null);
   assert.equal(mapped.officer, null);
   assert.equal(mapped.locality, '');
   assert.equal(mapped.featured, false);
+  assert.equal(mapped.images.length, 3);
+  assert.deepEqual(mapped.sourceImages, []);
+  assert.equal(mapped.hasPlaceholderImages, true);
+});
+
+test('mapAuctionItem prefers scraped images column over raw metadata', () => {
+  const mapped = mapAuctionItem({
+    id: 'p-100',
+    images: ['https://cdn.example/a.jpg'],
+    raw_extracted_json: { images: ['https://portal.example/orig.jpg'] },
+  });
+  assert.deepEqual(mapped.images, ['https://cdn.example/a.jpg']);
+  assert.deepEqual(mapped.sourceImages, ['https://cdn.example/a.jpg']);
+  assert.equal(mapped.hasPlaceholderImages, false);
 });
 
 test('new staff drafts remain in Staff Verification until submitted to admin', () => {
@@ -49,6 +74,12 @@ test('new staff drafts remain in Staff Verification until submitted to admin', (
   assert.equal(mapAuctionItem(draft).status, 'PENDING_STAFF_REVIEW');
   assert.equal(mapAuctionItem(draft).verified, false);
   assert.equal(mapAuctionItem({ ...draft, publication_status: 'PUBLISHED' }).status, 'PUBLISHED');
+});
+
+test('legacy imports that need manual review stay with staff', () => {
+  const draft = { review_status: 'NEEDS_MANUAL_REVIEW', publication_status: 'PENDING_ADMIN_APPROVAL' };
+  assert.equal(mapAuctionItem(draft).status, 'NEEDS_MANUAL_REVIEW');
+  assert.equal(mapAuctionItem({ ...draft, review_status: 'PENDING_ADMIN_APPROVAL' }).status, 'PENDING_ADMIN_APPROVAL');
 });
 
 test('safeHttpUrl allows http/https and rejects javascript/data URLs', () => {

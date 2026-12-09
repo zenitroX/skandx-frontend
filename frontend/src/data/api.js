@@ -1,6 +1,7 @@
-import { formatLocation } from './propertiesData.js';
+import { GALLERY_POOL, formatLocation } from './propertiesData.js';
 import { DEFAULT_SITE_SETTINGS } from '../lib/siteSettings.js';
 import { supabase } from '../lib/supabaseClient.js';
+import { queryAuctionsLocally } from './auctionQuery.js';
 import { encryptHybridPayload, supportsHybridCrypto } from '../lib/hybridCrypto.js';
 
 // Support external backend URL when frontend is hosted separately (e.g. Vercel -> Render)
@@ -42,10 +43,14 @@ export function mapAuctionItem(item, index = 0) {
   const locality = localityParts.join(', ');
 
   const meta = item.metadata || item.raw_extracted_json || {};
-  // Only real notice photos; no stock images that could pass for the property.
-  const images = Array.isArray(item.images) && item.images.length > 0
+  // Real photos only (scraper `images` column, then raw/metadata). Placeholders are display-only.
+  const sourceImages = Array.isArray(item.images) && item.images.length > 0
     ? item.images
     : (Array.isArray(meta.images) && meta.images.length > 0 ? meta.images : []);
+  const hasPlaceholderImages = sourceImages.length === 0;
+  const images = hasPlaceholderImages
+    ? [GALLERY_POOL[index % GALLERY_POOL.length], GALLERY_POOL[(index + 1) % GALLERY_POOL.length], GALLERY_POOL[0]]
+    : sourceImages;
 
   const rawAreaDesc = String(item.area_description || '').trim();
   const isPureAreaMeasure = /^[\d,.]+\s*(sq\.?\s*ft|sq\.?\s*feet|sqft|sq\.?\s*m|sqm|acres?|cents?|grounds?)\.?$/i.test(rawAreaDesc);
@@ -68,6 +73,7 @@ export function mapAuctionItem(item, index = 0) {
     // Possession must come from the notice; never assume physical.
     possessionType: item.possession_type || null,
     locality,
+    village: item.village_or_locality || null,
     district: item.district || null,
     state: item.state || null,
     taluk: item.taluk || null,
@@ -101,12 +107,16 @@ export function mapAuctionItem(item, index = 0) {
     auctionDateIso: item.auction_date || null,
     featured: Boolean(item.is_featured ?? meta.featured),
     verified: (item.publication_status || item.review_status) === 'PUBLISHED',
-    status: item.publication_status === 'PENDING_ADMIN_APPROVAL' && item.review_status === 'PENDING_STAFF_REVIEW'
+    status: item.publication_status === 'PENDING_ADMIN_APPROVAL' &&
+      ['PENDING_STAFF_REVIEW', 'PENDING_REVIEW', 'NEEDS_MANUAL_REVIEW', 'needs_review'].includes(item.review_status)
       ? item.review_status
       : item.publication_status || item.review_status || 'PENDING_ADMIN_APPROVAL',
     createdAt: item.created_at || item.scraped_at || null,
     verifiedDate: item.created_at ? new Date(item.created_at).toLocaleDateString('en-IN') : 'Not yet confirmed',
     images,
+    sourceImages,
+    hasPlaceholderImages,
+    docs: Array.isArray(item.docs) ? item.docs : (Array.isArray(meta.docs) ? meta.docs : []),
     desc: item.desc || meta.desc || cleanAreaDesc || `SARFAESI bank auction notice for ${item.property_title || 'Bank Foreclosure Asset'} in ${formatLocation(locality) || locality} issued by ${item.bank_name || 'authorized bank'}. Review verification status and risk disclosures before participating.`,
     isLiveApi: true,
     sourcePortal: item.source_portal || null,
@@ -120,7 +130,10 @@ export function mapAuctionItem(item, index = 0) {
 }
 
 /**
- * Fetch live bank auction listings for customers (published only, loaded directly from Supabase / Backend API).
+ * Fetch one page of live bank auction listings (published only) from the backend API.
+ * params follow the /api/v1/auctions contract (page, limit, q, district, type, bank, min_price,
+ * max_price, sort, ids, facets). Returns { source, latencyMs, properties, pagination, facets, error }.
+ * Falls back to a direct Supabase anon query, filtered and paged locally with the same rules.
  */
 export async function fetchLiveAuctions(params = {}) {
   const qs = new URLSearchParams();
@@ -151,11 +164,15 @@ export async function fetchLiveAuctions(params = {}) {
       const json = await res.json();
 
       if (json.status === 'success' && Array.isArray(json.data)) {
-        const mapped = json.data.map(mapAuctionItem);
+        const pagination = json.pagination || null;
+        const offset = pagination ? (pagination.page - 1) * pagination.limit : 0;
+        const mapped = json.data.map((item, i) => mapAuctionItem(item, offset + i));
         return {
           source: json.source || 'SUPABASE_LIVE',
           latencyMs: json.latency_ms || 0,
           properties: mapped,
+          pagination,
+          facets: json.facets || null,
           error: null,
         };
       }
@@ -173,10 +190,13 @@ export async function fetchLiveAuctions(params = {}) {
         .eq('publication_status', 'PUBLISHED')
         .order('auction_date', { ascending: true });
       if (!error && Array.isArray(data)) {
+        const local = queryAuctionsLocally(data.map(mapAuctionItem), params);
         return {
           source: 'SUPABASE_ANON_RLS',
           latencyMs: 0,
-          properties: data.map(mapAuctionItem),
+          properties: local.properties,
+          pagination: local.pagination,
+          facets: ['true', '1', true, 1].includes(params.facets) ? local.facets : null,
           error: null,
         };
       }
@@ -190,8 +210,54 @@ export async function fetchLiveAuctions(params = {}) {
     source: 'ERROR',
     latencyMs: 0,
     properties: [],
+    pagination: null,
+    facets: null,
     error: lastErr instanceof Error ? lastErr.message : 'Failed to load auction listings',
   };
+}
+
+/**
+ * Fetch a single published listing by id or slug (used when it is not on a page already loaded).
+ * Returns the mapped property, or null when it does not exist or cannot be loaded.
+ */
+export async function fetchAuctionById(idOrSlug) {
+  if (!idOrSlug) return null;
+  const path = `/api/v1/auctions/${encodeURIComponent(idOrSlug)}`;
+  const candidateUrls = [];
+  if (API_BASE) candidateUrls.push(`${API_BASE}${path}`);
+  if (import.meta.env.DEV) candidateUrls.push(`http://localhost:8000${path}`);
+  candidateUrls.push(path);
+
+  for (const endpoint of candidateUrls) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 7000);
+      const res = await fetch(endpoint, { headers: { Accept: 'application/json' }, signal: controller.signal });
+      clearTimeout(timeoutId);
+      if (res.status === 404) return null;
+      if (!res.ok) continue;
+      const json = await res.json();
+      if (json.status === 'success' && json.data) return mapAuctionItem(json.data);
+    } catch {
+      // try next candidate
+    }
+  }
+
+  if (supabase) {
+    try {
+      const column = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idOrSlug) || /^\d+$/.test(idOrSlug) ? 'id' : 'slug';
+      const { data, error } = await supabase
+        .from('auction_properties')
+        .select('*')
+        .eq('publication_status', 'PUBLISHED')
+        .eq(column, idOrSlug)
+        .maybeSingle();
+      if (!error && data) return mapAuctionItem(data);
+    } catch {
+      // ignore
+    }
+  }
+  return null;
 }
 
 async function getCustomerAuthHeader() {
@@ -204,6 +270,23 @@ async function getCustomerAuthHeader() {
     // Ignore session lookup error
   }
   return {};
+}
+
+export function getStaffGeminiKeyApi(signal) {
+  return requestJson('/api/admin/staff-gemini-key', { adminAuth: true, cache: 'no-store', signal });
+}
+
+export function updateStaffGeminiKeyApi(action, key) {
+  return requestJson('/api/admin/staff-gemini-key', {
+    adminAuth: true, method: 'POST', body: JSON.stringify({ action, key }),
+  });
+}
+
+export function suggestStaffCandidateFieldsApi(candidateId, signal) {
+  return requestJson('/api/admin/staff-candidate-ai', {
+    adminAuth: true, method: 'POST', signal,
+    body: JSON.stringify({ candidate_id: candidateId, share_source: true }),
+  });
 }
 
 export function inviteStaffApi(email) {
@@ -343,8 +426,9 @@ export async function triggerScrapeApi(selection = 'all') {
 /**
  * Admin: Fetch all properties (including needs_review, published, archived/hidden) from GET /api/admin/properties.
  */
-export async function fetchAdminPropertiesApi() {
-  const data = await requestJson('/api/admin/properties', { adminAuth: true });
+export async function fetchAdminPropertiesApi(id) {
+  const query = id ? `?id=${encodeURIComponent(id)}` : '';
+  const data = await requestJson(`/api/admin/properties${query}`, { adminAuth: true });
   const rows = Array.isArray(data.data) ? data.data : Array.isArray(data.properties) ? data.properties : [];
   return rows.map(mapAuctionItem);
 }

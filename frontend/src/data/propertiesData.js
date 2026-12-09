@@ -120,6 +120,20 @@ export function isPlaceholderText(val) {
   return !cleaned || PLACEHOLDER_TOKENS.has(cleaned);
 }
 
+export function getPublishedLocationOptions(properties) {
+  const locations = new Map();
+  for (const property of properties) {
+    if (!property.verified || property.status !== 'PUBLISHED') continue;
+    for (const value of [property.state, property.district]) {
+      if (isPlaceholderText(value) || value.includes(',')) continue;
+      const location = value.trim().replace(/\s+/g, ' ');
+      const key = location.toLowerCase();
+      if (!locations.has(key)) locations.set(key, location);
+    }
+  }
+  return [...locations.values()].sort((a, b) => a.localeCompare(b));
+}
+
 export function formatCleanLocation(loc, fallback = '') {
   if (!loc || typeof loc !== 'string') return fallback;
   const seen = new Set();
