@@ -30,3 +30,6 @@ backend/data/*.jsonl
 **/data/*.jsonl
 
 
+
+# Local agent skills
+.agents/
