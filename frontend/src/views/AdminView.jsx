@@ -39,6 +39,7 @@ import {
   formatLocation,
   safeHttpUrl,
   getYoutubeEmbedUrl,
+  formatPossessionLabel,
 } from '../data/propertiesData';
 import {
   API_BASE,
@@ -50,6 +51,7 @@ import {
   updateScrapeScheduleApi,
   fetchAdminUsersApi,
 } from '../data/api';
+import { buildAdminPropertyChanges, normalizePossessionType } from '../data/adminPropertyPayload';
 import LeadsTab from './admin/LeadsTab';
 import StaffWorkspace from './StaffWorkspace';
 import StaffGeminiSettings from './StaffGeminiSettings';
@@ -534,23 +536,24 @@ export default function AdminView({
   const handleSaveEdit = (e) => {
     e.preventDefault();
     if (!editingProperty) return;
+    const original = editingProperty._original || {};
+    // Only send image/document lists when the admin edited the text box, so placeholder
+    // gallery images shown for listings without photos are never persisted.
     const parsedImages =
-      typeof editingProperty.imagesText === 'string'
+      typeof editingProperty.imagesText === 'string' && editingProperty.imagesText !== original.imagesText
         ? editingProperty.imagesText
             .split(/[\n,]+/)
             .map((s) => safeHttpUrl(s))
             .filter(Boolean)
-        : Array.isArray(editingProperty.images)
-          ? editingProperty.images.map((s) => safeHttpUrl(s)).filter(Boolean)
-          : editingProperty.images;
+        : undefined;
 
     const parsedDocs =
-      typeof editingProperty.docsText === 'string'
+      typeof editingProperty.docsText === 'string' && editingProperty.docsText !== original.docsText
         ? editingProperty.docsText
             .split(/[\n,]+/)
             .map((s) => s.trim())
             .filter(Boolean)
-        : editingProperty.docs;
+        : undefined;
 
     let nextStatus = editingProperty.status || (isSuperAdmin ? 'PUBLISHED' : 'PENDING_ADMIN_APPROVAL');
     if (!isSuperAdmin && nextStatus === 'PUBLISHED') {
@@ -563,35 +566,8 @@ export default function AdminView({
         : editingProperty.verificationDimensions;
 
     onVerifyProperty?.(editingProperty.id, {
-      title: editingProperty.title,
-      type: editingProperty.type || 'residential',
-      possessionType: editingProperty.possessionType || 'Physical',
       status: nextStatus,
-      bank: editingProperty.bank,
-      branch: editingProperty.branch,
-      assetCode: editingProperty.assetCode,
-      officer: editingProperty.officer,
-      contact: editingProperty.contact,
-      locality: editingProperty.locality,
-      district: editingProperty.district,
-      pincode: editingProperty.pincode,
-      address: editingProperty.address,
-      reserve: editingProperty.reserve !== '' && editingProperty.reserve != null && Number.isFinite(Number(editingProperty.reserve)) ? Number(editingProperty.reserve) : undefined,
-      emd: editingProperty.emd !== '' && editingProperty.emd != null ? Number(editingProperty.emd) : undefined,
-      increment: editingProperty.increment !== '' && editingProperty.increment != null ? Number(editingProperty.increment) : undefined,
-      area: editingProperty.area !== '' && editingProperty.area != null ? Number(editingProperty.area) : undefined,
-      builtUpArea: editingProperty.builtUpArea || undefined,
-      beds: editingProperty.beds !== '' && editingProperty.beds != null ? Number(editingProperty.beds) : undefined,
-      baths: editingProperty.baths !== '' && editingProperty.baths != null ? Number(editingProperty.baths) : undefined,
-      auctionDateIso: editingProperty.auctionDateIso || undefined,
-      emdLastDate: editingProperty.emdLastDate || undefined,
-      images: parsedImages,
-      docs: parsedDocs,
-      videoUrl: editingProperty.videoUrl || '',
-      sourceUrl: editingProperty.sourceUrl || '',
-      biddingPortalUrl: editingProperty.biddingPortalUrl || '',
-      desc: editingProperty.desc || '',
-      review_notes: editingProperty.reviewNotes || '',
+      ...buildAdminPropertyChanges(original, editingProperty, { images: parsedImages, docs: parsedDocs }),
       ...(dims ? { verification_dimensions: dims } : {}),
     });
     setEditingProperty(null);
@@ -633,12 +609,17 @@ export default function AdminView({
     const legalOk = prop.verificationDimensions?.legal_title_checked?.status === 'COMPLETED';
     setPreviewTab('photos');
     setPreviewImgIdx(0);
-    setEditingProperty({
+    const initial = {
       ...prop,
-      legalCheckOk: legalOk,
+      possessionType: normalizePossessionType(prop.possessionType) || 'PHYSICAL',
       reviewNotes: prop.reviewNotes || '',
       imagesText: Array.isArray(prop.images) ? prop.images.join('\n') : '',
       docsText: Array.isArray(prop.docs) ? prop.docs.join('\n') : '',
+    };
+    setEditingProperty({
+      ...initial,
+      legalCheckOk: legalOk,
+      _original: initial,
     });
   };
 
@@ -2213,7 +2194,7 @@ export default function AdminView({
                         {editingProperty.type || 'residential'}
                       </Badge>
                       <Badge variant="outline" className="text-[10px]">
-                        {editingProperty.possessionType || 'Physical'} Possession
+                        {formatPossessionLabel(editingProperty.possessionType, 'Physical')} Possession
                       </Badge>
                     </div>
 
@@ -2331,15 +2312,16 @@ export default function AdminView({
                       <div className="space-y-1.5 sm:col-span-2">
                         <Label htmlFor="edit-possession">Possession</Label>
                         <Select
-                          value={editingProperty.possessionType || 'Physical'}
+                          value={editingProperty.possessionType || 'PHYSICAL'}
                           onValueChange={(val) => setEditingProperty({ ...editingProperty, possessionType: val })}
                         >
                           <SelectTrigger id="edit-possession" className="w-full">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="Physical">Physical</SelectItem>
-                            <SelectItem value="Symbolic">Symbolic</SelectItem>
+                            <SelectItem value="PHYSICAL">Physical</SelectItem>
+                            <SelectItem value="SYMBOLIC">Symbolic</SelectItem>
+                            <SelectItem value="UNKNOWN">Unknown</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
@@ -2420,11 +2402,11 @@ export default function AdminView({
                     </h3>
                     <div className="grid gap-3 sm:grid-cols-6">
                       <div className="space-y-1.5 sm:col-span-2">
-                        <Label htmlFor="edit-locality">Locality</Label>
+                        <Label htmlFor="edit-locality">Village / Locality</Label>
                         <Input
                           id="edit-locality"
-                          value={editingProperty.locality || ''}
-                          onChange={(e) => setEditingProperty({ ...editingProperty, locality: e.target.value })}
+                          value={editingProperty.village || ''}
+                          onChange={(e) => setEditingProperty({ ...editingProperty, village: e.target.value })}
                         />
                       </div>
                       <div className="space-y-1.5 sm:col-span-2">
