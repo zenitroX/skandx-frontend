@@ -196,24 +196,33 @@ VALID_ADMIN_ROLES = {
 
 STAFF_ROLES = VALID_ADMIN_ROLES - {"SUPER_ADMIN"}
 
-_in_memory_admin_users = [
-    {
-        "id": "adm-1",
-        "email": "admin@skandx.com",
-        "full_name": "Chief Auction Officer",
-        "role": "SUPER_ADMIN",
-        "phone": "+91 98400 00001",
-        "is_active": True,
-    },
-    {
-        "id": "stf-1",
-        "email": "staff@skandx.com",
-        "full_name": "Verification & Legal Staff",
-        "role": "VERIFICATION_OFFICER",
-        "phone": "+91 98400 00002",
-        "is_active": True,
-    },
-]
+def _env_admin_users():
+    """Local (no-Supabase) admin/staff directory, built only from env vars - no built-in accounts."""
+    users = []
+    admin_email = os.getenv("ADMIN_EMAIL", "").strip().lower()
+    if admin_email:
+        users.append({
+            "id": "adm-1",
+            "email": admin_email,
+            "full_name": os.getenv("ADMIN_NAME", "").strip() or "Administrator",
+            "role": "SUPER_ADMIN",
+            "phone": os.getenv("ADMIN_PHONE", "").strip() or None,
+            "is_active": True,
+        })
+    staff_email = os.getenv("STAFF_EMAIL", "").strip().lower()
+    if staff_email:
+        users.append({
+            "id": "stf-1",
+            "email": staff_email,
+            "full_name": os.getenv("STAFF_NAME", "").strip() or "Verification Staff",
+            "role": "VERIFICATION_OFFICER",
+            "phone": os.getenv("STAFF_PHONE", "").strip() or None,
+            "is_active": True,
+        })
+    return users
+
+
+_in_memory_admin_users = _env_admin_users()
 
 INQUIRY_TYPE_MAP = {
     "General Auction Guidance": "GENERAL_GUIDANCE",
@@ -1940,21 +1949,20 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             admin_password = os.getenv("ADMIN_PASSWORD", "")
             current_env = os.getenv("ENVIRONMENT", ENVIRONMENT).lower()
 
-            # Strict security gate: in staging & production, default credentials are strictly forbidden
-            if (not admin_password or not admin_email) and current_env in ("staging", "production"):
-                self._send_json(503, {
-                    "status": "error",
-                    "message": "Admin authentication is disabled: ADMIN_EMAIL and ADMIN_PASSWORD must be explicitly configured in staging and production.",
-                })
-                return
-
-            # Development fallback
-            admin_email = admin_email or "admin@skandx.com"
-            admin_password = admin_password or "skandx@admin2026"
-
-            # Constant-time comparison to prevent timing attacks
-            is_valid_email = hmac.compare_digest(email.encode("utf-8"), admin_email.encode("utf-8"))
-            is_valid_password = hmac.compare_digest(password.encode("utf-8"), admin_password.encode("utf-8"))
+            # No built-in credentials in any environment: admin login works only once
+            # ADMIN_EMAIL and ADMIN_PASSWORD are configured (backend/.env locally).
+            if not admin_password or not admin_email:
+                if current_env in ("staging", "production"):
+                    self._send_json(503, {
+                        "status": "error",
+                        "message": "Admin authentication is disabled: ADMIN_EMAIL and ADMIN_PASSWORD must be explicitly configured in staging and production.",
+                    })
+                    return
+                is_valid_email = is_valid_password = False
+            else:
+                # Constant-time comparison to prevent timing attacks
+                is_valid_email = hmac.compare_digest(email.encode("utf-8"), admin_email.encode("utf-8"))
+                is_valid_password = hmac.compare_digest(password.encode("utf-8"), admin_password.encode("utf-8"))
 
             if is_valid_email and is_valid_password:
                 try:
@@ -1966,7 +1974,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
                     "status": "success",
                     "token": token,
                     "admin": {
-                        "name": "Chief Auction Officer",
+                        "name": os.getenv("ADMIN_NAME", "").strip() or "Administrator",
                         "email": admin_email,
                         "role": "SUPER_ADMIN",
                     },
@@ -1976,9 +1984,6 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             # Staff login (VERIFICATION_OFFICER / LEGAL_REVIEWER)
             staff_email = os.getenv("STAFF_EMAIL", "").strip().lower()
             staff_password = os.getenv("STAFF_PASSWORD", "")
-            if current_env not in ("staging", "production"):
-                staff_email = staff_email or "staff@skandx.com"
-                staff_password = staff_password or "skandx@staff2026"
 
             if staff_email and staff_password:
                 is_staff_email = hmac.compare_digest(email.encode("utf-8"), staff_email.encode("utf-8"))
@@ -1987,7 +1992,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
                     staff_role = os.getenv("STAFF_ROLE", "VERIFICATION_OFFICER").strip().upper()
                     if staff_role not in STAFF_ROLES:
                         staff_role = "VERIFICATION_OFFICER"
-                    staff_name = "Verification & Legal Staff"
+                    staff_name = os.getenv("STAFF_NAME", "").strip() or "Verification Staff"
                     if SUPABASE_URL and SUPABASE_KEY and circuit_breaker.allow_request():
                         try:
                             encoded_em = urllib.parse.quote(staff_email, safe="")

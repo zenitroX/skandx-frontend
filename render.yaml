@@ -20,10 +20,11 @@ services:
       - key: ADMIN_JWT_SECRET
         generateValue: true
       - key: ADMIN_EMAIL
-        value: admin@skandx.com
+        sync: false
       - key: ADMIN_PASSWORD
         sync: false
+      # Set to the exact frontend origin(s); "*.vercel.app" would allow any Vercel site.
       - key: ALLOWED_ORIGINS
-        value: "*.vercel.app"
+        sync: false
       # Configure TRUSTED_PROXY_IPS, GITHUB_DISPATCH_TOKEN, and GITHUB_REPOSITORY
       # in the Render dashboard for production rate-limiting and GitHub Actions scrape dispatch.

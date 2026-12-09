@@ -1801,8 +1801,12 @@ def test_hybrid_crypto_roundtrip_and_tamper_rejection():
         decrypt_hybrid_envelope(tampered)
 
 
-def test_admin_login_with_hybrid_rsa_aes_envelope(api_server):
+def test_admin_login_with_hybrid_rsa_aes_envelope(api_server, monkeypatch):
     from backend.hybrid_crypto import encrypt_hybrid_envelope
+
+    # There are no built-in credentials, so the test configures its own.
+    monkeypatch.setenv("ADMIN_EMAIL", "admin@skandx.com")
+    monkeypatch.setenv("ADMIN_PASSWORD", "skandx@admin2026")
 
     with urllib.request.urlopen(f"{api_server}/api/auth/public-key", timeout=5) as resp:
         assert resp.status == 200
@@ -1810,8 +1814,8 @@ def test_admin_login_with_hybrid_rsa_aes_envelope(api_server):
     pem = key_data["publicKey"]
     assert pem.startswith("-----BEGIN PUBLIC KEY-----")
 
-    admin_email = os.getenv("ADMIN_EMAIL", "admin@skandx.com")
-    admin_password = os.getenv("ADMIN_PASSWORD", "skandx@admin2026")
+    admin_email = os.environ["ADMIN_EMAIL"]
+    admin_password = os.environ["ADMIN_PASSWORD"]
     envelope = encrypt_hybrid_envelope({"email": admin_email, "password": admin_password}, public_key_pem=pem)
 
     req = urllib.request.Request(
@@ -1860,6 +1864,9 @@ def test_staff_login_hybrid_and_two_stage_workflow_restrictions(api_server, monk
 
     monkeypatch.setenv("STAFF_EMAIL", "staff@skandx.com")
     monkeypatch.setenv("STAFF_PASSWORD", "skandx@staff2026")
+    # The local staff directory is built from env vars, so rebuild it with the test staff account.
+    import backend.app as app_module
+    monkeypatch.setattr(app_module, "_in_memory_admin_users", app_module._env_admin_users())
     monkeypatch.setattr("backend.app.SUPABASE_URL", "")
     monkeypatch.setattr("backend.app.SUPABASE_KEY", "")
     monkeypatch.setattr("backend.app.persist_property_update", lambda *a, **kw: (True, None))
@@ -2023,3 +2030,25 @@ def test_staff_login_hybrid_and_two_stage_workflow_restrictions(api_server, monk
 
 
 
+
+
+def test_admin_login_has_no_builtin_credentials_in_development(api_server, monkeypatch):
+    """With ADMIN_EMAIL/ADMIN_PASSWORD unset, the old dev defaults must not log anyone in."""
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.delenv("ADMIN_EMAIL", raising=False)
+    monkeypatch.delenv("ADMIN_PASSWORD", raising=False)
+    monkeypatch.delenv("STAFF_EMAIL", raising=False)
+    monkeypatch.delenv("STAFF_PASSWORD", raising=False)
+    for creds in (
+        {"email": "admin@skandx.com", "password": "skandx@admin2026"},
+        {"email": "staff@skandx.com", "password": "skandx@staff2026"},
+    ):
+        req = urllib.request.Request(
+            f"{api_server}/api/admin/login",
+            data=json.dumps(creds).encode("utf-8"),
+            headers={"Content-Type": "application/json", "X-Forwarded-For": "198.51.100.140"},
+            method="POST",
+        )
+        with pytest.raises(urllib.error.HTTPError) as err:
+            urllib.request.urlopen(req, timeout=5)
+        assert err.value.code == 401
