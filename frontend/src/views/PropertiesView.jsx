@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -30,6 +30,8 @@ import {
 import PropertyCard from '../components/PropertyCard';
 import PropertyCardSkeleton from '../components/PropertyCardSkeleton';
 import { isPlaceholderText, scrollMainToTop } from '../data/propertiesData';
+import { fetchLiveAuctions } from '../data/api';
+import { buildAuctionQueryParams } from '../data/auctionQuery';
 
 const PROPERTY_TYPES = [
   { id: 'residential', label: 'Residential' },
@@ -48,7 +50,6 @@ const BUDGET_PRESETS = [
 const ITEMS_PER_PAGE = 10;
 
 export default function PropertiesView({
-  properties,
   onViewProperty,
   onContact,
   onOpenShare,
@@ -56,41 +57,68 @@ export default function PropertiesView({
   onToggleWishlist,
   filters,
   setFilters,
-  loading = false,
-  apiError = null,
-  onRetry,
 }) {
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [showAllCities, setShowAllCities] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const publishedProperties = useMemo(
-    () => (properties || []).filter((p) => p.verified && p.status === 'PUBLISHED'),
-    [properties]
-  );
+  // Listings are filtered, sorted and paged on the server (GET /api/v1/auctions).
+  const [pageItems, setPageItems] = useState([]);
+  const [pagination, setPagination] = useState(null);
+  const [facets, setFacets] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const requestSeq = useRef(0);
+
+  useEffect(() => {
+    const seq = ++requestSeq.current;
+    setLoading(true);
+    // Short debounce so typing in the search box or a filter reset followed by a page reset
+    // collapses into a single request.
+    const timer = setTimeout(async () => {
+      const params = { ...buildAuctionQueryParams(filters, currentPage, ITEMS_PER_PAGE), facets: 1 };
+      const res = await fetchLiveAuctions(params);
+      if (seq !== requestSeq.current) return;
+      if (res.error) {
+        setApiError(res.error);
+        setPageItems([]);
+        setPagination(null);
+      } else {
+        setApiError(null);
+        setPageItems(res.properties || []);
+        setPagination(res.pagination || null);
+        if (res.facets) setFacets(res.facets);
+        const lastPage = res.pagination?.total_pages || 1;
+        if (currentPage > lastPage) setCurrentPage(lastPage);
+      }
+      setLoading(false);
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [filters, currentPage, reloadKey]);
+
+  const onRetry = () => setReloadKey((k) => k + 1);
 
   const cityOptions = useMemo(() => {
     const seen = new Map();
-    for (const p of publishedProperties) {
-      const raw = String(p.district || '').trim() || String(p.locality || '').split(',').pop()?.trim() || '';
-      if (isPlaceholderText(raw) || raw.toLowerCase() === 'tamil nadu') continue;
-      const key = raw.toLowerCase();
-      if (!seen.has(key)) seen.set(key, raw);
+    for (const raw of facets?.districts || []) {
+      const val = String(raw || '').trim();
+      if (isPlaceholderText(val) || val.toLowerCase() === 'tamil nadu') continue;
+      if (!seen.has(val.toLowerCase())) seen.set(val.toLowerCase(), val);
     }
     return ['All Districts', ...Array.from(seen.values()).sort((a, b) => a.localeCompare(b))];
-  }, [publishedProperties]);
+  }, [facets]);
 
   const bankOptions = useMemo(() => {
     const seen = new Map();
-    for (const p of publishedProperties) {
-      const raw = String(p.bank || '').trim();
-      if (isPlaceholderText(raw) || raw.toLowerCase() === 'not available') continue;
-      const key = raw.toLowerCase();
-      if (!seen.has(key)) seen.set(key, raw);
+    for (const raw of facets?.banks || []) {
+      const val = String(raw || '').trim();
+      if (isPlaceholderText(val) || val.toLowerCase() === 'not available') continue;
+      if (!seen.has(val.toLowerCase())) seen.set(val.toLowerCase(), val);
     }
     return Array.from(seen.values()).sort((a, b) => a.localeCompare(b));
-  }, [publishedProperties]);
+  }, [facets]);
 
   useEffect(() => {
     scrollMainToTop(true);
@@ -139,67 +167,9 @@ export default function PropertiesView({
     }));
   }, [searchParams, setFilters]);
 
-  const filteredProperties = useMemo(() => {
-    let result = [...publishedProperties];
-
-    if (filters.location && filters.location.trim()) {
-      const terms = filters.location
-        .split(',')
-        .map((s) => s.trim().toLowerCase())
-        .filter(Boolean);
-      result = result.filter((p) =>
-        terms.some((q) =>
-          [p.locality, p.district, p.address, p.title, p.bank].some((field) =>
-            (field || '').toLowerCase().includes(q)
-          )
-        )
-      );
-    }
-
-    if (filters.cities && filters.cities.length > 0) {
-      const selectedCities = filters.cities.map((c) => c.toLowerCase());
-      result = result.filter((p) =>
-        selectedCities.some(
-          (c) =>
-            (p.district || '').toLowerCase().includes(c) ||
-            (p.state || '').toLowerCase().includes(c) ||
-            (p.locality || '').toLowerCase().includes(c)
-        )
-      );
-    }
-
-    if (filters.types.length > 0) {
-      result = result.filter((p) => filters.types.includes(p.type));
-    }
-
-    if (filters.minBudget) {
-      result = result.filter((p) => (p.reserve || 0) >= filters.minBudget);
-    }
-    if (filters.maxBudget && filters.maxBudget < 100000000) {
-      result = result.filter((p) => (p.reserve || 0) <= filters.maxBudget);
-    }
-
-    if (filters.banks.length > 0) {
-      const selectedBanks = filters.banks.map((b) => b.toLowerCase());
-      result = result.filter((p) => selectedBanks.includes(String(p.bank || '').toLowerCase()));
-    }
-
-    if (filters.sort === 'ending') {
-      const parseEnd = (val) => {
-        const ms = typeof val === 'number' && Number.isFinite(val) ? val : val ? Date.parse(val) : NaN;
-        return Number.isFinite(ms) ? ms : Infinity;
-      };
-      result.sort((a, b) => parseEnd(a.auctionEnd) - parseEnd(b.auctionEnd));
-    } else if (filters.sort === 'price-asc') {
-      result.sort((a, b) => (a.reserve || 0) - (b.reserve || 0));
-    } else if (filters.sort === 'price-desc') {
-      result.sort((a, b) => (b.reserve || 0) - (a.reserve || 0));
-    } else {
-      result.sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0));
-    }
-
-    return result;
-  }, [publishedProperties, filters]);
+  const totalCount = pagination?.total ?? pageItems.length;
+  const totalPages = Math.max(1, pagination?.total_pages || 1);
+  const safePage = Math.min(currentPage, totalPages);
 
   const handleToggleCity = (city) => {
     if (city === 'All Districts') {
@@ -588,24 +558,20 @@ export default function PropertiesView({
           )}
 
           <p className="text-xs text-muted-foreground tabular-nums">
-            {filteredProperties.length > ITEMS_PER_PAGE ? (
+            {loading && !pagination ? (
+              <>Loading verified bank auction properties…</>
+            ) : totalCount > ITEMS_PER_PAGE ? (
               <>
                 Showing{' '}
                 <strong className="text-foreground">
-                  {(Math.min(currentPage, Math.max(1, Math.ceil(filteredProperties.length / ITEMS_PER_PAGE))) - 1) * ITEMS_PER_PAGE + 1}
-                  –
-                  {Math.min(
-                    Math.min(currentPage, Math.max(1, Math.ceil(filteredProperties.length / ITEMS_PER_PAGE))) * ITEMS_PER_PAGE,
-                    filteredProperties.length
-                  )}
+                  {(safePage - 1) * ITEMS_PER_PAGE + 1}–{Math.min(safePage * ITEMS_PER_PAGE, totalCount)}
                 </strong>{' '}
-                of <strong className="text-foreground">{filteredProperties.length}</strong> verified
-                bank auction properties
+                of <strong className="text-foreground">{totalCount}</strong> verified bank auction properties
               </>
             ) : (
               <>
-                Showing <strong className="text-foreground">{filteredProperties.length}</strong> verified
-                bank auction properties
+                Showing <strong className="text-foreground">{totalCount}</strong> verified bank auction
+                properties
               </>
             )}
           </p>
@@ -616,24 +582,17 @@ export default function PropertiesView({
                 <PropertyCardSkeleton key={n} />
               ))}
             </div>
-          ) : apiError && properties.length === 0 ? (
+          ) : apiError ? (
             <div className="rounded-lg border border-border bg-card p-10 text-center space-y-3">
               <p className="text-sm font-medium text-foreground">Unable to load listings</p>
               <p className="text-xs text-muted-foreground">{apiError}</p>
-              {onRetry && (
-                <Button variant="outline" size="sm" onClick={onRetry}>
-                  <span className="material-icons-outlined size-3.5" aria-hidden="true">restart_alt</span>
-                  Retry
-                </Button>
-              )}
+              <Button variant="outline" size="sm" onClick={onRetry}>
+                <span className="material-icons-outlined size-3.5" aria-hidden="true">restart_alt</span>
+                Retry
+              </Button>
             </div>
-          ) : filteredProperties.length > 0 ? (
+          ) : pageItems.length > 0 ? (
             (() => {
-              const totalPages = Math.max(1, Math.ceil(filteredProperties.length / ITEMS_PER_PAGE));
-              const safePage = Math.min(currentPage, totalPages);
-              const startIdx = (safePage - 1) * ITEMS_PER_PAGE;
-              const pageItems = filteredProperties.slice(startIdx, startIdx + ITEMS_PER_PAGE);
-
               const goToPage = (p) => {
                 const next = Math.max(1, Math.min(totalPages, p));
                 setCurrentPage(next);
