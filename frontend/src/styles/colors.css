@@ -163,7 +163,7 @@
 
   --brand-dusty: #7FA4C2;
   --brand-dusty-hover: #95B6D0;
-  --brand-dusty-foreground: #0B111E;
+  --brand-dusty-foreground: #000000;
   --brand-dusty-soft: rgba(127, 164, 194, 0.15);
   --brand-dusty-border: transparent;
 
@@ -173,36 +173,36 @@
   --brand-amber-foreground: #FAB95B;
   --brand-amber-on-solid: #1A263B;
 
-  --brand-beige: #1F242D;
+  --brand-beige: #2A2A2A;
   --brand-beige-foreground: #E5E0D8;
   --brand-beige-border: transparent;
 
   /* Core Surfaces & Text (Deep Obsidian Navy) */
-  --background: #0B111E;
+  --background: #1F1F1F;
   --foreground: #F1F5F9;
-  --card: #111A2C;
+  --card: #292929;
   --card-foreground: #F1F5F9;
-  --card-subtle: #152036;
-  --card-pastel-blue: #18263D;
+  --card-subtle: #252525;
+  --card-pastel-blue: #2B2B2B;
   --card-pastel-blue-foreground: #F1F5F9;
   --card-pastel-blue-muted: #CBD5E1;
   --card-pastel-blue-border: transparent;
-  --card-pastel-blue-icon-bg: #223554;
+  --card-pastel-blue-icon-bg: #3A3A3A;
   --card-pastel-blue-icon-fg: #B9C9E0;
   --card-pastel-blue-icon-border: transparent;
-  --surface-hover: #18243C;
-  --popover: #131E33;
+  --surface-hover: #303030;
+  --popover: #2D2D2D;
   --popover-foreground: #F1F5F9;
 
   --primary: #5DB2EE;
   --primary-hover: #78C1F2;
-  --primary-foreground: #0B111E;
+  --primary-foreground: #000000;
 
-  --secondary: #18243C;
-  --secondary-hover: #202F4D;
+  --secondary: #303030;
+  --secondary-hover: #383838;
   --secondary-foreground: #F1F5F9;
 
-  --muted: #172238;
+  --muted: #2A2A2A;
   --muted-foreground: #94A3B8;
   --text-secondary: #94A3B8;
 
@@ -231,7 +231,7 @@
   --destructive: #F87171;
   --destructive-solid: #C81E1E;
   --destructive-solid-hover: #B91C1C;
-  --destructive-foreground: #0B111E;
+  --destructive-foreground: #000000;
   --destructive-soft: rgba(239, 68, 68, 0.15);
   --destructive-soft-foreground: #FCA5A5;
   --destructive-border: transparent;
@@ -252,9 +252,9 @@
   --neutral-border: transparent;
 
   /* Admin & Staff Navigation Sidebar Tokens */
-  --sidebar-bg: #0E1626;
+  --sidebar-bg: #1A1A1A;
   --sidebar-border: transparent;
-  --sidebar-item-hover: #18243C;
+  --sidebar-item-hover: #303030;
   --sidebar-item-active-bg: rgba(93, 178, 238, 0.16);
   --sidebar-item-active-fg: #6EC0F5;
 
@@ -265,15 +265,15 @@
   --shadow-popover: 0 14px 34px -6px rgba(0, 0, 0, 0.65);
 
   /* Glass, overlay & media tokens */
-  --glass-surface: rgba(17, 26, 44, 0.78);
-  --glass-surface-strong: rgba(17, 26, 44, 0.90);
+  --glass-surface: rgba(41, 41, 41, 0.78);
+  --glass-surface-strong: rgba(41, 41, 41, 0.90);
   --glass-border: transparent;
-  --scrim: rgba(4, 8, 16, 0.76);
-  --media-surface: #0B111E;
+  --scrim: rgba(0, 0, 0, 0.80);
+  --media-surface: #1F1F1F;
   --media-text: #F1F5F9;
 
-  --liquid-glass-bg: rgba(17, 26, 44, 0.78);
-  --liquid-glass-bg-hover: rgba(24, 36, 60, 0.92);
+  --liquid-glass-bg: rgba(41, 41, 41, 0.78);
+  --liquid-glass-bg-hover: rgba(48, 48, 48, 0.92);
   --liquid-glass-border: transparent;
   --liquid-glass-primary-bg: rgba(93, 178, 238, 0.92);
   --liquid-glass-primary-bg-hover: #78C1F2;
