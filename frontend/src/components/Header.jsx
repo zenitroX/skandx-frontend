@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { COMMON_CONTENT } from '../content/common';
 import { scrollMainToTop } from '../data/propertiesData';
+import ThemeToggle from './ThemeToggle';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -653,6 +654,7 @@ export default function Header({
           </button>
 
           <div className="hidden sm:flex items-center gap-3 ml-auto text-xs text-muted-foreground">
+            <ThemeToggle />
             <HeaderClock />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -769,6 +771,8 @@ export default function Header({
               Sign in
             </Button>
           )}
+
+          <ThemeToggle />
 
           {/* Live Clock & Language */}
           <div className="hidden xl:flex items-center gap-3 border-l border-border/70 pl-3 text-xs text-muted-foreground">
