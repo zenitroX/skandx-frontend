@@ -16,6 +16,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { COMMON_CONTENT } from '../content/common';
 import { scrollMainToTop } from '../data/propertiesData';
+import ThemeToggle from './ThemeToggle';
+import { useLanguage } from '@/hooks/useLanguage';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -126,10 +128,10 @@ function HeaderClockLottie() {
   }, []);
 
   return (
-    <span className="relative inline-flex size-6 shrink-0 items-center justify-center" aria-hidden="true">
+    <span className="relative inline-flex size-[22px] shrink-0 items-center justify-center" aria-hidden="true">
       <span
         ref={containerRef}
-        className={`pointer-events-none block size-full [&>svg]:block [&>svg]:h-full [&>svg]:w-full transition-opacity duration-150 ${
+        className={`pointer-events-none block size-full scale-[1.3] [&>svg]:block [&>svg]:h-full [&>svg]:w-full transition-opacity duration-150 ${
           lottieReady ? 'opacity-100' : 'opacity-0'
         }`}
       />
@@ -154,7 +156,7 @@ function HeaderClock() {
   }, []);
 
   return (
-    <span className="inline-flex items-center gap-1.5 tabular-nums font-medium text-foreground/85">
+    <span className="inline-flex items-center gap-1.5 tabular-nums text-sm font-medium text-foreground/85">
       <HeaderClockLottie />
       {formatHeaderClock(now)}
     </span>
@@ -461,12 +463,9 @@ function CustomerPrimaryNav({ items, activePage, viewMode, onSelect }) {
       <span
         ref={activeBar.barRef}
         aria-hidden="true"
-        className={`pointer-events-none absolute left-0 top-0 z-20 h-[3px] origin-center rounded-full shadow-[0_2px_10px_rgba(240,200,17,0.5)] will-change-transform transition-opacity duration-200 ${
+        className={`pointer-events-none absolute left-0 top-0 z-20 h-[3px] origin-center rounded-full bg-brand-amber will-change-transform transition-opacity duration-200 ${
           activeBar.visible ? 'opacity-100' : 'opacity-0'
         }`}
-        style={{
-          background: 'linear-gradient(90deg, #e5b800 0%, #f0c811 50%, #f8d849 100%)',
-        }}
       />
 
       {items.map((item) => {
@@ -477,7 +476,7 @@ function CustomerPrimaryNav({ items, activePage, viewMode, onSelect }) {
             type="button"
             onClick={() => onSelect(item.id)}
             aria-current={isActive ? 'page' : undefined}
-            className={`relative z-10 rounded-full px-3 py-1.5 text-sm transition-[color,transform] duration-300 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            className={`group relative z-10 rounded-full px-3 py-1.5 text-sm transition-[color,transform] duration-300 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               isActive
                 ? 'text-foreground'
                 : 'text-muted-foreground hover:text-foreground'
@@ -488,7 +487,12 @@ function CustomerPrimaryNav({ items, activePage, viewMode, onSelect }) {
                 if (el) labelRefs.current[item.id] = el;
                 else delete labelRefs.current[item.id];
               }}
-              className="relative inline-grid"
+              className={`relative inline-grid ${
+                isActive
+                  ? ''
+                  : // Hover/focus underline grows from the centre; the active page keeps the spring bar.
+                    'before:pointer-events-none before:absolute before:inset-x-0 before:-bottom-[4.5px] before:h-[3px] before:origin-center before:scale-x-0 before:rounded-full before:bg-brand-amber/70 before:transition-transform before:duration-300 before:ease-out group-hover:before:scale-x-100 group-focus-visible:before:scale-x-100 motion-reduce:before:transition-none'
+              }`}
             >
               {/* Reserve bold width so active state switches never shift adjacent nav items */}
               <span aria-hidden="true" className="invisible col-start-1 row-start-1 font-bold select-none">
@@ -604,7 +608,8 @@ export default function Header({
 }) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [language, setLanguage] = useState('English');
+  const { language, languages, setLanguage } = useLanguage();
+  const languageLabel = languages.find((l) => l.code === language)?.label ?? 'English';
 
   useEffect(() => {
     const mainEl = document.getElementById('main');
@@ -634,6 +639,7 @@ export default function Header({
   if (isAdminPortal) {
     return (
       <header
+        translate="no"
         className={`absolute top-0 inset-x-0 z-40 bg-glass-surface backdrop-blur-md backdrop-saturate-150 transition-all ${
           scrolled ? 'border-b border-border/80' : 'border-b border-border/40'
         }`}
@@ -653,21 +659,22 @@ export default function Header({
           </button>
 
           <div className="hidden sm:flex items-center gap-3 ml-auto text-xs text-muted-foreground">
+            <ThemeToggle />
             <HeaderClock />
-            <DropdownMenu>
+            <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-foreground/85 hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex min-w-[4.75rem] items-center justify-between gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-foreground/85 hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <span>{language}</span>
+                  <span translate="no">{languageLabel}</span>
                   <span className="material-icons-outlined size-3.5 text-muted-foreground" aria-hidden="true">expand_more</span>
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-32">
-                {COMMON_CONTENT.nav.languages.map((lang) => (
-                  <DropdownMenuItem key={lang} onClick={() => setLanguage(lang)}>
-                    {lang}
+                {languages.map((lang) => (
+                  <DropdownMenuItem key={lang.code} lang={lang.code} translate="no" onClick={() => setLanguage(lang.code)}>
+                    {lang.label}
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuContent>
@@ -711,7 +718,7 @@ export default function Header({
 
           {/* Account / Auth */}
           {user && user.isLoggedIn ? (
-            <DropdownMenu>
+            <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="outline"
@@ -770,23 +777,25 @@ export default function Header({
             </Button>
           )}
 
+          <ThemeToggle />
+
           {/* Live Clock & Language */}
           <div className="hidden xl:flex items-center gap-3 border-l border-border/70 pl-3 text-xs text-muted-foreground">
             <HeaderClock />
-            <DropdownMenu>
+            <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-foreground/85 hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex min-w-[4.75rem] items-center justify-between gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-foreground/85 hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <span>{language}</span>
+                  <span translate="no">{languageLabel}</span>
                   <span className="material-icons-outlined size-3.5 text-muted-foreground" aria-hidden="true">expand_more</span>
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-32">
-                {COMMON_CONTENT.nav.languages.map((lang) => (
-                  <DropdownMenuItem key={lang} onClick={() => setLanguage(lang)}>
-                    {lang}
+                {languages.map((lang) => (
+                  <DropdownMenuItem key={lang.code} lang={lang.code} translate="no" onClick={() => setLanguage(lang.code)}>
+                    {lang.label}
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuContent>

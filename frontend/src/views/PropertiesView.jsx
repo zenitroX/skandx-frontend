@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import { ResetButton } from '@/components/ui/reset-button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -432,9 +433,7 @@ export default function PropertiesView({
                 <SheetHeader className="flex flex-row items-center justify-between pr-6">
                   <SheetTitle className="font-serif text-lg">Filter Listings</SheetTitle>
                   {hasAnyActiveFilter && (
-                    <Button variant="ghost" size="xs" onClick={handleResetFilters}>
-                      Reset
-                    </Button>
+                    <ResetButton variant="ghost" size="xs" onReset={handleResetFilters} />
                   )}
                 </SheetHeader>
                 <div className="mt-5 pb-6">{mobileFiltersOpen && renderFiltersContent()}</div>
@@ -459,23 +458,7 @@ export default function PropertiesView({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)] lg:items-start">
-        {/* Desktop Sidebar */}
-        <aside className="hidden lg:block lg:sticky lg:top-16 min-w-0">
-          <div className="max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-card)] flex flex-col">
-            <div className="mb-3 flex items-center justify-between gap-2 shrink-0">
-              <h2 className="text-sm font-semibold text-foreground">Filters</h2>
-              <Button variant="outline" size="xs" onClick={handleResetFilters} disabled={!hasAnyActiveFilter}>
-                <span className="material-icons-outlined size-3" aria-hidden="true">restart_alt</span>
-                Reset
-              </Button>
-            </div>
-            <div>{renderFiltersContent()}</div>
-          </div>
-        </aside>
-
-        {/* Main Listings Area */}
-        <div className="space-y-4 min-w-0">
+      <div className="mb-4 space-y-3">
           {hasAnyActiveFilter && (
             <div className="flex flex-wrap items-center gap-2">
               {filters.location?.trim() && (
@@ -576,7 +559,22 @@ export default function PropertiesView({
               </>
             )}
           </p>
+      </div>
 
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)] lg:items-start">
+        {/* Desktop Sidebar */}
+        <aside className="hidden lg:block lg:sticky lg:top-16 min-w-0">
+          <div className="max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-card)] flex flex-col">
+            <div className="mb-3 flex items-center justify-between gap-2 shrink-0">
+              <h2 className="text-sm font-semibold text-foreground">Filters</h2>
+              <ResetButton variant="outline" size="xs" onReset={handleResetFilters} />
+            </div>
+            <div>{renderFiltersContent()}</div>
+          </div>
+        </aside>
+
+        {/* Main Listings Area */}
+        <div className="space-y-4 min-w-0">
           {loading ? (
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
               {[1, 2, 3, 4].map((n) => (
@@ -693,10 +691,9 @@ export default function PropertiesView({
               <p className="text-xs text-muted-foreground">
                 Broaden your city, reserve budget, or authorizing bank selection.
               </p>
-              <Button variant="outline" size="sm" onClick={handleResetFilters}>
-                <span className="material-icons-outlined size-3.5" aria-hidden="true">restart_alt</span>
+              <ResetButton variant="outline" size="sm" onReset={handleResetFilters}>
                 Reset filters
-              </Button>
+              </ResetButton>
             </div>
           )}
         </div>

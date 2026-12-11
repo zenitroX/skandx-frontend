@@ -324,14 +324,23 @@ async function requestJson(path, { adminAuth = false, customerAuth = false, head
     : customerAuth
       ? await getCustomerAuthHeader()
       : {};
-  const res = await fetch(`${API_BASE}${path}`, {
+  const options = {
     ...init,
     headers: {
       ...(init.body ? { 'Content-Type': 'application/json' } : {}),
       ...authHeaders,
       ...headers,
     },
-  });
+  };
+  let res;
+  try {
+    res = await fetch(`${API_BASE}${path}`, options);
+  } catch (networkError) {
+    // In local dev the deployed API refuses localhost (CORS); fall back to the local backend.
+    // Only unreachable-server errors retry; real HTTP answers (401, 500…) are returned as-is.
+    if (!import.meta.env.DEV || !API_BASE) throw networkError;
+    res = await fetch(`http://localhost:8000${path}`, options);
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = new Error(data.message || data.error || `HTTP ${res.status}`);

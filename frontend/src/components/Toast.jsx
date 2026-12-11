@@ -1,9 +1,11 @@
 import React, { useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import { Toaster } from '@/components/ui/sonner';
+import { useTheme } from '@/hooks/useTheme';
 
 export default function ToastContainer({ toasts = [], onDismiss }) {
   const shownIds = useRef(new Set());
+  const { theme } = useTheme();
 
   useEffect(() => {
     toasts.forEach((t) => {
@@ -21,5 +23,5 @@ export default function ToastContainer({ toasts = [], onDismiss }) {
     });
   }, [toasts, onDismiss]);
 
-  return <Toaster position="bottom-right" richColors={false} />;
+  return <Toaster theme={theme} position="bottom-right" richColors={false} />;
 }

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import MoveableThumbnailCarousel from '@/components/MoveableThumbnailCarousel';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -169,11 +170,6 @@ export default function PropertyDetailsView({
                 <h1 className="font-serif text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
                   {property.title}
                 </h1>
-
-                <p className="inline-flex items-start gap-1.5 text-sm text-muted-foreground">
-                  <span className="material-icons-outlined size-4 shrink-0 mt-0.5 text-brand-dusty" aria-hidden="true">room</span>
-                  <span className="line-clamp-2">{cleanLocation}</span>
-                </p>
               </div>
 
               <div className="flex items-center gap-2 shrink-0 pt-1">
@@ -199,50 +195,56 @@ export default function PropertyDetailsView({
             onMouseEnter={() => setGalleryPaused(true)}
             onMouseLeave={() => setGalleryPaused(false)}
           >
-            <div className="relative overflow-hidden rounded-lg border border-border bg-media-surface">
-              <div
-                className="flex w-full transition-transform duration-500 ease-out"
-                style={{ transform: `translateX(-${activeIndex * 100}%)` }}
-              >
-                {slides.map((slide, idx) => (
-                  <div key={idx} className="w-full shrink-0">
-                    {slide.type === 'video' ? (
-                      getYoutubeEmbedUrl(slide.src) ? (
-                        <iframe
-                          src={getYoutubeEmbedUrl(slide.src)}
-                          title={`${property.title} video`}
-                          className="h-64 w-full border-0 sm:h-96"
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                          allowFullScreen
-                        />
-                      ) : (
-                        <video
-                          src={slide.src}
-                          controls
-                          autoPlay={idx === activeIndex}
-                          muted
-                          playsInline
-                          className="h-64 w-full object-cover sm:h-96"
-                        />
-                      )
-                    ) : (
-                      <img
-                        src={slide.src}
-                        alt={`${property.title} view ${idx + 1}`}
-                        className="h-64 w-full object-cover sm:h-96"
-                        onError={(e) => {
-                          e.currentTarget.onerror = null;
-                          e.currentTarget.src = '/placeholder.svg';
-                        }}
-                      />
-                    )}
-                  </div>
-                ))}
-              </div>
-
-              {slides.length > 1 && (
+            <MoveableThumbnailCarousel
+              slides={slides}
+              activeIndex={activeIndex}
+              onChange={setActiveIndex}
+              thumbLabel={(slide, idx) => (slide.type === 'video' ? 'Play video' : `Photo ${idx + 1}`)}
+              renderSlide={(slide, idx) =>
+                slide.type === 'video' ? (
+                  getYoutubeEmbedUrl(slide.src) ? (
+                    <iframe
+                      src={getYoutubeEmbedUrl(slide.src)}
+                      title={`${property.title} video`}
+                      className="aspect-video w-full border-0"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    />
+                  ) : (
+                    <video
+                      src={slide.src}
+                      controls
+                      autoPlay={idx === activeIndex}
+                      muted
+                      playsInline
+                      className="aspect-video w-full object-cover"
+                    />
+                  )
+                ) : (
+                  <img
+                    src={slide.src}
+                    alt={`${property.title} view ${idx + 1}`}
+                    draggable={false}
+                    className="aspect-video w-full object-cover"
+                    onError={(e) => {
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src = '/placeholder.svg';
+                    }}
+                  />
+                )
+              }
+              renderThumb={(slide) =>
+                slide.type === 'video' ? (
+                  <span className="flex h-full w-full items-center justify-center text-media-text">
+                    <span className="material-icons-outlined size-4" aria-hidden="true">videocam</span>
+                  </span>
+                ) : (
+                  <img src={slide.src} alt="" draggable={false} className="pointer-events-none h-full w-full object-cover" />
+                )
+              }
+              overlay={
                 <>
-                  {activeIndex > 0 && (
+                  {slides.length > 1 && activeIndex > 0 && (
                     <button
                       type="button"
                       onClick={() => setActiveIndex((prev) => Math.max(0, prev - 1))}
@@ -252,7 +254,7 @@ export default function PropertyDetailsView({
                       <span className="material-icons-outlined size-4 -translate-x-px" aria-hidden="true">chevron_left</span>
                     </button>
                   )}
-                  {activeIndex < slides.length - 1 && (
+                  {slides.length > 1 && activeIndex < slides.length - 1 && (
                     <button
                       type="button"
                       onClick={() => setActiveIndex((prev) => Math.min(slides.length - 1, prev + 1))}
@@ -262,38 +264,12 @@ export default function PropertyDetailsView({
                       <span className="material-icons-outlined size-4 translate-x-px" aria-hidden="true">chevron_right</span>
                     </button>
                   )}
+                  <div className="tabular-nums pointer-events-none absolute bottom-3 right-3 rounded bg-media-surface/75 px-2 py-0.5 text-xs font-medium text-media-text">
+                    {activeIndex + 1} / {slides.length}
+                  </div>
                 </>
-              )}
-
-              <div className="tabular-nums absolute bottom-3 right-3 rounded bg-media-surface/75 px-2 py-0.5 text-xs font-medium text-media-text">
-                {activeIndex + 1} / {slides.length}
-              </div>
-            </div>
-
-            {slides.length > 1 && (
-              <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
-                {slides.map((slide, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => setActiveIndex(idx)}
-                    className={`overflow-hidden rounded-md border transition-colors ${
-                      idx === activeIndex ? 'border-foreground ring-1 ring-foreground' : 'border-border opacity-75 hover:opacity-100'
-                    }`}
-                    aria-label={slide.type === 'video' ? 'Play video' : `Photo ${idx + 1}`}
-                  >
-                    {slide.type === 'video' ? (
-                      <div className="flex h-14 w-full flex-col items-center justify-center gap-0.5 bg-media-surface text-media-text text-[11px] font-medium">
-                        <span className="material-icons-outlined size-4" aria-hidden="true">videocam</span>
-                        <span>Video</span>
-                      </div>
-                    ) : (
-                      <img src={slide.src} alt="" className="h-14 w-full object-cover" />
-                    )}
-                  </button>
-                ))}
-              </div>
-            )}
+              }
+            />
           </div>
 
           {/* Key Facts Table */}
@@ -430,22 +406,17 @@ export default function PropertyDetailsView({
 
         {/* RIGHT STICKY SIDEBAR */}
         <aside className="lg:sticky lg:top-20 space-y-4">
-          <Card className="rounded-lg gap-4 py-5">
-            <CardHeader className="gap-1 pb-0">
+          <Card className="rounded-lg gap-3.5 py-4">
+            <CardHeader className="gap-1 px-4 pb-0">
               <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                 Bank Reserve Price
               </p>
               <p className="tabular-nums font-serif text-3xl font-semibold leading-tight text-foreground">
                 {formatInrExact(property.reserve, 'Not available')}
               </p>
-              {hasValidReserve && (
-                <p className="tabular-nums text-xs text-muted-foreground">
-                  {formatPriceShort(reserveNum)} · EMD: {formatInrExact(emdAmount, 'Not available')}
-                </p>
-              )}
             </CardHeader>
 
-            <CardContent className="pt-0 space-y-2.5">
+            <CardContent className="px-4 pt-0 space-y-2.5">
               <div className="space-y-2">
                 <Button size="lg" className="w-full" onClick={() => onContact?.(property)}>
                   <span className="material-icons-outlined size-4" aria-hidden="true">call</span>
@@ -487,10 +458,13 @@ export default function PropertyDetailsView({
                 </Button>
               </div>
 
-              <p className="text-[11px] leading-relaxed text-muted-foreground">
-                Free to inquire. Substantive legal/bidding mandates carry a proposed 5% success fee
-                only upon winning the auction.
-              </p>
+              <div className="flex items-start gap-1 rounded-md bg-brand-amber/15 p-2.5 text-foreground">
+                <span className="material-icons-outlined size-2.5 !h-[1.125rem] !w-3 shrink-0 translate-y-[1.5px] text-brand-amber-foreground" aria-hidden="true">info</span>
+                <p className="text-[11px] leading-[1.125rem]">
+                  Free to inquire. Substantive legal/bidding mandates carry a proposed 5% success fee
+                  only upon winning the auction.
+                </p>
+              </div>
             </CardContent>
           </Card>
 
@@ -524,9 +498,7 @@ export default function PropertyDetailsView({
             )}
             <div className="px-4 py-3 border-t border-border bg-card space-y-2.5">
               <div className="flex items-start gap-2.5">
-                <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-secondary/50 text-primary">
-                  <span className="material-icons-outlined size-4" aria-hidden="true">room</span>
-                </div>
+                <img src="/icons/map-location.png" alt="" aria-hidden="true" className="mt-0.5 size-6 shrink-0 object-contain" />
                 <div className="min-w-0 space-y-0.5">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     Asset Location
@@ -536,16 +508,6 @@ export default function PropertyDetailsView({
                   </p>
                 </div>
               </div>
-              <Button asChild variant="outline" size="sm" className="w-full text-xs">
-                <a
-                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery || cleanLocation)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <span className="material-icons-outlined size-3.5" aria-hidden="true">open_in_new</span>
-                  Open in Google Maps
-                </a>
-              </Button>
             </div>
           </Card>
         </aside>
