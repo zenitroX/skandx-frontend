@@ -683,7 +683,7 @@ export default function App() {
 
   if (isAdminPortal && !adminSession) {
     return (
-      <div className="app-root h-dvh overflow-y-auto">
+      <div className="app-root h-dvh overflow-y-auto" translate="no">
         <React.Suspense
           fallback={
             <div className="view-loading" style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94A3B8' }}>
@@ -779,7 +779,7 @@ export default function App() {
               : 'flex-1 flex flex-col pt-12'
         }
       >
-        <div className="flex-1">
+        <div className="flex-1" translate={isAdminPortal ? 'no' : undefined}>
         {isAdminPortal ? (
           <React.Suspense
             fallback={

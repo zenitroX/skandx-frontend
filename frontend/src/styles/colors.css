@@ -74,8 +74,8 @@
 
   --muted: #F1F4F9;
   /* #64748B passes 4.76:1 on #FFFFFF cards; #52627A ensures >=4.8:1 on #F7F8FA, #EBF4FB & #E8E2DB too */
-  --muted-foreground: #52627A;
-  --text-secondary: #64748B;
+  --muted-foreground: #334155;
+  --text-secondary: #475569;
 
   /* Calm institutional Light Primary hover/selection accent */
   --accent: #EBF4FB;

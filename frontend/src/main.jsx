@@ -6,6 +6,7 @@ import StaffInvite from './views/StaffInvite';
 import { isStaffInvitePage } from './lib/supabaseClient';
 import { SiteSettingsProvider } from './hooks/useSiteSettings';
 import { ThemeProvider } from './hooks/useTheme';
+import { LanguageProvider } from './hooks/useLanguage';
 import './index.css';
 
 const CHUNK_RELOAD_KEY = 'skandx_chunk_reload';
@@ -139,9 +140,11 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     <AppErrorBoundary>
       <BrowserRouter>
         <ThemeProvider>
+          <LanguageProvider>
           <SiteSettingsProvider>
             {isStaffInvitePage ? <StaffInvite /> : <App />}
           </SiteSettingsProvider>
+          </LanguageProvider>
         </ThemeProvider>
       </BrowserRouter>
     </AppErrorBoundary>
