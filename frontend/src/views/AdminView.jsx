@@ -42,12 +42,10 @@ import {
   formatPossessionLabel,
 } from '../data/propertiesData';
 import {
-  API_BASE,
   fetchAdminPdfBlobApi,
   fetchScrapeRunsStatusApi,
   fetchScrapeScheduleApi,
   fetchScrapeTemplatesApi,
-  getAdminAuthHeader,
   updateScrapeScheduleApi,
   fetchAdminUsersApi,
 } from '../data/api';
@@ -458,12 +456,7 @@ export default function AdminView({
       return { url: editPdfRawUrl, blobUrl: null, isLoading: true, error: null };
     });
 
-    const proxyUrl = `${API_BASE}/api/admin/pdf-proxy?url=${encodeURIComponent(editPdfRawUrl)}`;
-    fetch(proxyUrl, { headers: { ...getAdminAuthHeader() } })
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.blob();
-      })
+    fetchAdminPdfBlobApi(editPdfRawUrl)
       .then((blob) => {
         if (cancelled) return;
         createdBlobUrl = URL.createObjectURL(blob);

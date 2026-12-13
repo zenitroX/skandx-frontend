@@ -465,7 +465,8 @@ export async function fetchAdminPdfBlobApi(rawUrl) {
     err.status = res.status;
     throw err;
   }
-  return res.blob();
+  // Force the PDF type: a blob: URL runs in our origin, so a proxied HTML page must never render as HTML.
+  return new Blob([await res.blob()], { type: 'application/pdf' });
 }
 
 /**

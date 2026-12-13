@@ -299,12 +299,15 @@ export default function App() {
       new URLSearchParams(window.location.search).has('code');
 
     const syncUser = async (sbUser, promptMissing = false) => {
-      const saved = loadSavedProfile() || {};
+      const stored = loadSavedProfile() || {};
       if (!sbUser) {
-        setUser({ ...INITIAL_USER, ...saved, isLoggedIn: false });
+        // Session ended (logout, expiry): drop the cached profile so the next person on this browser never sees it.
+        try { localStorage.removeItem(PROFILE_STORAGE_KEY); } catch { /* ignore storage errors */ }
+        setUser({ ...INITIAL_USER, isLoggedIn: false });
         setWishlist([]);
         return;
       }
+      const saved = stored.id === sbUser.id ? stored : {};
       const meta = sbUser.user_metadata || {};
       const fullName = meta.name || meta.full_name || saved.name || sbUser.email || 'SKANDX Buyer';
       const resolvedPhone = meta.phone || saved.phone || '';
@@ -363,6 +366,8 @@ export default function App() {
         if (err?.status === 401) {
           sessionStorage.removeItem('skandx_admin_session');
           setAdminSession(null);
+          setLeads([]);
+          setAdminProperties([]);
         }
       });
     let active = true;
@@ -456,6 +461,8 @@ export default function App() {
     if (err?.status === 401) {
       sessionStorage.removeItem('skandx_admin_session');
       setAdminSession(null);
+      setLeads([]);
+      setAdminProperties([]);
       addToast('Session Expired', 'Please sign in again to continue.', 'error');
       return true;
     }
@@ -570,6 +577,9 @@ export default function App() {
   const handleAdminLogout = () => {
     sessionStorage.removeItem('skandx_admin_session');
     setAdminSession(null);
+    // Clear the last session's back-office data so the next login in this tab never sees it.
+    setLeads([]);
+    setAdminProperties([]);
     addToast('Admin Logged Out', 'Your back-office session has been safely closed.', 'info');
   };
 
@@ -594,6 +604,7 @@ export default function App() {
       const next = { ...prev, ...updated };
       try {
         localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify({
+          id: next.id,
           name: next.name,
           email: next.email,
           phone: next.phone,

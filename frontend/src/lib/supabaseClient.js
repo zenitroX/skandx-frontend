@@ -6,7 +6,7 @@ export const isStaffInvitePage = new URLSearchParams(globalThis.location?.search
 
 export const supabase =
   supabaseUrl && supabaseAnonKey
-    ? createClient(supabaseUrl, supabaseAnonKey, { auth: { detectSessionInUrl: !isStaffInvitePage } })
+    ? createClient(supabaseUrl, supabaseAnonKey, { auth: { flowType: 'pkce', detectSessionInUrl: !isStaffInvitePage } })
     : null;
 
 export function createStaffInviteClient() {
