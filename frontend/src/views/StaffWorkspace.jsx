@@ -4,6 +4,10 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+  AUCTION_FILTERS, FETCHED_FILTERS, SORT_OPTIONS, auctionStatus, fetchedAt, fetchedCounts, fetchedDayLabel,
+  fetchedTimeLabel, filterCandidates,
+} from '@/lib/candidateFilters';
 import { fetchStaffCandidatesApi, fetchStaffCandidateTemplatesApi, reviewStaffCandidateApi } from '@/data/api';
 import StaffGeminiSuggestions from './StaffGeminiSuggestions';
 import './StaffDesk.css';
@@ -29,6 +33,9 @@ export default function StaffWorkspace({ onConfirmed, allowAll = false, readOnly
   const [selected, setSelected] = useState(null);
   const [attention, setAttention] = useState(false);
   const [search, setSearch] = useState('');
+  const [fetchedFilter, setFetchedFilter] = useState('all');
+  const [auctionFilter, setAuctionFilter] = useState('all');
+  const [sortBy, setSortBy] = useState('fetched');
   const [revision, setRevision] = useState(0);
   const [copyStatus, setCopyStatus] = useState('');
   const [draft, setDraft] = useState({});
@@ -68,11 +75,15 @@ export default function StaffWorkspace({ onConfirmed, allowAll = false, readOnly
   }, [revision, templateId]);
 
   const candidate = candidates?.find(({ id }) => id === selected);
-  const matching = candidates?.filter((item) => (
+  const searched = candidates?.filter((item) => (
     (!attention || item.needs_location_review)
-    && [item.external_ref, item.draft_fields.property_title, item.draft_fields.location, item.draft_fields.district]
+    && [item.external_ref, item.draft_fields.property_title, item.draft_fields.location, item.draft_fields.district,
+      item.draft_fields.bank_name]
       .some((value) => value?.toLowerCase().includes(search.trim().toLowerCase()))
   ));
+  const counts = fetchedCounts(searched);
+  const matching = searched && filterCandidates(searched, { fetched: fetchedFilter, auction: auctionFilter, sort: sortBy });
+  const filtersActive = fetchedFilter !== 'all' || auctionFilter !== 'all';
 
   async function copy(value) {
     try {
@@ -243,7 +254,7 @@ export default function StaffWorkspace({ onConfirmed, allowAll = false, readOnly
                   })}
                 </div>
 
-                {!allowAll && !readOnly && (
+                {!readOnly && (
                   <StaffGeminiSuggestions key={candidate.id} candidateId={candidate.id}
                     fields={draftFields} draft={draft} setDraft={setDraft} disabled={saving} />
                 )}
@@ -377,14 +388,68 @@ export default function StaffWorkspace({ onConfirmed, allowAll = false, readOnly
                 />
               </div>
             </div>
+            <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+              <div className="staff-nav gap-1.5" role="group" aria-label="Fetched">
+                <span className="mr-1 text-xs font-medium text-muted-foreground">Fetched:</span>
+                {FETCHED_FILTERS.map(([key, label]) => (
+                  <button key={key} type="button" aria-pressed={fetchedFilter === key} onClick={() => setFetchedFilter(key)}>
+                    {label}
+                    <span className="tabular-nums text-[11px] opacity-70">{counts[key]}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Select value={auctionFilter} onValueChange={setAuctionFilter}>
+                  <SelectTrigger aria-label="Auction date filter" className="h-9 w-full sm:w-52 bg-card">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {AUCTION_FILTERS.map(([key, label]) => <SelectItem key={key} value={key}>{label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                <Select value={sortBy} onValueChange={setSortBy}>
+                  <SelectTrigger aria-label="Sort candidates" className="h-9 w-full sm:w-56 bg-card">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SORT_OPTIONS.map(([key, label]) => <SelectItem key={key} value={key}>{label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            {matching && (
+              <p className="text-xs text-muted-foreground" aria-live="polite">
+                Showing {matching.length} of {candidates.length} candidates
+                {filtersActive && (
+                  <button
+                    type="button"
+                    className="ml-2 font-medium text-foreground underline underline-offset-2"
+                    onClick={() => { setFetchedFilter('all'); setAuctionFilter('all'); }}
+                  >
+                    Clear filters
+                  </button>
+                )}
+              </p>
+            )}
             {matching?.length === 0 && (
               <p className="rounded-lg border border-border bg-card-subtle py-8 text-center text-xs text-muted-foreground">
                 No matching candidates.
               </p>
             )}
             <ul className="space-y-2.5">
-              {matching?.map((item) => (
-                <li key={item.id} className="staff-candidate flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
+              {matching?.map((item, index) => {
+                const fetched = fetchedAt(item);
+                const day = fetchedDayLabel(fetched);
+                const showDay = sortBy === 'fetched' && (index === 0 || fetchedDayLabel(fetchedAt(matching[index - 1])) !== day);
+                const auction = auctionStatus(item);
+                return (
+                <li key={item.id} className="space-y-2.5">
+                  {showDay && (
+                    <h3 className="pt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      Fetched {day}
+                    </h3>
+                  )}
+                <div className="staff-candidate flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
                   <div className="min-w-0 space-y-0.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-sm font-medium text-foreground">
@@ -399,6 +464,22 @@ export default function StaffWorkspace({ onConfirmed, allowAll = false, readOnly
                     <p className="text-xs text-muted-foreground">
                       {item.draft_fields.location || 'Location missing'}
                       {item.external_ref ? ` · Event ${item.external_ref}` : ''}
+                      {item.draft_fields.bank_name ? ` · ${item.draft_fields.bank_name}` : ''}
+                    </p>
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
+                      <span>
+                        Fetched {day === 'Today' || day === 'Yesterday' ? day.toLowerCase() : `on ${day}`}
+                        {fetched ? `, ${fetchedTimeLabel(fetched)}` : ''}
+                        {item.scrape_run_id ? ` · Run ${String(item.scrape_run_id).slice(0, 8)}` : ''}
+                      </span>
+                      <Badge
+                        variant={{ passed: 'danger', soon: 'pending', upcoming: 'verified', missing: 'neutral' }[auction.state]}
+                        className="text-[10px]"
+                      >
+                        {auction.date
+                          ? `${auction.state === 'passed' ? 'Auction was' : 'Auction'} ${auction.date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`
+                          : 'No auction date'}
+                      </Badge>
                     </p>
                   </div>
                   <Button
@@ -415,8 +496,10 @@ export default function StaffWorkspace({ onConfirmed, allowAll = false, readOnly
                   >
                     Open
                   </Button>
+                </div>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           </>
         ))}
