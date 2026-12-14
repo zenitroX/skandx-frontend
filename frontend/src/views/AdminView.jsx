@@ -1783,7 +1783,7 @@ export default function AdminView({
                   </CardContent>
                 </Card>
 
-                {canReviewCandidates && <StaffGeminiSettings />}
+                {(canReviewCandidates || isSuperAdmin) && <StaffGeminiSettings />}
 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
                   <Card className="lg:col-span-2 py-0 gap-0 overflow-hidden">

@@ -243,7 +243,7 @@ export default function StaffWorkspace({ onConfirmed, allowAll = false, readOnly
                   })}
                 </div>
 
-                {!allowAll && !readOnly && (
+                {!readOnly && (
                   <StaffGeminiSuggestions key={candidate.id} candidateId={candidate.id}
                     fields={draftFields} draft={draft} setDraft={setDraft} disabled={saving} />
                 )}
