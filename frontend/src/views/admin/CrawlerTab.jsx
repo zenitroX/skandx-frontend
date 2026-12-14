@@ -19,7 +19,9 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { safeHttpUrl } from '../../data/propertiesData';
-import { formatScrapeRunRecords, summarizeScrapeRun } from '@/lib/scrapeRunSummary';
+import {
+  formatCoverage, formatScrapeRunRecords, runCoverage, sourceProgress, summarizeScrapeRun,
+} from '@/lib/scrapeRunSummary';
 
 const ZENSCRAPE_URL = safeHttpUrl(
   import.meta.env?.VITE_ZENSCRAPE_URL || 'https://zenscrape.duckdns.org/#/'
@@ -53,6 +55,7 @@ export default function CrawlerTab({
       ? scrapeRuns[0]
       : null;
   const consoleLines = liveBackendLogs.length > 0 ? liveBackendLogs : scrapeLogs;
+  const progress = sourceProgress(scrapeRuns);
 
   return (
     <div className="space-y-5">
@@ -286,6 +289,8 @@ export default function CrawlerTab({
         </CardContent>
       </Card>
 
+      {progress.length > 0 && <SourceProgress items={progress} />}
+
       <Card className="rounded-xl py-0 gap-0 overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
           <div className="flex items-center gap-2">
@@ -373,13 +378,78 @@ export default function CrawlerTab({
   );
 }
 
+/** How far batched sources have got through all their pages, from each source's latest finished run. */
+function SourceProgress({ items }) {
+  return (
+    <Card className="rounded-xl py-0 gap-0 overflow-hidden">
+      <div className="border-b border-border px-5 py-3.5">
+        <h3 className="font-serif text-lg font-medium text-foreground">Source Coverage</h3>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          Some sources are read a few pages per run. Each run continues where the last one stopped.
+        </p>
+      </div>
+      <ul className="divide-y divide-border">
+        {items.map((item) => {
+          const percent = Math.round((item.pagesRead / item.totalPages) * 100);
+          return (
+            <li key={item.portal} className="space-y-2 px-5 py-3.5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <p className="text-sm font-medium text-foreground">{item.portal}</p>
+                <p className="text-xs tabular-nums text-muted-foreground">
+                  {item.pagesRead} of {item.totalPages} pages read this round ({percent}%)
+                </p>
+              </div>
+              <div
+                className="h-2 overflow-hidden rounded-full bg-secondary"
+                role="progressbar"
+                aria-label={`${item.portal} coverage`}
+                aria-valuemin={0}
+                aria-valuemax={item.totalPages}
+                aria-valuenow={item.pagesRead}
+              >
+                <div
+                  className={`h-full rounded-full ${item.complete ? 'bg-verified' : 'bg-brand-dusty'}`}
+                  style={{ width: `${percent}%` }}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {item.complete ? (
+                  <>All {item.totalListings ?? ''} listings on this source have been checked. The next run starts a new round from page 1.</>
+                ) : (
+                  <>
+                    <span className="font-semibold text-foreground">
+                      About {item.remainingListings} of {item.totalListings} listings
+                    </span>{' '}
+                    are still to be fetched ({item.totalPages - item.pagesRead} pages). Run this template again to
+                    continue from page {item.nextPage}.
+                  </>
+                )}
+              </p>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
+  );
+}
+
 /** Records cell: "12 found · 3 new · 9 already imported", with the new count highlighted. */
 function RunRecords({ run }) {
   const summary = summarizeScrapeRun(run);
+  const coverage = runCoverage(run);
+  const coverageLine = coverage && (
+    <span className="mt-0.5 block whitespace-nowrap text-[11px] text-muted-foreground">{formatCoverage(coverage)}</span>
+  );
   if (!summary.staging) {
-    return <span className="font-semibold text-foreground">{formatScrapeRunRecords(summary)}</span>;
+    return (
+      <>
+        <span className="font-semibold text-foreground">{formatScrapeRunRecords(summary)}</span>
+        {coverageLine}
+      </>
+    );
   }
   return (
+    <>
     <span title={formatScrapeRunRecords(summary)} className="whitespace-nowrap">
       <span className="text-foreground">{summary.found} found</span>
       {' · '}
@@ -389,5 +459,7 @@ function RunRecords({ run }) {
       {summary.duplicates > 0 && <>{' · '}{summary.duplicates} already imported</>}
       {summary.incomplete > 0 && <>{' · '}{summary.incomplete} incomplete</>}
     </span>
+    {coverageLine}
+    </>
   );
 }
