@@ -19,6 +19,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { safeHttpUrl } from '../../data/propertiesData';
+import { formatScrapeRunRecords, summarizeScrapeRun } from '@/lib/scrapeRunSummary';
 
 const ZENSCRAPE_URL = safeHttpUrl(
   import.meta.env?.VITE_ZENSCRAPE_URL || 'https://zenscrape.duckdns.org/#/'
@@ -275,8 +276,8 @@ export default function CrawlerTab({
               ))}
               {liveBackendLogs.length === 0 && activeRun && (
                 <div className="font-medium text-verified-foreground">
-                  [Live Run {String(activeRun.id).slice(0, 8)}] status={activeRun.status} | scraped=
-                  {activeRun.listings_scraped ?? 0} | skipped={activeRun.listings_skipped ?? 0}
+                  [Live Run {String(activeRun.id).slice(0, 8)}] status={activeRun.status} |{' '}
+                  {formatScrapeRunRecords(summarizeScrapeRun(activeRun))}
                 </div>
               )}
               <div ref={logEndRef} />
@@ -355,14 +356,7 @@ export default function CrawlerTab({
                     </div>
                   </TableCell>
                   <TableCell className="tabular-nums text-xs text-muted-foreground">
-                    <span className="font-semibold text-foreground">
-                      {run.listings_scraped ?? 0}
-                    </span>
-                    {typeof run.listings_skipped === 'number' && run.listings_skipped > 0 && (
-                      <span className="ml-1 text-[11px] text-muted-foreground">
-                        ({run.listings_skipped} skipped)
-                      </span>
-                    )}
+                    <RunRecords run={run} />
                   </TableCell>
                   <TableCell className="tabular-nums text-xs text-muted-foreground whitespace-nowrap">
                     {run.started_at || run.created_at
@@ -376,5 +370,24 @@ export default function CrawlerTab({
         </Table>
       </Card>
     </div>
+  );
+}
+
+/** Records cell: "12 found · 3 new · 9 already imported", with the new count highlighted. */
+function RunRecords({ run }) {
+  const summary = summarizeScrapeRun(run);
+  if (!summary.staging) {
+    return <span className="font-semibold text-foreground">{formatScrapeRunRecords(summary)}</span>;
+  }
+  return (
+    <span title={formatScrapeRunRecords(summary)} className="whitespace-nowrap">
+      <span className="text-foreground">{summary.found} found</span>
+      {' · '}
+      <span className={summary.staged ? 'font-semibold text-verified-foreground' : 'font-semibold text-foreground'}>
+        {summary.staged} new
+      </span>
+      {summary.duplicates > 0 && <>{' · '}{summary.duplicates} already imported</>}
+      {summary.incomplete > 0 && <>{' · '}{summary.incomplete} incomplete</>}
+    </span>
   );
 }
