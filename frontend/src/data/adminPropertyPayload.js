@@ -8,6 +8,8 @@
  * descriptions, the id used as asset code) are never written back to the database.
  */
 
+import { parseMapPin } from './mapPin.js';
+
 const POSSESSION_TYPES = ['PHYSICAL', 'SYMBOLIC', 'UNKNOWN'];
 
 // UI type -> scraper AssetCategory enum (skandx-zenscraper models/auction_schema.py).
@@ -111,6 +113,15 @@ export function buildAdminPropertyChanges(original = {}, edited = {}, lists = {}
   }
   if (Array.isArray(lists.docs) && !sameList(lists.docs, original.docs)) {
     out.docs = lists.docs;
+  }
+
+  // Map pin (stored in raw_extracted_json): sent only when the box changed; clearing it removes it.
+  if (text(edited.mapPin) !== text(original.mapPin)) {
+    const pin = parseMapPin(edited.mapPin);
+    if (pin !== undefined) {
+      out.latitude = pin ? pin.latitude : null;
+      out.longitude = pin ? pin.longitude : null;
+    }
   }
 
   return out;

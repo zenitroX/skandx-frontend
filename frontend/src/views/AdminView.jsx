@@ -42,16 +42,15 @@ import {
   formatPossessionLabel,
 } from '../data/propertiesData';
 import {
-  API_BASE,
   fetchAdminPdfBlobApi,
   fetchScrapeRunsStatusApi,
   fetchScrapeScheduleApi,
   fetchScrapeTemplatesApi,
-  getAdminAuthHeader,
   updateScrapeScheduleApi,
   fetchAdminUsersApi,
 } from '../data/api';
 import { buildAdminPropertyChanges, normalizePossessionType } from '../data/adminPropertyPayload';
+import { parseMapPin } from '../data/mapPin';
 import LeadsTab from './admin/LeadsTab';
 import StaffWorkspace from './StaffWorkspace';
 import StaffGeminiSettings from './StaffGeminiSettings';
@@ -458,12 +457,7 @@ export default function AdminView({
       return { url: editPdfRawUrl, blobUrl: null, isLoading: true, error: null };
     });
 
-    const proxyUrl = `${API_BASE}/api/admin/pdf-proxy?url=${encodeURIComponent(editPdfRawUrl)}`;
-    fetch(proxyUrl, { headers: { ...getAdminAuthHeader() } })
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.blob();
-      })
+    fetchAdminPdfBlobApi(editPdfRawUrl)
       .then((blob) => {
         if (cancelled) return;
         createdBlobUrl = URL.createObjectURL(blob);
@@ -548,6 +542,11 @@ export default function AdminView({
   const handleSaveEdit = (e) => {
     e.preventDefault();
     if (!editingProperty) return;
+    // An unreadable map pin is not dropped silently: keep the dialog open on its error.
+    if (parseMapPin(editingProperty.mapPin) === undefined) {
+      document.getElementById('edit-map-pin')?.focus();
+      return;
+    }
     const original = editingProperty._original || {};
     // Only send image/document lists when the admin edited the text box, so placeholder
     // gallery images shown for listings without photos are never persisted.
@@ -1894,6 +1893,7 @@ export default function AdminView({
             const ytEmbed = getYoutubeEmbedUrl(safeVideoUrl);
             const pdfUrl = getRawPdfUrl(editingProperty);
             const previewStatus = editingProperty.status || 'PUBLISHED';
+            const mapPin = parseMapPin(editingProperty.mapPin);
 
             return (
               <div className="mt-3 grid gap-6 lg:grid-cols-[440px_1fr] lg:items-start">
@@ -2330,6 +2330,35 @@ export default function AdminView({
                           value={editingProperty.pincode || ''}
                           onChange={(e) => setEditingProperty({ ...editingProperty, pincode: e.target.value })}
                         />
+                      </div>
+                      <div className="space-y-1.5 sm:col-span-6">
+                        <Label htmlFor="edit-map-pin">Map pin (exact location)</Label>
+                        <Input
+                          id="edit-map-pin"
+                          value={editingProperty.mapPin || ''}
+                          onChange={(e) => setEditingProperty({ ...editingProperty, mapPin: e.target.value })}
+                          placeholder="Paste from Google Maps, e.g. 13.0500, 80.2121"
+                          aria-invalid={mapPin === undefined}
+                          aria-describedby="edit-map-pin-help"
+                        />
+                        <p
+                          id="edit-map-pin-help"
+                          className={`text-xs ${mapPin === undefined ? 'text-destructive' : 'text-muted-foreground'}`}
+                        >
+                          {mapPin === undefined ? 'Not a map location. ' : ''}
+                          In Google Maps, right-click the exact spot and click the numbers to copy them.
+                          {mapPin === undefined ? '' : ' Clear the box to remove the pin.'}
+                        </p>
+                        {mapPin && (
+                          <a
+                            href={`https://www.google.com/maps/search/?api=1&query=${mapPin.latitude},${mapPin.longitude}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs font-medium underline"
+                          >
+                            Check this spot on Google Maps
+                          </a>
+                        )}
                       </div>
                       <div className="space-y-1.5 sm:col-span-6">
                         <Label htmlFor="edit-address">Full Address</Label>
