@@ -358,11 +358,17 @@ export default function App() {
 
   useEffect(() => {
     if (!adminSession?.token) return;
+    let active = true;
+    // Start clean, so a late reply or a failed fetch can never leave the previous admin's data on screen.
+    setLeads([]);
+    setAdminProperties([]);
     fetchAdminLeadsApi()
       .then((res) => {
-        if (res && Array.isArray(res.leads)) setLeads(res.leads);
+        if (active && res && Array.isArray(res.leads)) setLeads(res.leads);
       })
       .catch((err) => {
+        if (!active) return;
+        setLeads([]);
         if (err?.status === 401) {
           sessionStorage.removeItem('skandx_admin_session');
           setAdminSession(null);
@@ -370,7 +376,6 @@ export default function App() {
           setAdminProperties([]);
         }
       });
-    let active = true;
     const refreshAdminQueue = () => {
       fetchAdminPropertiesApi()
         .then((items) => { if (active && Array.isArray(items)) setAdminProperties(items); })
