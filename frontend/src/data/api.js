@@ -2,6 +2,7 @@ import { GALLERY_POOL, formatLocation } from './propertiesData.js';
 import { DEFAULT_SITE_SETTINGS } from '../lib/siteSettings.js';
 import { supabase } from '../lib/supabaseClient.js';
 import { queryAuctionsLocally } from './auctionQuery.js';
+import { formatMapPin } from './mapPin.js';
 import { encryptHybridPayload, supportsHybridCrypto } from '../lib/hybridCrypto.js';
 
 // Support external backend URL when frontend is hosted separately (e.g. Vercel -> Render)
@@ -78,6 +79,11 @@ export function mapAuctionItem(item, index = 0) {
     state: item.state || null,
     taluk: item.taluk || null,
     pincode: item.pincode || null,
+    // Admin rows keep the pin in raw_extracted_json; the public API sends it at the top level.
+    mapPin: formatMapPin(
+      item.latitude ?? item.raw_extracted_json?.latitude,
+      item.longitude ?? item.raw_extracted_json?.longitude,
+    ),
     address: item.address || meta.address || cleanAreaDesc || locality,
     bank: item.bank_name || 'Not available',
     branch: item.branch_name || 'Not available',
