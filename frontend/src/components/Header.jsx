@@ -586,7 +586,7 @@ function BrandWordmark() {
   const splitIdx = Math.max(0, name.length - 1);
   return (
     <span className="font-serif text-2xl font-semibold tracking-tight">
-      <span className="text-[#0f2942] dark:text-[#38bdf8]">{name.slice(0, splitIdx)}</span>
+      <span className="text-[#0f2942] dark:text-[#2F7DB8]">{name.slice(0, splitIdx)}</span>
       <span className="text-[#f59e0b]">{name.slice(splitIdx)}</span>
     </span>
   );

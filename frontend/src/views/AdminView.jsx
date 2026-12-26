@@ -56,6 +56,7 @@ import StaffWorkspace from './StaffWorkspace';
 import StaffGeminiSettings from './StaffGeminiSettings';
 import CrawlerTab from './admin/CrawlerTab';
 import TeamTab from './admin/TeamTab';
+import ContactTab from './admin/ContactTab';
 
 function formatScrapedAt(prop) {
   const raw = prop?.createdAt || prop?.created_at || prop?.lastSourceConfirmedAt;
@@ -573,7 +574,11 @@ export default function AdminView({
     const markLegalOk = Boolean(editingProperty.legalCheckOk);
     const dims =
       nextStatus === 'PUBLISHED' || nextStatus === 'PENDING_ADMIN_APPROVAL' || markLegalOk
-        ? buildPublishedDimensions(editingProperty, markLegalOk || nextStatus === 'PENDING_ADMIN_APPROVAL')
+        ? {
+            ...buildPublishedDimensions(editingProperty, markLegalOk),
+            // An unticked legal check is saved as not done, even if an earlier save had marked it done.
+            ...(markLegalOk ? {} : { legal_title_checked: { status: 'PENDING' } }),
+          }
         : editingProperty.verificationDimensions;
 
     onVerifyProperty?.(editingProperty.id, {
@@ -667,6 +672,7 @@ export default function AdminView({
         },
         { id: 'leads', label: 'Buyer Leads', icon: 'group', count: leads.length },
         { id: 'team', label: 'Staff & Team', icon: 'person_add_alt' },
+        { id: 'contact', label: 'Contact Details', icon: 'call' },
         { id: 'scrapers', label: 'Crawler', icon: 'terminal', live: hasActiveRun },
       ]
     : [
@@ -1741,6 +1747,8 @@ export default function AdminView({
                 setCreatingMember={setCreatingMember}
               />
             )}
+
+            {activeTab === 'contact' && isSuperAdmin && <ContactTab />}
 
             {activeTab === 'profile' && (
               <div className="space-y-6">

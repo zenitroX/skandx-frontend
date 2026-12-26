@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { COMMON_CONTENT } from '../content/common';
 import { scrollMainToTop } from '../data/propertiesData';
 import HeroSkylineBackdrop from './home/HeroSkylineBackdrop';
@@ -57,7 +58,12 @@ export default function Footer({ setActivePage }) {
         </div>
 
         <div className="mt-6 flex flex-col gap-2 border-t border-border pt-4 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-          <span>&copy; {new Date().getFullYear()} {footer.copyrightSuffix}</span>
+          <span>
+            &copy; {new Date().getFullYear()} {footer.copyrightSuffix} ·{' '}
+            <Link to="/privacy" onClick={scrollMainToTop} className="underline hover:text-foreground">
+              Privacy policy
+            </Link>
+          </span>
           <span>{footer.coverageNote}</span>
         </div>
       </div>

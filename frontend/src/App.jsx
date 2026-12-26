@@ -10,11 +10,13 @@ import ShareModal from './components/Modals/ShareModal';
 
 import HomeView from './views/HomeView';
 import { supabase } from './lib/supabaseClient';
+import { signOutOfThisBrowser } from './lib/signOut';
 
 const PropertiesView = React.lazy(() => import('./views/PropertiesView'));
 const PropertyDetailsView = React.lazy(() => import('./views/PropertyDetailsView'));
 const ServicesView = React.lazy(() => import('./views/ServicesView'));
 const AboutView = React.lazy(() => import('./views/AboutView'));
+const PrivacyView = React.lazy(() => import('./views/PrivacyView'));
 const DashboardView = React.lazy(() => import('./views/DashboardView'));
 const CompareView = React.lazy(() => import('./views/CompareView'));
 const AdminView = React.lazy(() => import('./views/AdminView'));
@@ -183,6 +185,10 @@ export default function App() {
   // Listings outside the first page that a saved list, compare view or detail page needed.
   const [extraProperties, setExtraProperties] = useState([]);
   const requestedExtraIds = React.useRef(new Set());
+  // The customer whose session is live: a saved-listings reply that lands after sign-out is dropped.
+  const activeAuthUserId = React.useRef(null);
+  // Bumped on every admin sign-out, so a late lead reply cannot put the last session's leads back on screen.
+  const adminEpoch = React.useRef(0);
   const [adminProperties, setAdminProperties] = useState([]);
   const [apiSource, setApiSource] = useState('LOADING');
   const [apiError, setApiError] = useState(null);
@@ -299,6 +305,7 @@ export default function App() {
       new URLSearchParams(window.location.search).has('code');
 
     const syncUser = async (sbUser, promptMissing = false) => {
+      activeAuthUserId.current = sbUser?.id || null;
       const stored = loadSavedProfile() || {};
       if (!sbUser) {
         // Session ended (logout, expiry): drop the cached profile so the next person on this browser never sees it.
@@ -339,6 +346,7 @@ export default function App() {
         .from('saved_properties')
         .select('property_id')
         .eq('user_id', sbUser.id);
+      if (activeAuthUserId.current !== sbUser.id) return; // signed out, or another user took over, while this loaded
       if (Array.isArray(savedRows)) {
         setWishlist(savedRows.map((r) => r.property_id));
       }
@@ -358,19 +366,26 @@ export default function App() {
 
   useEffect(() => {
     if (!adminSession?.token) return;
+    // Replies that arrive after this session ends (sign-out, or a new login) are ignored.
+    let active = true;
+    // Start clean, so a late reply or a failed fetch can never leave the previous admin's data on screen.
+    setLeads([]);
+    setAdminProperties([]);
     fetchAdminLeadsApi()
       .then((res) => {
-        if (res && Array.isArray(res.leads)) setLeads(res.leads);
+        if (active && res && Array.isArray(res.leads)) setLeads(res.leads);
       })
       .catch((err) => {
+        if (!active) return;
+        setLeads([]);
         if (err?.status === 401) {
+          adminEpoch.current += 1;
           sessionStorage.removeItem('skandx_admin_session');
           setAdminSession(null);
           setLeads([]);
           setAdminProperties([]);
         }
       });
-    let active = true;
     const refreshAdminQueue = () => {
       fetchAdminPropertiesApi()
         .then((items) => { if (active && Array.isArray(items)) setAdminProperties(items); })
@@ -429,9 +444,9 @@ export default function App() {
     [navigate, user]
   );
 
-  const handleOpenContact = (property, inquiryType = 'General Auction Guidance') => {
+  const handleOpenContact = (property, inquiryType = 'General Auction Guidance', signInReason = 'contact an auction advisor') => {
     if (!user?.isLoggedIn) {
-      addToast('Sign In Required', 'Please sign in to contact an auction advisor.', 'info');
+      addToast('Sign In Required', `Please sign in to ${signInReason}.`, 'info');
       setAuthModalMode('login');
       return;
     }
@@ -459,6 +474,7 @@ export default function App() {
 
   const handleAdminAuthError = (err) => {
     if (err?.status === 401) {
+      adminEpoch.current += 1;
       sessionStorage.removeItem('skandx_admin_session');
       setAdminSession(null);
       setLeads([]);
@@ -562,12 +578,13 @@ export default function App() {
 
   const handleUpdateLeadStatus = async (leadId, newStatus) => {
     const previousLeads = leads;
+    const epoch = adminEpoch.current;
     setLeads((prev) => prev.map((l) => (l.id === leadId ? { ...l, status: newStatus } : l)));
     try {
       await updateLeadStatusApi(leadId, newStatus);
       addToast('Lead Status Updated', `Inquiry status changed to ${newStatus}.`, 'info');
     } catch (err) {
-      setLeads(previousLeads);
+      if (epoch === adminEpoch.current) setLeads(previousLeads); // a sign-out in the meantime already cleared the leads
       if (!handleAdminAuthError(err)) {
         addToast('Lead Update Failed', err.message || 'Could not update lead status.', 'error');
       }
@@ -575,6 +592,7 @@ export default function App() {
   };
 
   const handleAdminLogout = () => {
+    adminEpoch.current += 1;
     sessionStorage.removeItem('skandx_admin_session');
     setAdminSession(null);
     // Clear the last session's back-office data so the next login in this tab never sees it.
@@ -629,21 +647,23 @@ export default function App() {
   }, [user?.isLoggedIn, addToast]);
 
   const handleCustomerLogout = async () => {
-    try {
-      if (supabase) await supabase.auth.signOut();
-    } catch {
-      // ignore remote signOut failure
-    } finally {
+    if (supabase) {
       try {
-        localStorage.removeItem(PROFILE_STORAGE_KEY);
+        await signOutOfThisBrowser(supabase.auth);
       } catch {
-        // ignore storage errors
+        addToast('Sign-out Failed', 'Your session is still active on this browser. Please try again.', 'error');
+        return;
       }
-      setUser(INITIAL_USER);
-      setWishlist([]);
-      addToast('Logged Out', 'You have been safely logged out.', 'info');
-      navigateTo('home');
     }
+    try {
+      localStorage.removeItem(PROFILE_STORAGE_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    setUser(INITIAL_USER);
+    setWishlist([]);
+    addToast('Logged Out', 'You have been safely logged out.', 'info');
+    navigateTo('home');
   };
 
   const handleToggleWishlist = async (id) => {
@@ -894,8 +914,8 @@ export default function App() {
                   wishlist={wishlist}
                   onToggleWishlist={handleToggleWishlist}
                   onOpenShare={(p) => setShareTarget(p)}
-                  onOpenSiteVisit={(p) => handleOpenContact(p, 'Physical Property Inspection')}
-                  onDownloadBrochure={(p) => handleOpenContact(p, 'General Auction Guidance')}
+                  onOpenSiteVisit={(p) => handleOpenContact(p, 'Physical Property Inspection', 'schedule a site visit')}
+                  onDownloadBrochure={(p) => handleOpenContact(p, 'General Auction Guidance', 'view the sale notice')}
                 />
               }
             />
@@ -916,6 +936,7 @@ export default function App() {
               element={<ServicesView onOpenAuth={(mode) => setAuthModalMode(mode)} onNavigate={navigateTo} />}
             />
             <Route path="/about" element={<AboutView onNavigate={navigateTo} />} />
+            <Route path="/privacy" element={<PrivacyView />} />
             <Route
               path="/profile"
               element={
@@ -968,6 +989,13 @@ export default function App() {
         </div>
         {!isAdminPortal && activePage !== 'dashboard' && (
           <Footer setActivePage={navigateTo} />
+        )}
+        {/* The property page's mobile sticky action bar (PropertyDetailsView) covers the
+            last ~64px of whatever is scrolled to the bottom of the viewport. Reserve that
+            much space below the footer so its last row, including the Privacy policy link,
+            can scroll clear of the bar instead of sitting underneath it. */}
+        {!isAdminPortal && activePage === 'properties' && (
+          <div className="h-16 lg:hidden" aria-hidden="true" />
         )}
       </main>
 
