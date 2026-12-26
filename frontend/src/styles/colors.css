@@ -1,5 +1,5 @@
 /*
- * SKANDX Central Design System Tokens
+ * Skandaxis Central Design System Tokens
  * -----------------------------------
  * Single source of truth for light mode (:root) and dark mode (.dark) tokens.
  * Imported into `../index.css` and mapped to Tailwind v4 utilities via `@theme inline`.

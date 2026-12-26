@@ -786,7 +786,7 @@ export default function AdminView({
         <div className="min-w-0">
           {!isSuperAdmin && (
             <div className="staff-console-brand">
-              <span className="material-icons-outlined size-5" aria-hidden="true">account_balance</span> SKANDX
+              <span className="material-icons-outlined size-5" aria-hidden="true">account_balance</span> Skandaxis
             </div>
           )}
           <div className="p-3 space-y-2.5">

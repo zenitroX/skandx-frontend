@@ -214,19 +214,19 @@ export default function App() {
   useEffect(() => {
     const p = location.pathname;
     if (p === '/') {
-      document.title = 'SKANDX — Verified Bank Auction Properties in India';
+      document.title = 'Skandaxis — Verified Bank Auction Properties in India';
     } else if (p.startsWith('/auctions') || p === '/properties' || p === '/properties/') {
-      document.title = 'Live Bank Auctions & SARFAESI Properties | SKANDX';
+      document.title = 'Live Bank Auctions & SARFAESI Properties | Skandaxis';
     } else if (p.startsWith('/services')) {
-      document.title = 'Legal Scrutiny, Valuation & Auction Services | SKANDX';
+      document.title = 'Legal Scrutiny, Valuation & Auction Services | Skandaxis';
     } else if (p.startsWith('/about')) {
-      document.title = 'About SKANDX — Transparent Bank Property Auctions';
+      document.title = 'About Skandaxis — Transparent Bank Property Auctions';
     } else if (p.startsWith('/profile') || p.startsWith('/saved') || p.startsWith('/dashboard')) {
-      document.title = 'Bidder Profile & Portal | SKANDX';
+      document.title = 'Bidder Profile & Portal | Skandaxis';
     } else if (p.startsWith('/compare')) {
-      document.title = 'Compare Auction Properties | SKANDX';
+      document.title = 'Compare Auction Properties | Skandaxis';
     } else if (p.startsWith('/admin')) {
-      document.title = 'Admin Verification Desk | SKANDX';
+      document.title = 'Admin Verification Desk | Skandaxis';
     }
   }, [location.pathname]);
 
@@ -316,7 +316,7 @@ export default function App() {
       }
       const saved = stored.id === sbUser.id ? stored : {};
       const meta = sbUser.user_metadata || {};
-      const fullName = meta.name || meta.full_name || saved.name || sbUser.email || 'SKANDX Buyer';
+      const fullName = meta.name || meta.full_name || saved.name || sbUser.email || 'Skandaxis Buyer';
       const resolvedPhone = meta.phone || saved.phone || '';
       const resolvedCity = meta.city || saved.city || '';
       setUser({

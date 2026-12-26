@@ -1,8 +1,8 @@
 export const ABOUT_CONTENT = {
-  eyebrow: 'About SKANDX',
+  eyebrow: 'About Skandaxis',
   heading: 'Bringing institutional clarity to Indian bank-auction real estate.',
   subtitle:
-    'SKANDX is built for buyers, family offices, and institutional investors evaluating distressed assets under the SARFAESI Act, 2002 and Debt Recovery Tribunal (DRT) mandates.',
+    'Skandaxis is built for buyers, family offices, and institutional investors evaluating distressed assets under the SARFAESI Act, 2002 and Debt Recovery Tribunal (DRT) mandates.',
   principles: [
     {
       title: 'Verification before publication',
@@ -14,15 +14,15 @@ export const ABOUT_CONTENT = {
     },
     {
       title: 'Statutory portal clarity',
-      desc: 'Bidding occurs exclusively on bank-empanelled portals ({portals}). SKANDX provides diligence and facilitation.',
+      desc: 'Bidding occurs exclusively on bank-empanelled portals ({portals}). Skandaxis provides diligence and facilitation.',
     },
   ],
   mission: {
-    eyebrow: 'Why SKANDX Exists',
+    eyebrow: 'Why Skandaxis Exists',
     heading: 'Structured diligence in a fragmented auction market.',
     paragraphs: [
       'Bank foreclosure and Debt Recovery Tribunal (DRT) auctions in India offer a deep pool of residential, commercial, industrial, and land assets. Yet statutory notices remain scattered across bank gazettes, regional dailies, and separate e-auction portals—often with unclear possession terms or incomplete property specifics.',
-      'SKANDX organizes this fragmented supply through a two-stage verification workflow. Every listing goes through structured back-office scrutiny before reaching the live marketplace, giving buyers clear visibility before committing Earnest Money Deposits (EMD).',
+      'Skandaxis organizes this fragmented supply through a two-stage verification workflow. Every listing goes through structured back-office scrutiny before reaching the live marketplace, giving buyers clear visibility before committing Earnest Money Deposits (EMD).',
     ],
     highlights: [
       'Dual-stage review queue before any auction notice is published',
@@ -92,7 +92,7 @@ export const ABOUT_CONTENT = {
         icon: 'verified_user',
         badge: 'Non-Custodial Platform',
         title: 'Strict Bidding Neutrality',
-        desc: 'SKANDX does not conduct auctions, pool investor funds, accept EMDs, or place competing bids. Binding bids and deposits are submitted strictly in the buyer’s own name on official bank-empanelled portals ({portals}).',
+        desc: 'Skandaxis does not conduct auctions, pool investor funds, accept EMDs, or place competing bids. Binding bids and deposits are submitted strictly in the buyer’s own name on official bank-empanelled portals ({portals}).',
       },
       {
         icon: 'support_agent',

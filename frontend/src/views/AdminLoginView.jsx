@@ -157,7 +157,7 @@ export default function AdminLoginView({ onLoginSuccess, onReturnToCustomer }) {
         </Card>
 
         <p className="text-center text-[11px] text-muted-foreground">
-          SKANDX Institutional Auction Desk · Role-based session control
+          Skandaxis Institutional Auction Desk · Role-based session control
         </p>
       </div>
     </div>

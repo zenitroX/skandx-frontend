@@ -225,7 +225,7 @@ export default function HomeView({
                 onClick={() => onNavigate('about')}
                 className="group px-0 h-auto text-foreground hover:no-underline"
               >
-                <span className="underline-offset-4 group-hover:underline">Read more about SKANDX</span>
+                <span className="underline-offset-4 group-hover:underline">Read more about Skandaxis</span>
                 <span className="material-icons-outlined size-3.5" aria-hidden="true">arrow_forward</span>
               </Button>
             </div>

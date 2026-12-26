@@ -46,7 +46,7 @@ export default function PropertyDetailsView({
     scrollMainToTop(true);
 
     const cleanLocality = formatCleanLocation(property.locality, property.state || 'Location as per notice');
-    document.title = `${property.title} — Bank Auction in ${cleanLocality} | SKANDX`;
+    document.title = `${property.title} — Bank Auction in ${cleanLocality} | Skandaxis`;
   }, [property]);
 
   const rawImages = Array.isArray(property?.images) ? property.images : [];
@@ -112,7 +112,7 @@ export default function PropertyDetailsView({
 
   const whatsappLink = whatsappHref(
     contact,
-    `Hello SKANDX Desk, I am inquiring about verified auction listing: ${property.title} in ${cleanLocation} (Reserve: ${
+    `Hello Skandaxis Desk, I am inquiring about verified auction listing: ${property.title} in ${cleanLocation} (Reserve: ${
       hasValidReserve ? formatPriceShort(reserveNum) : 'On request'
     }).`
   );
@@ -346,7 +346,7 @@ export default function PropertyDetailsView({
               </div>
               <p className="mt-3 text-xs text-muted-foreground">
                 Statutory bidding and EMD deposits occur exclusively on official bank-empanelled
-                portals ({portalsLabel(biddingPortals, ', ')}), never directly on SKANDX.
+                portals ({portalsLabel(biddingPortals, ', ')}), never directly on Skandaxis.
               </p>
             </CardContent>
           </Card>

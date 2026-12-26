@@ -68,7 +68,7 @@ export default function ContactModal({
   const requiresAgreement = selectedOption.paid;
   const whatsappLink = whatsappHref(
     contact,
-    `Hello SKANDX Desk, I am inquiring about verified auction listing: ${property.title} (Reserve: ${
+    `Hello Skandaxis Desk, I am inquiring about verified auction listing: ${property.title} (Reserve: ${
       property.reserve ? formatPriceShort(property.reserve) : 'On request'
     }).`
   );
@@ -323,7 +323,7 @@ export default function ContactModal({
                   className="mt-0.5"
                 />
                 <span>
-                  I consent to SKANDX Advisory Desk contacting me regarding this auction property.
+                  I consent to Skandaxis Advisory Desk contacting me regarding this auction property.
                 </span>
               </label>
 
