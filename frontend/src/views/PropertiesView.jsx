@@ -395,7 +395,7 @@ export default function PropertiesView({
             Verified Bank Auction Listings
           </h1>
           <p className="text-sm text-muted-foreground">
-            SARFAESI &amp; DRT notices verified by SKANDX. Contact our advisory desk for title
+            SARFAESI &amp; DRT notices verified by Skandaxis. Contact our advisory desk for title
             scrutiny and inspection scheduling.
           </p>
         </div>

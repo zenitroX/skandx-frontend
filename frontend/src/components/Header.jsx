@@ -697,7 +697,7 @@ export default function Header({
           type="button"
           onClick={() => go('home')}
           className="flex items-baseline gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md px-1"
-          aria-label="SKANDX home"
+          aria-label="Skandaxis home"
         >
           <BrandWordmark />
         </button>
@@ -817,7 +817,7 @@ export default function Header({
             <SheetContent side="right" className="w-72">
               <SheetHeader>
                 <SheetTitle className="font-serif text-xl font-semibold text-left">
-                  SKANDX
+                  Skandaxis
                 </SheetTitle>
               </SheetHeader>
               <div className="mt-6 flex flex-col gap-1">

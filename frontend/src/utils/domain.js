@@ -1,5 +1,5 @@
 /**
- * Domain & Subdomain Detection Utility for SKANDX
+ * Domain & Subdomain Detection Utility for Skandaxis
  * 
  * Supports:
  * - Production Customer Domain: skandx.com, www.skandx.com

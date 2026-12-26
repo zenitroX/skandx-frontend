@@ -20,7 +20,7 @@ export default function PrivacyView() {
         <h1 className="font-serif text-3xl font-medium text-foreground">Privacy policy</h1>
         <p className="text-sm text-muted-foreground">Last updated 25 December 2026</p>
         <p className="text-sm leading-relaxed text-foreground/80">
-          This policy covers the SKANDX website and the Skandaxis mobile app, both run by SKANDX Technologies
+          This policy covers the Skandaxis website and the Skandaxis mobile app, both run by SKANDX Technologies
           Pvt. Ltd.
         </p>
       </header>

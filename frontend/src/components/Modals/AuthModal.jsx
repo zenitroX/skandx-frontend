@@ -39,7 +39,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onLo
   }, [initialMode, isOpen]);
 
   const toAppUser = (sbUser, fallbackName, fallbackPhone) => {
-    const fullName = sbUser?.user_metadata?.full_name || fallbackName || sbUser?.email || 'SKANDX Buyer';
+    const fullName = sbUser?.user_metadata?.full_name || fallbackName || sbUser?.email || 'Skandaxis Buyer';
     return {
       id: sbUser?.id || null,
       name: fullName,

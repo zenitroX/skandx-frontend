@@ -68,7 +68,7 @@ export default function StaffInvite() {
         <div className="flex items-center justify-between px-1">
           <div className="flex items-center gap-2.5">
             <span className="font-serif text-xl font-semibold tracking-tight text-foreground">
-              skandX
+              Skandaxis
             </span>
             <span className="h-4 w-px bg-border" />
             <span className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
@@ -87,7 +87,7 @@ export default function StaffInvite() {
               Set your staff password
             </CardTitle>
             <CardDescription>
-              Create a password (at least 8 characters) to activate your SKANDX operations desk
+              Create a password (at least 8 characters) to activate your Skandaxis operations desk
               access.
             </CardDescription>
           </CardHeader>

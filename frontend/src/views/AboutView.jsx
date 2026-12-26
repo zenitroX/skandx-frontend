@@ -72,7 +72,7 @@ export default function AboutView({ onNavigate }) {
         </div>
       </section>
 
-      {/* Why SKANDX Exists + Diligence Highlights */}
+      {/* Why Skandaxis Exists + Diligence Highlights */}
       <section className="fintech-glass-card p-6 sm:p-8" aria-labelledby="about-mission-heading">
         <div className="grid gap-8 lg:grid-cols-[1.2fr_1fr] lg:items-start">
           <div className="space-y-3">

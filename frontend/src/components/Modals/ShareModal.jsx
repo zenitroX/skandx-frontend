@@ -15,7 +15,7 @@ export default function ShareModal({ isOpen, onClose, property, onCopyLink }) {
 
   const shareUrl = `${window.location.origin}/properties/${encodeURIComponent(property.slug || property.id)}`;
   const waText = encodeURIComponent(
-    `SKANDX Verified Bank Auction: ${property.title} (${property.bank}) — Reserve: ${
+    `Skandaxis Verified Bank Auction: ${property.title} (${property.bank}) — Reserve: ${
       property.reserve ? formatPriceShort(property.reserve) : 'On request'
     }\n${shareUrl}`
   );

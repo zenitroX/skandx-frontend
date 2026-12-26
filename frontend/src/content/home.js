@@ -46,7 +46,7 @@ export const HOME_CONTENT = {
   },
   featuredInventory: {
     heading: 'Verified Auction Inventory',
-    subtitle: 'Current bank-authorized notices cleared by the SKANDX verification desk.',
+    subtitle: 'Current bank-authorized notices cleared by the Skandaxis verification desk.',
     viewAllPrefix: 'View all',
     viewAllSuffix: 'listings',
     emptyMessage: 'No verified auction listings are currently available.',

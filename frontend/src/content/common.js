@@ -1,10 +1,10 @@
 export const COMMON_CONTENT = {
   brand: {
-    name: 'skandX',
-    legalName: 'SKANDX',
+    name: 'Skandaxis',
+    legalName: 'Skandaxis',
     adminTitle: 'Admin Desk',
-    advisoryTitle: 'SKANDX Auction Advisory',
-    advisoryBank: 'SKANDX Desk',
+    advisoryTitle: 'Skandaxis Auction Advisory',
+    advisoryBank: 'Skandaxis Desk',
     advisoryLocation: 'India',
   },
   nav: {
@@ -35,19 +35,19 @@ export const COMMON_CONTENT = {
   floating: {
     connectingBackend: 'Connecting to backend…',
     contactLabel: 'Contact',
-    contactAriaLabel: 'Contact SKANDX Advisory',
+    contactAriaLabel: 'Contact Skandaxis Advisory',
   },
   footer: {
     description:
       'Institutional discovery, legal scrutiny, and buyer facilitation for Indian bank auction properties under the SARFAESI Act, 2002 and Debt Recovery Tribunal (DRT) proceedings.',
     statutoryNotice:
-      'Statutory notice: SKANDX does not conduct or accept live auction bids. All binding bids and Earnest Money Deposits (EMD) are submitted exclusively on official bank-empanelled portals ({portals}).',
+      'Statutory notice: Skandaxis does not conduct or accept live auction bids. All binding bids and Earnest Money Deposits (EMD) are submitted exclusively on official bank-empanelled portals ({portals}).',
     marketplaceHeading: 'Marketplace',
     marketplaceLinks: [
       { page: 'auctions', label: 'Verified Listings' },
       { page: 'services', label: 'Legal & Valuation Services' },
       { page: 'dashboard', label: 'Saved Watchlist' },
-      { page: 'about', label: 'About SKANDX' },
+      { page: 'about', label: 'About Skandaxis' },
     ],
     advisoryHeading: 'Advisory Desk',
     advisoryPhone: '{hotline}',
