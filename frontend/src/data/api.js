@@ -1,6 +1,7 @@
 import { GALLERY_POOL, formatLocation } from './propertiesData.js';
 import { DEFAULT_SITE_SETTINGS } from '../lib/siteSettings.js';
 import { supabase } from '../lib/supabaseClient.js';
+import { queryAuctionsLocally } from './auctionQuery.js';
 import { formatMapPin } from './mapPin.js';
 import { encryptHybridPayload, supportsHybridCrypto } from '../lib/hybridCrypto.js';
 
@@ -141,7 +142,7 @@ const LISTINGS_TIMEOUT_MS = 60000;
  * Fetch one page of live bank auction listings (published only) from the backend API.
  * params follow the /api/v1/auctions contract (page, limit, q, district, type, bank, min_price,
  * max_price, sort, ids, facets). Returns { source, latencyMs, properties, pagination, facets, error }.
- * There is no direct Supabase fallback: the listings table is closed to browsers.
+ * If the API does not answer, reads the public_auction_listings view (migration 018) instead.
  */
 export async function fetchLiveAuctions(params = {}) {
   const qs = new URLSearchParams();
@@ -188,6 +189,29 @@ export async function fetchLiveAuctions(params = {}) {
     }
   }
 
+  // The API did not answer: read the public_auction_listings view (migration 018) instead.
+  if (supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('public_auction_listings')
+        .select('*')
+        .order('auction_date', { ascending: true });
+      if (!error && Array.isArray(data)) {
+        const local = queryAuctionsLocally(data.map(mapAuctionItem), params);
+        return {
+          source: 'SUPABASE_ANON_RLS',
+          latencyMs: 0,
+          properties: local.properties,
+          pagination: local.pagination,
+          facets: ['true', '1', true, 1].includes(params.facets) ? local.facets : null,
+          error: null,
+        };
+      }
+    } catch {
+      // fall through to the error below
+    }
+  }
+
   return {
     source: 'ERROR',
     latencyMs: 0,
@@ -222,6 +246,21 @@ export async function fetchAuctionById(idOrSlug) {
       if (json.status === 'success' && json.data) return mapAuctionItem(json.data);
     } catch {
       // try next candidate
+    }
+  }
+
+  // The API did not answer: read the public_auction_listings view (migration 018) instead.
+  if (supabase) {
+    try {
+      const column = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idOrSlug) || /^\d+$/.test(idOrSlug) ? 'id' : 'slug';
+      const { data, error } = await supabase
+        .from('public_auction_listings')
+        .select('*')
+        .eq(column, idOrSlug)
+        .maybeSingle();
+      if (!error && data) return mapAuctionItem(data);
+    } catch {
+      // ignore
     }
   }
 
