@@ -180,31 +180,31 @@
   /* Core Surfaces & Text (Deep Obsidian Navy) */
   --background: #1F1F1F;
   --foreground: #F1F5F9;
-  --card: #292929;
+  --card: #303030;
   --card-foreground: #F1F5F9;
-  --card-subtle: #252525;
+  --card-subtle: #292929;
   --card-pastel-blue: #2B2B2B;
   --card-pastel-blue-foreground: #F1F5F9;
-  --card-pastel-blue-muted: #CBD5E1;
+  --card-pastel-blue-muted: #E2E8F0;
   --card-pastel-blue-border: transparent;
   --card-pastel-blue-icon-bg: #3A3A3A;
   --card-pastel-blue-icon-fg: #B9C9E0;
   --card-pastel-blue-icon-border: transparent;
-  --surface-hover: #303030;
-  --popover: #2D2D2D;
+  --surface-hover: #383838;
+  --popover: #363636;
   --popover-foreground: #F1F5F9;
 
   --primary: #5DB2EE;
   --primary-hover: #78C1F2;
   --primary-foreground: #000000;
 
-  --secondary: #303030;
-  --secondary-hover: #383838;
+  --secondary: #383838;
+  --secondary-hover: #444444;
   --secondary-foreground: #F1F5F9;
 
-  --muted: #2A2A2A;
-  --muted-foreground: #94A3B8;
-  --text-secondary: #94A3B8;
+  --muted: #333333;
+  --muted-foreground: #CBD5E1;
+  --text-secondary: #CBD5E1;
 
   --accent: rgba(93, 178, 238, 0.14);
   --accent-foreground: #E2F2FD;
@@ -254,7 +254,7 @@
   /* Admin & Staff Navigation Sidebar Tokens */
   --sidebar-bg: #1A1A1A;
   --sidebar-border: transparent;
-  --sidebar-item-hover: #303030;
+  --sidebar-item-hover: #383838;
   --sidebar-item-active-bg: rgba(93, 178, 238, 0.16);
   --sidebar-item-active-fg: #6EC0F5;
 
@@ -265,14 +265,14 @@
   --shadow-popover: 0 14px 34px -6px rgba(0, 0, 0, 0.65);
 
   /* Glass, overlay & media tokens */
-  --glass-surface: rgba(41, 41, 41, 0.78);
-  --glass-surface-strong: rgba(41, 41, 41, 0.90);
+  --glass-surface: rgba(48, 48, 48, 0.78);
+  --glass-surface-strong: rgba(48, 48, 48, 0.90);
   --glass-border: transparent;
   --scrim: rgba(0, 0, 0, 0.80);
   --media-surface: #1F1F1F;
   --media-text: #F1F5F9;
 
-  --liquid-glass-bg: rgba(41, 41, 41, 0.78);
+  --liquid-glass-bg: rgba(48, 48, 48, 0.78);
   --liquid-glass-bg-hover: rgba(48, 48, 48, 0.92);
   --liquid-glass-border: transparent;
   --liquid-glass-primary-bg: rgba(93, 178, 238, 0.92);

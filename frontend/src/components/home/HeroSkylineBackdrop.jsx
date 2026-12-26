@@ -366,7 +366,7 @@ export default function HeroSkylineBackdrop({ mode = 'hero', className = '' }) {
       {!isFooter && (
         <div
           ref={leftContainerRef}
-          className="absolute bottom-0 left-0 w-[72%] sm:w-[58%] md:w-[48%] h-[220px] sm:h-[300px] md:h-[80%] -scale-x-100 dark:opacity-35 [&>svg]:block [&>svg]:h-full [&>svg]:w-full"
+          className="absolute bottom-0 left-0 w-[72%] sm:w-[58%] md:w-[48%] h-[220px] sm:h-[300px] md:h-[80%] -scale-x-100 dark:opacity-70 [&>svg]:block [&>svg]:h-full [&>svg]:w-full"
         />
       )}
       {/* Right bottom animated line-art buildings */}
@@ -374,8 +374,8 @@ export default function HeroSkylineBackdrop({ mode = 'hero', className = '' }) {
         ref={rightContainerRef}
         className={`absolute bottom-0 right-0 aspect-video text-brand-navy [&>svg]:block [&>svg]:h-full [&>svg]:w-full [&_path]:!stroke-current ${
           isFooter
-            ? 'w-[90%] sm:w-[68%] md:w-[52%] lg:w-[46%] translate-y-[18%] opacity-20 dark:opacity-25'
-            : 'w-[105%] sm:w-[78%] md:w-[60%] lg:w-[56%] translate-y-[22%] opacity-25 dark:opacity-30'
+            ? 'w-[90%] sm:w-[68%] md:w-[52%] lg:w-[46%] translate-y-[18%] opacity-20 dark:opacity-55'
+            : 'w-[105%] sm:w-[78%] md:w-[60%] lg:w-[56%] translate-y-[22%] opacity-25 dark:opacity-60'
         }`}
       />
     </div>

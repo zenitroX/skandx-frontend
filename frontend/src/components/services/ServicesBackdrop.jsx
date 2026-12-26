@@ -14,7 +14,7 @@ const BACKDROP_CONFIG = {
     load: () => import('../../assets/wind-turbines-solar-energy.json'),
     preserveAspectRatio: 'xMidYMax slice',
     containerClass:
-      'inset-x-0 bottom-0 h-[300px] sm:h-[420px] lg:h-[560px] dark:brightness-110',
+      'inset-x-0 bottom-0 h-[300px] sm:h-[420px] lg:h-[560px] dark:invert dark:hue-rotate-180 dark:opacity-60',
   },
 };
 
