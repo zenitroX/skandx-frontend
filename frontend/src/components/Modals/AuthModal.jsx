@@ -30,6 +30,12 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onLo
     setError('');
     setInfo('');
     setOauthLoading(false);
+    if (!isOpen) {
+      setName('');
+      setEmail('');
+      setPhone('');
+      setPassword('');
+    }
   }, [initialMode, isOpen]);
 
   const toAppUser = (sbUser, fallbackName, fallbackPhone) => {

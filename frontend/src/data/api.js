@@ -1,7 +1,6 @@
 import { GALLERY_POOL, formatLocation } from './propertiesData.js';
 import { DEFAULT_SITE_SETTINGS } from '../lib/siteSettings.js';
 import { supabase } from '../lib/supabaseClient.js';
-import { queryAuctionsLocally } from './auctionQuery.js';
 import { formatMapPin } from './mapPin.js';
 import { encryptHybridPayload, supportsHybridCrypto } from '../lib/hybridCrypto.js';
 
@@ -135,11 +134,14 @@ export function mapAuctionItem(item, index = 0) {
   };
 }
 
+// The API sleeps when nobody is using it and can take most of a minute to wake.
+const LISTINGS_TIMEOUT_MS = 60000;
+
 /**
  * Fetch one page of live bank auction listings (published only) from the backend API.
  * params follow the /api/v1/auctions contract (page, limit, q, district, type, bank, min_price,
  * max_price, sort, ids, facets). Returns { source, latencyMs, properties, pagination, facets, error }.
- * Falls back to a direct Supabase anon query, filtered and paged locally with the same rules.
+ * There is no direct Supabase fallback: the listings table is closed to browsers.
  */
 export async function fetchLiveAuctions(params = {}) {
   const qs = new URLSearchParams();
@@ -154,11 +156,10 @@ export async function fetchLiveAuctions(params = {}) {
   }
   candidateUrls.push(`/api/v1/auctions${query ? `?${query}` : ''}`);
 
-  let lastErr = null;
   for (const endpoint of candidateUrls) {
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 7000);
+      const timeoutId = setTimeout(() => controller.abort(), LISTINGS_TIMEOUT_MS);
       const res = await fetch(endpoint, {
         cache: 'no-store',
         headers: { Accept: 'application/json' },
@@ -182,33 +183,8 @@ export async function fetchLiveAuctions(params = {}) {
           error: null,
         };
       }
-    } catch (err) {
-      lastErr = err;
-    }
-  }
-
-  // Fallback to direct Supabase anon-key query (governed by RLS) if backend API is unavailable
-  if (supabase) {
-    try {
-      const { data, error } = await supabase
-        .from('auction_properties')
-        .select('*')
-        .eq('publication_status', 'PUBLISHED')
-        .order('auction_date', { ascending: true });
-      if (!error && Array.isArray(data)) {
-        const local = queryAuctionsLocally(data.map(mapAuctionItem), params);
-        return {
-          source: 'SUPABASE_ANON_RLS',
-          latencyMs: 0,
-          properties: local.properties,
-          pagination: local.pagination,
-          facets: ['true', '1', true, 1].includes(params.facets) ? local.facets : null,
-          error: null,
-        };
-      }
-      if (error) lastErr = new Error(error.message);
-    } catch (err) {
-      lastErr = err;
+    } catch {
+      // try next candidate
     }
   }
 
@@ -218,7 +194,7 @@ export async function fetchLiveAuctions(params = {}) {
     properties: [],
     pagination: null,
     facets: null,
-    error: lastErr instanceof Error ? lastErr.message : 'Failed to load auction listings',
+    error: 'The listings server did not answer. Please try again in a moment.',
   };
 }
 
@@ -237,7 +213,7 @@ export async function fetchAuctionById(idOrSlug) {
   for (const endpoint of candidateUrls) {
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 7000);
+      const timeoutId = setTimeout(() => controller.abort(), LISTINGS_TIMEOUT_MS);
       const res = await fetch(endpoint, { headers: { Accept: 'application/json' }, signal: controller.signal });
       clearTimeout(timeoutId);
       if (res.status === 404) return null;
@@ -249,20 +225,6 @@ export async function fetchAuctionById(idOrSlug) {
     }
   }
 
-  if (supabase) {
-    try {
-      const column = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idOrSlug) || /^\d+$/.test(idOrSlug) ? 'id' : 'slug';
-      const { data, error } = await supabase
-        .from('auction_properties')
-        .select('*')
-        .eq('publication_status', 'PUBLISHED')
-        .eq(column, idOrSlug)
-        .maybeSingle();
-      if (!error && data) return mapAuctionItem(data);
-    } catch {
-      // ignore
-    }
-  }
   return null;
 }
 
@@ -584,5 +546,16 @@ export async function updateAdminUserApi(payload) {
     method: 'PATCH',
     adminAuth: true,
     body: JSON.stringify(payload),
+  });
+}
+
+/**
+ * Admin (SUPER_ADMIN): Change the desk contact details via PATCH /api/admin/site-settings.
+ */
+export async function updateContactSettingsApi(changes) {
+  return requestJson('/api/admin/site-settings', {
+    method: 'PATCH',
+    adminAuth: true,
+    body: JSON.stringify(changes),
   });
 }
