@@ -7,6 +7,8 @@ import ContactModal from './components/Modals/ContactModal';
 import AuthModal from './components/Modals/AuthModal';
 import CompleteProfileModal from './components/Modals/CompleteProfileModal';
 import ShareModal from './components/Modals/ShareModal';
+import PasswordRecoveryModal from './components/Modals/PasswordRecoveryModal';
+import { saleNoticeHref } from './lib/saleNotice';
 
 import HomeView from './views/HomeView';
 import { supabase } from './lib/supabaseClient';
@@ -231,6 +233,7 @@ export default function App() {
   }, [location.pathname]);
 
   const [authModalMode, setAuthModalMode] = useState(null);
+  const [recoveryOpen, setRecoveryOpen] = useState(false);
   const [showCompleteProfile, setShowCompleteProfile] = useState(false);
   const [contactTarget, setContactTarget] = useState(null);
   const [contactInitialType, setContactInitialType] = useState('General Auction Guidance');
@@ -360,6 +363,8 @@ export default function App() {
     });
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       syncUser(session?.user || null, event === 'SIGNED_IN');
+      // A reset link also signs the buyer in. Until they choose a new password, the old one still works.
+      if (event === 'PASSWORD_RECOVERY') setRecoveryOpen(true);
     });
     return () => listener?.subscription?.unsubscribe();
   }, []);
@@ -371,7 +376,9 @@ export default function App() {
     // Start clean, so a late reply or a failed fetch can never leave the previous admin's data on screen.
     setLeads([]);
     setAdminProperties([]);
-    fetchAdminLeadsApi()
+    // Only these roles may read customer leads; the server refuses the rest, so do not ask.
+    const canReadLeads = !adminSession.role || ['SUPER_ADMIN', 'RELATIONSHIP_TEAM'].includes(adminSession.role);
+    (canReadLeads ? fetchAdminLeadsApi() : Promise.resolve({ leads: [] }))
       .then((res) => {
         if (active && res && Array.isArray(res.leads)) setLeads(res.leads);
       })
@@ -452,6 +459,16 @@ export default function App() {
     }
     setContactTarget(property);
     setContactInitialType(inquiryType);
+  };
+
+  // The bank's sale notice is public, so it opens without sign-in, as it does in the app.
+  const openSaleNotice = (property) => {
+    const href = saleNoticeHref(property?.sourceUrl);
+    if (!href) {
+      addToast('Sale Notice', 'No bank notice is available for this property yet.', 'info');
+      return;
+    }
+    window.open(href, '_blank', 'noopener,noreferrer');
   };
 
   const handleSubmitContact = async (leadData) => {
@@ -915,7 +932,7 @@ export default function App() {
                   onToggleWishlist={handleToggleWishlist}
                   onOpenShare={(p) => setShareTarget(p)}
                   onOpenSiteVisit={(p) => handleOpenContact(p, 'Physical Property Inspection', 'schedule a site visit')}
-                  onDownloadBrochure={(p) => handleOpenContact(p, 'General Auction Guidance', 'view the sale notice')}
+                  onDownloadBrochure={openSaleNotice}
                 />
               }
             />
@@ -1049,6 +1066,8 @@ export default function App() {
         initialInquiryType={contactInitialType}
         onSubmitContact={handleSubmitContact}
       />
+
+      {recoveryOpen && <PasswordRecoveryModal onClose={() => setRecoveryOpen(false)} />}
 
       <AuthModal
         isOpen={Boolean(authModalMode)}

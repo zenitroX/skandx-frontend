@@ -1508,14 +1508,16 @@ export default function AdminView({
                                   PDF
                                 </Button>
                               )}
-                              <Button
-                                variant="outline"
-                                size="xs"
-                                onClick={() => openEditPropertyModal(prop)}
-                              >
-                                <span className="material-icons-outlined size-3.5" aria-hidden="true">edit</span>
-                                Edit
-                              </Button>
+                              {(isSuperAdmin || canReviewCandidates) && (
+                                <Button
+                                  variant="outline"
+                                  size="xs"
+                                  onClick={() => openEditPropertyModal(prop)}
+                                >
+                                  <span className="material-icons-outlined size-3.5" aria-hidden="true">edit</span>
+                                  Edit
+                                </Button>
+                              )}
                               {isSuperAdmin ? (
                                 <>
                                   {statusKey === 'PENDING_ADMIN_APPROVAL' && <Button size="xs" onClick={() => setConfirmVerifyTarget(prop)}>
@@ -1552,7 +1554,7 @@ export default function AdminView({
                                   </Button>
                                 </>
                               ) : (
-                                statusKey !== 'PENDING_ADMIN_APPROVAL' && (
+                                canReviewCandidates && statusKey !== 'PENDING_ADMIN_APPROVAL' && (
                                   <Button
                                     size="xs"
                                     onClick={() => {
