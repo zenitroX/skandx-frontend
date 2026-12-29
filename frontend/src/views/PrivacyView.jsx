@@ -18,10 +18,16 @@ export default function PrivacyView() {
     <div className="mx-auto max-w-3xl space-y-8 px-4 py-12 sm:px-6">
       <header className="space-y-2">
         <h1 className="font-serif text-3xl font-medium text-foreground">Privacy policy</h1>
-        <p className="text-sm text-muted-foreground">Last updated 25 December 2026</p>
+        <p className="text-sm text-muted-foreground">Last updated 29 December 2026</p>
         <p className="text-sm leading-relaxed text-foreground/80">
-          This policy covers the Skandaxis website and the Skandaxis mobile app, both run by SKANDX Technologies
-          Pvt. Ltd.
+          This policy covers the Skandaxis website and the Skandaxis mobile app, both run by Skandaxis.
+        </p>
+        <p className="rounded-md bg-muted px-3 py-2 text-sm leading-relaxed text-foreground/80">
+          Company details: our registered company name and address will be added here once registration is complete.
+        </p>
+        <p className="text-sm leading-relaxed text-foreground/80">
+          Skandaxis is an independent service. It is not affiliated with, authorised by or endorsed by any bank or
+          government body.
         </p>
       </header>
 

@@ -68,7 +68,7 @@ export default function ContactModal({
   const requiresAgreement = selectedOption.paid;
   const whatsappLink = whatsappHref(
     contact,
-    `Hello Skandaxis Desk, I am inquiring about verified auction listing: ${property.title} (Reserve: ${
+    `Hello Skandaxis Desk, I am inquiring about the auction listing: ${property.title} (Reserve: ${
       property.reserve ? formatPriceShort(property.reserve) : 'On request'
     }).`
   );

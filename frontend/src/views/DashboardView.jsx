@@ -344,7 +344,7 @@ export default function DashboardView({
                             <span className="material-icons-outlined size-3" aria-hidden="true">
                               {user?.isLoggedIn && !missingContact ? 'verified' : 'error_outline'}
                             </span>
-                            {user?.isLoggedIn ? (missingContact ? 'Profile incomplete' : 'Verified bidder') : 'Guest session'}
+                            {user?.isLoggedIn ? (missingContact ? 'Profile incomplete' : 'Profile complete') : 'Guest session'}
                           </Badge>
                         </div>
                         <p className="text-sm text-muted-foreground truncate">
@@ -518,7 +518,7 @@ export default function DashboardView({
                   <div>
                     <p className="text-sm font-semibold text-foreground">Nothing saved yet</p>
                     <p className="text-xs text-muted-foreground">
-                      Save verified listings to track reserve prices and auction dates here.
+                      Save listings to track reserve prices and auction dates here.
                     </p>
                   </div>
                   <Button size="sm" onClick={() => onNavigate('auctions')}>Browse listings</Button>
@@ -716,11 +716,11 @@ export default function DashboardView({
                 <div className="space-y-1">
                   <p className="text-sm font-semibold text-foreground">No saved properties yet</p>
                   <p className="text-xs text-muted-foreground max-w-md mx-auto">
-                    Save any verified auction listing to monitor reserve prices and auction dates here.
+                    Save any auction listing to monitor reserve prices and auction dates here.
                   </p>
                 </div>
                 <Button size="sm" onClick={() => onNavigate('auctions')}>
-                  Browse Verified Listings
+                  Browse Listings
                 </Button>
               </Card>
             )}

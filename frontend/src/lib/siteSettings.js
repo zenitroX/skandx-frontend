@@ -10,11 +10,11 @@
 
 export const DEFAULT_SITE_SETTINGS = Object.freeze({
   contact: {
-    hotline_display: '1800 - 202 - SKANDX',
+    hotline_display: '1800 202 7526',
     hotline_tel: '18002027526',
     whatsapp_number: '919176011223',
     whatsapp_message: 'Hello Skandaxis Advisory Desk, I would like assistance with an auction listing.',
-    support_email: 'auctions@skandx.in',
+    support_email: 'support@skandaxis.com',
     office_address: '7th Floor, Tidel Park, Rajiv Gandhi Salai, Taramani, Chennai – 600113, Tamil Nadu',
   },
   service_fee_pct: 5,

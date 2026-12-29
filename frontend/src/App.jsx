@@ -126,14 +126,14 @@ function PropertyDetailRoute({ properties, loading, apiError, onRetry, ...props 
       <div className="mx-auto max-w-xl px-4 py-20 text-center space-y-3">
         <h1 className="font-serif text-2xl font-medium text-foreground">Property Listing Not Found</h1>
         <p className="text-sm text-muted-foreground">
-          This auction listing may have expired, been removed, or is awaiting verification.
+          This auction listing may have expired, been removed, or is awaiting review.
         </p>
         <button
           type="button"
           className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
           onClick={() => props.onNavigate('auctions')}
         >
-          Browse Verified Listings
+          Browse Listings
         </button>
       </div>
     );
@@ -216,7 +216,7 @@ export default function App() {
   useEffect(() => {
     const p = location.pathname;
     if (p === '/') {
-      document.title = 'Skandaxis — Verified Bank Auction Properties in India';
+      document.title = 'Skandaxis — Bank Auction Properties in India';
     } else if (p.startsWith('/auctions') || p === '/properties' || p === '/properties/') {
       document.title = 'Live Bank Auctions & SARFAESI Properties | Skandaxis';
     } else if (p.startsWith('/services')) {

@@ -392,11 +392,10 @@ export default function PropertiesView({
       <div className="mb-6 flex flex-col gap-4 border-b border-border pb-5 lg:flex-row lg:items-end lg:justify-between">
         <div className="space-y-1">
           <h1 className="font-serif text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
-            Verified Bank Auction Listings
+            Bank Auction Listings
           </h1>
           <p className="text-sm text-muted-foreground">
-            SARFAESI &amp; DRT notices verified by Skandaxis. Contact our advisory desk for title
-            scrutiny and inspection scheduling.
+            SARFAESI &amp; DRT auctions from public bank notices. Contact our advisory desk for title scrutiny and inspection scheduling.
           </p>
         </div>
 
@@ -543,19 +542,18 @@ export default function PropertiesView({
 
           <p className="text-xs text-muted-foreground tabular-nums">
             {loading && !pagination ? (
-              <>Loading verified bank auction properties…</>
+              <>Loading bank auction properties…</>
             ) : totalCount > ITEMS_PER_PAGE ? (
               <>
                 Showing{' '}
                 <strong className="text-foreground">
                   {(safePage - 1) * ITEMS_PER_PAGE + 1}–{Math.min(safePage * ITEMS_PER_PAGE, totalCount)}
                 </strong>{' '}
-                of <strong className="text-foreground">{totalCount}</strong> verified bank auction properties
+                of <strong className="text-foreground">{totalCount}</strong> bank auction properties
               </>
             ) : (
               <>
-                Showing <strong className="text-foreground">{totalCount}</strong> verified bank auction
-                properties
+                Showing <strong className="text-foreground">{totalCount}</strong> bank auction properties
               </>
             )}
           </p>
@@ -686,7 +684,7 @@ export default function PropertiesView({
           ) : (
             <div className="rounded-lg border border-border bg-card p-10 text-center space-y-3">
               <p className="text-sm font-medium text-foreground">
-                No verified listings match your current filters.
+                No listings match your current filters.
               </p>
               <p className="text-xs text-muted-foreground">
                 Broaden your city, reserve budget, or authorizing bank selection.
