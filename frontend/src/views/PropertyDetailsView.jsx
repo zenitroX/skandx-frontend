@@ -112,7 +112,7 @@ export default function PropertyDetailsView({
 
   const whatsappLink = whatsappHref(
     contact,
-    `Hello Skandaxis Desk, I am inquiring about verified auction listing: ${property.title} in ${cleanLocation} (Reserve: ${
+    `Hello Skandaxis Desk, I am inquiring about the auction listing: ${property.title} in ${cleanLocation} (Reserve: ${
       hasValidReserve ? formatPriceShort(reserveNum) : 'On request'
     }).`
   );
@@ -130,7 +130,7 @@ export default function PropertyDetailsView({
         </button>
         <span className="material-icons-outlined size-3.5" aria-hidden="true">chevron_right</span>
         <button type="button" onClick={() => onNavigate('auctions')} className="hover:text-foreground">
-          Verified Listings
+          All Listings
         </button>
         <span className="material-icons-outlined size-3.5" aria-hidden="true">chevron_right</span>
         <span className="text-foreground font-medium truncate max-w-xs sm:max-w-md">
@@ -145,14 +145,9 @@ export default function PropertyDetailsView({
           {/* Title & Status */}
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center gap-2">
-              {property.verified ? (
-                <Badge variant="outline" className="border-verified-border bg-verified-soft text-verified-foreground rounded">
-                  <span className="material-icons-outlined size-3" aria-hidden="true">check</span>
-                  Back-Office Verified
-                </Badge>
-              ) : (
+              {!property.verified && (
                 <Badge variant="outline" className="border-pending-border bg-pending-soft text-pending-foreground rounded">
-                  Pending Verification
+                  Pending Review
                 </Badge>
               )}
               <Badge variant="secondary" className="rounded font-normal">
@@ -379,7 +374,7 @@ export default function PropertyDetailsView({
                       <div key={key} className="flex items-center justify-between rounded-md bg-secondary/50 px-3 py-2 text-xs dark:bg-secondary/60">
                         <span className="capitalize text-foreground">{key.replace(/_/g, ' ')}</span>
                         <span className={done ? 'font-medium text-verified' : 'font-medium text-pending'}>
-                          {done ? 'Verified' : 'Pending'}
+                          {done ? 'Checked' : 'Pending'}
                         </span>
                       </div>
                     );
@@ -531,7 +526,7 @@ export default function PropertyDetailsView({
       {similarProperties.length > 0 && (
         <section className="mt-14 border-t border-border pt-10">
           <h2 className="font-serif text-2xl font-medium text-foreground mb-5">
-            Similar Verified Auctions
+            Similar Auctions
           </h2>
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
             {similarProperties.map((p) => (

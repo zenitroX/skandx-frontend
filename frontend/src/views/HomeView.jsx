@@ -113,7 +113,7 @@ export default function HomeView({
         onViewAll={handleViewAllCities}
       />
 
-      {/* Featured Verified Listings */}
+      {/* Featured All Listings */}
       {(loading || featured.length > 0 || (apiError && properties.length === 0)) && (
         <section className="mx-auto max-w-[1440px] px-4 pt-6 pb-12 sm:px-6">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
@@ -174,7 +174,7 @@ export default function HomeView({
             <button
               type="button"
               onClick={() => scrollInventoryBy(-420)}
-              aria-label="Scroll verified listings left"
+              aria-label="Scroll listings left"
               tabIndex={canScrollInventoryLeft ? 0 : -1}
               className={`liquid-glass absolute left-0 -translate-x-1/2 top-1/2 -translate-y-1/2 z-10 flex size-9 items-center justify-center rounded-full text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 canScrollInventoryLeft ? 'opacity-100 scale-100' : 'opacity-0 scale-90 pointer-events-none'
@@ -192,7 +192,7 @@ export default function HomeView({
             <button
               type="button"
               onClick={() => scrollInventoryBy(420)}
-              aria-label="Scroll verified listings right"
+              aria-label="Scroll listings right"
               tabIndex={canScrollInventoryRight ? 0 : -1}
               className={`liquid-glass absolute right-0 translate-x-1/2 top-1/2 -translate-y-1/2 z-10 flex size-9 items-center justify-center rounded-full text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 canScrollInventoryRight ? 'opacity-100 scale-100' : 'opacity-0 scale-90 pointer-events-none'

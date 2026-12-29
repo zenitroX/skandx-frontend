@@ -62,6 +62,10 @@ export default function Footer({ setActivePage }) {
             &copy; {new Date().getFullYear()} {footer.copyrightSuffix} ·{' '}
             <Link to="/privacy" onClick={scrollMainToTop} className="underline hover:text-foreground">
               Privacy policy
+            </Link>{' '}
+            ·{' '}
+            <Link to="/delete-account" onClick={scrollMainToTop} className="underline hover:text-foreground">
+              Delete account
             </Link>
           </span>
           <span>{footer.coverageNote}</span>

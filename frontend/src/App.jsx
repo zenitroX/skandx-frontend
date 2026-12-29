@@ -19,6 +19,7 @@ const PropertyDetailsView = React.lazy(() => import('./views/PropertyDetailsView
 const ServicesView = React.lazy(() => import('./views/ServicesView'));
 const AboutView = React.lazy(() => import('./views/AboutView'));
 const PrivacyView = React.lazy(() => import('./views/PrivacyView'));
+const DeleteAccountView = React.lazy(() => import('./views/DeleteAccountView'));
 const DashboardView = React.lazy(() => import('./views/DashboardView'));
 const CompareView = React.lazy(() => import('./views/CompareView'));
 const AdminView = React.lazy(() => import('./views/AdminView'));
@@ -126,14 +127,14 @@ function PropertyDetailRoute({ properties, loading, apiError, onRetry, ...props 
       <div className="mx-auto max-w-xl px-4 py-20 text-center space-y-3">
         <h1 className="font-serif text-2xl font-medium text-foreground">Property Listing Not Found</h1>
         <p className="text-sm text-muted-foreground">
-          This auction listing may have expired, been removed, or is awaiting verification.
+          This auction listing may have expired, been removed, or is awaiting review.
         </p>
         <button
           type="button"
           className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
           onClick={() => props.onNavigate('auctions')}
         >
-          Browse Verified Listings
+          Browse Listings
         </button>
       </div>
     );
@@ -216,7 +217,7 @@ export default function App() {
   useEffect(() => {
     const p = location.pathname;
     if (p === '/') {
-      document.title = 'Skandaxis — Verified Bank Auction Properties in India';
+      document.title = 'Skandaxis — Bank Auction Properties in India';
     } else if (p.startsWith('/auctions') || p === '/properties' || p === '/properties/') {
       document.title = 'Live Bank Auctions & SARFAESI Properties | Skandaxis';
     } else if (p.startsWith('/services')) {
@@ -663,6 +664,18 @@ export default function App() {
     addToast('Profile Updated', 'Your bidder contact profile has been saved.', 'success');
   }, [user?.isLoggedIn, addToast]);
 
+  // The account is gone on the server; forget it in this browser too.
+  const clearCustomerSession = async () => {
+    await supabase?.auth.signOut({ scope: 'local' }).catch(() => {});
+    try {
+      localStorage.removeItem(PROFILE_STORAGE_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    setUser(INITIAL_USER);
+    setWishlist([]);
+  };
+
   const handleCustomerLogout = async () => {
     if (supabase) {
       try {
@@ -954,6 +967,16 @@ export default function App() {
             />
             <Route path="/about" element={<AboutView onNavigate={navigateTo} />} />
             <Route path="/privacy" element={<PrivacyView />} />
+            <Route
+              path="/delete-account"
+              element={
+                <DeleteAccountView
+                  user={user}
+                  onSignIn={() => setAuthModalMode('login')}
+                  onDeleted={clearCustomerSession}
+                />
+              }
+            />
             <Route
               path="/profile"
               element={

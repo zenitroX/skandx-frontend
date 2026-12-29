@@ -112,7 +112,7 @@ export default function AboutView({ onNavigate }) {
         </div>
       </section>
 
-      {/* 4-Step Verification Architecture */}
+      {/* 4-Step How It Works */}
       <section className="space-y-6" aria-labelledby="about-process-heading">
         <SectionHeading
           eyebrow={processSection.eyebrow}

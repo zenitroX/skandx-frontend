@@ -90,7 +90,7 @@ export const SERVICES_CONTENT = {
     },
   ],
   ctaBanner: {
-    heading: 'Ready to review verified bank properties?',
+    heading: 'Ready to review bank auction properties?',
     subtitle: 'Create a buyer account to save listings, track auction deadlines, and request advisor diligence.',
     browseCta: 'Browse Listings',
     createAccountCta: 'Create Account',

@@ -5,7 +5,7 @@ export const ABOUT_CONTENT = {
     'Skandaxis is built for buyers, family offices, and institutional investors evaluating distressed assets under the SARFAESI Act, 2002 and Debt Recovery Tribunal (DRT) mandates.',
   principles: [
     {
-      title: 'Verification before publication',
+      title: 'Review before publication',
       desc: 'Raw bank notices are never shown unreviewed. Our back-office desk validates reserve prices, survey numbers, and possession status first.',
     },
     {
@@ -22,7 +22,7 @@ export const ABOUT_CONTENT = {
     heading: 'Structured diligence in a fragmented auction market.',
     paragraphs: [
       'Bank foreclosure and Debt Recovery Tribunal (DRT) auctions in India offer a deep pool of residential, commercial, industrial, and land assets. Yet statutory notices remain scattered across bank gazettes, regional dailies, and separate e-auction portals—often with unclear possession terms or incomplete property specifics.',
-      'Skandaxis organizes this fragmented supply through a two-stage verification workflow. Every listing goes through structured back-office scrutiny before reaching the live marketplace, giving buyers clear visibility before committing Earnest Money Deposits (EMD).',
+      'Skandaxis organizes this fragmented supply through a two-stage review: a staff check, then approval before publication. A review is not a legal title check, so confirm every detail with the bank before committing an Earnest Money Deposit (EMD).',
     ],
     highlights: [
       'Dual-stage review queue before any auction notice is published',
@@ -32,7 +32,7 @@ export const ABOUT_CONTENT = {
     ],
   },
   processSection: {
-    eyebrow: 'Verification Architecture',
+    eyebrow: 'How It Works',
     heading: 'From raw bank notice to bid-ready dossier',
     subtitle:
       'Every asset follows a disciplined four-step diligence pipeline designed around SARFAESI and DRT compliance requirements.',
@@ -103,10 +103,10 @@ export const ABOUT_CONTENT = {
     ],
   },
   ctaSection: {
-    heading: 'Ready to evaluate verified bank properties?',
+    heading: 'Ready to evaluate bank auction properties?',
     subtitle:
       'Review currently published SARFAESI and DRT notices or engage our empanelled diligence desk prior to bidding.',
     secondaryCta: 'Explore Advisory Services',
   },
-  ctaLabel: 'Browse verified listings',
+  ctaLabel: 'Browse listings',
 };

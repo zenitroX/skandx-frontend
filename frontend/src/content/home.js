@@ -1,9 +1,9 @@
 export const HOME_CONTENT = {
   hero: {
     eyebrow: 'SARFAESI Act, 2002 & DRT Bank Auctions',
-    headline: 'Institutional discovery for verified Indian bank-auction assets.',
+    headline: 'Institutional discovery for Indian bank-auction assets.',
     subtitle:
-      'Search back-office verified bank properties by state or district, asset category, and reserve budget before bidding on official empanelled portals.',
+      'Search bank auction properties by state or district, asset category, and reserve budget before bidding on the bank’s own auction portal.',
     search: {
       locationPlaceholder: 'Choose state or district',
       locationSearchPlaceholder: 'Search state or district...',
@@ -25,8 +25,8 @@ export const HOME_CONTENT = {
   trustPoints: [
     {
       iconKey: 'shield',
-      title: 'Only back-office verified listings',
-      desc: 'Every SARFAESI and DRT notice is manually checked against the issuing bank’s notice before publication.',
+      title: 'Reviewed before publication',
+      desc: 'Our team reviews each notice before it is published. Always check the bank’s original notice before you bid.',
     },
     {
       iconKey: 'scale',
@@ -42,13 +42,13 @@ export const HOME_CONTENT = {
   exploreByCity: {
     heading: 'Explore by City',
     viewAllCta: 'View all cities',
-    emptyMessage: 'No verified listings are currently available to group by city.',
+    emptyMessage: 'No listings are currently available to group by city.',
   },
   featuredInventory: {
-    heading: 'Verified Auction Inventory',
-    subtitle: 'Current bank-authorized notices cleared by the Skandaxis verification desk.',
+    heading: 'Current Auctions',
+    subtitle: 'Current auctions taken from public bank notices.',
     viewAllPrefix: 'View all',
     viewAllSuffix: 'listings',
-    emptyMessage: 'No verified auction listings are currently available.',
+    emptyMessage: 'No auction listings are currently available.',
   },
 };

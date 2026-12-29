@@ -44,7 +44,7 @@ export const COMMON_CONTENT = {
       'Statutory notice: Skandaxis does not conduct or accept live auction bids. All binding bids and Earnest Money Deposits (EMD) are submitted exclusively on official bank-empanelled portals ({portals}).',
     marketplaceHeading: 'Marketplace',
     marketplaceLinks: [
-      { page: 'auctions', label: 'Verified Listings' },
+      { page: 'auctions', label: 'All Listings' },
       { page: 'services', label: 'Legal & Valuation Services' },
       { page: 'dashboard', label: 'Saved Watchlist' },
       { page: 'about', label: 'About Skandaxis' },
@@ -53,7 +53,7 @@ export const COMMON_CONTENT = {
     advisoryPhone: '{hotline}',
     advisoryEmail: '{email}',
     advisoryAddress: '{address}',
-    copyrightSuffix: 'SKANDX Technologies Pvt. Ltd. All rights reserved.',
-    coverageNote: 'Coverage across SBI, Canara Bank, ICICI Bank, Indian Bank & partner PSBs.',
+    copyrightSuffix: 'Skandaxis. All rights reserved.',
+    coverageNote: 'Skandaxis is an independent service. It is not affiliated with, authorised by or endorsed by any bank or government body.',
   },
 };

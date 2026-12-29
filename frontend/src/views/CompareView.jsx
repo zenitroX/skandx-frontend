@@ -46,7 +46,7 @@ export default function CompareView({ properties, onNavigate, onViewProperty, on
         <Card className="p-10 text-center space-y-3">
           <p className="text-sm text-muted-foreground">No properties selected for comparison.</p>
           <Button size="sm" onClick={() => onNavigate('auctions')}>
-            Browse Verified Listings
+            Browse Listings
           </Button>
         </Card>
       ) : (
@@ -96,7 +96,7 @@ export default function CompareView({ properties, onNavigate, onViewProperty, on
                   ['Verification', (p) => {
                     const dims = p.verificationDimensions || {};
                     const completed = Object.values(dims).filter((d) => d?.status === 'COMPLETED').length;
-                    return `${completed}/8 checks verified`;
+                    return `${completed}/8 checks done`;
                   }],
                   ['Disclosed Risks', (p) => (
                     p.riskDisclosures?.length

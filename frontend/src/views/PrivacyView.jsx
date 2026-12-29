@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { useSiteSettings } from '@/hooks/useSiteSettings';
 
 // What this site and the Skandaxis app actually collect. Update it when that changes.
@@ -18,10 +19,17 @@ export default function PrivacyView() {
     <div className="mx-auto max-w-3xl space-y-8 px-4 py-12 sm:px-6">
       <header className="space-y-2">
         <h1 className="font-serif text-3xl font-medium text-foreground">Privacy policy</h1>
-        <p className="text-sm text-muted-foreground">Last updated 25 December 2026</p>
+        <p className="text-sm text-muted-foreground">Last updated 29 December 2026</p>
         <p className="text-sm leading-relaxed text-foreground/80">
-          This policy covers the Skandaxis website and the Skandaxis mobile app, both run by SKANDX Technologies
-          Pvt. Ltd.
+          This policy covers the Skandaxis website and the Skandaxis mobile app, both run by Skandaxis.
+          On Google Play, the app is published by the developer rajkrish63 on behalf of the owner of Skandaxis.
+        </p>
+        <p className="rounded-md bg-muted px-3 py-2 text-sm leading-relaxed text-foreground/80">
+          Company details: our registered company name and address will be added here once registration is complete.
+        </p>
+        <p className="text-sm leading-relaxed text-foreground/80">
+          Skandaxis is an independent service. It is not affiliated with, authorised by or endorsed by any bank or
+          government body.
         </p>
       </header>
 
@@ -60,6 +68,7 @@ export default function PrivacyView() {
       <Section title="Services we rely on">
         <ul className="list-disc space-y-1.5 pl-5">
           <li>Supabase: database and sign-in, hosted in Mumbai, India.</li>
+          <li>An SMS provider: if you verify your phone number in the app, it receives the number to send you a code.</li>
           <li>Render and Vercel: hosting for our server and website.</li>
           <li>
             Google: Google sign-in, maps on property pages, the viewer the app uses for bank notice PDFs, and
@@ -77,7 +86,13 @@ export default function PrivacyView() {
           requests. If you accepted a paid-assistance service agreement, that agreement and its request are kept
           as the contract record.
         </p>
-        <p>You can also email us to see, correct or delete your data.</p>
+        <p>
+          Without the app, use our{' '}
+          <Link className="underline hover:text-foreground" to="/delete-account">
+            account deletion page
+          </Link>
+          . You can also email us to see, correct or delete your data.
+        </p>
       </Section>
 
       <Section title="Children">

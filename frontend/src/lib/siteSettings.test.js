@@ -69,7 +69,7 @@ test('fills placeholders in page copy', async () => {
   const { fillSettingsTokens } = await import('./siteSettings.js');
   assert.equal(
     fillSettingsTokens('Call {hotline} or bid on {portals} ({fee}).', DEFAULT_SITE_SETTINGS),
-    'Call 1800 - 202 - SKANDX or bid on e-Bikray, IBAPI, MSTC, C1 India (5%).'
+    'Call 1800 202 7526 or bid on e-Bikray, IBAPI, MSTC, C1 India (5%).'
   );
   assert.equal(fillSettingsTokens('No tokens', DEFAULT_SITE_SETTINGS), 'No tokens');
   assert.equal(fillSettingsTokens('{unknown}', DEFAULT_SITE_SETTINGS), '{unknown}');

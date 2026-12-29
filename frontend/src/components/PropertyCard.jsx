@@ -277,12 +277,7 @@ export default function PropertyCard({
       <CardHeader className="grid-cols-1 min-w-0 space-y-2 pt-3.5 pb-3 px-4 sm:px-5">
         <div className="flex min-w-0 items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-            {isVerified ? (
-              <Badge variant="verified" className="font-medium text-[11px] px-2 py-0.5 rounded-md">
-                <span className="material-icons-outlined size-3" aria-hidden="true">check</span>
-                Verified
-              </Badge>
-            ) : (
+            {!isVerified && (
               <Badge variant="pending" className="font-medium text-[11px] px-2 py-0.5 rounded-md">
                 Pending Review
               </Badge>

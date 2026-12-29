@@ -55,7 +55,7 @@ export default function CompleteProfileModal({ isOpen, user, onSave, onClose }) 
         <DialogHeader>
           <DialogTitle className="font-serif text-xl">Complete your buyer profile</DialogTitle>
           <DialogDescription>
-            Add your preferred location and phone number so our auction advisors can share matching verified listings.
+            Add your preferred location and phone number so our auction advisors can share matching listings.
           </DialogDescription>
         </DialogHeader>
 

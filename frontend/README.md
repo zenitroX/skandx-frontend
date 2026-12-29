@@ -1,6 +1,6 @@
-# SKANDX Frontend (`frontend/`)
+# Skandaxis Frontend (`frontend/`)
 
-React 19 + Vite single-page application for the SKANDX bank-auction real estate marketplace and Admin Operations Desk.
+React 19 + Vite single-page application for the Skandaxis bank-auction real estate marketplace and Admin Operations Desk.
 
 ## Stack
 - React 19, React Router DOM 7, Vite 6, Tailwind CSS v4
