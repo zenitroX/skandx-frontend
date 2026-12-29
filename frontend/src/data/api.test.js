@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mapAuctionItem } from './api.js';
+import { deleteMyAccountApi, mapAuctionItem } from './api.js';
 import { safeHttpUrl, formatLocation, formatCleanLocation, formatPossessionLabel, getPublishedLocationOptions } from './propertiesData.js';
 
 test('homepage location options use published states and districts without address fragments', () => {
@@ -99,4 +99,25 @@ test('formatCleanLocation and formatPossessionLabel strip placeholder tokens', (
   assert.equal(formatCleanLocation('Unknown, NA', 'Tamil Nadu'), 'Tamil Nadu');
   assert.equal(formatPossessionLabel('UNKNOWN'), 'As per notice');
   assert.equal(formatPossessionLabel('PHYSICAL'), 'Physical');
+});
+
+test('deleting an account calls only the signed-in customer\'s own route, and a refusal is an error', async () => {
+  const realFetch = globalThis.fetch;
+  const calls = [];
+  const answer = (status, body) => {
+    globalThis.fetch = async (url, init) => {
+      calls.push([init.method, new URL(url, 'http://site.test').pathname, init.body]);
+      return new Response(JSON.stringify(body), { status });
+    };
+  };
+  try {
+    answer(200, { status: 'success', agreementsKept: 1 });
+    assert.equal((await deleteMyAccountApi()).agreementsKept, 1);
+    answer(401, { message: 'Valid customer session required.' });
+    await assert.rejects(deleteMyAccountApi(), /Valid customer session required/);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  // No user id is sent: the server takes it from the session.
+  assert.deepEqual(calls, [['DELETE', '/api/v1/me', undefined], ['DELETE', '/api/v1/me', undefined]]);
 });
