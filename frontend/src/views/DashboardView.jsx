@@ -416,11 +416,11 @@ export default function DashboardView({
                 <div className="space-y-1.5">
                   <span className="inline-flex items-center gap-1.5 text-xs font-medium opacity-80">
                     <span className="fintech-badge-dot text-verified" aria-hidden="true" />
-                    Advisory desk online
+                    Advisory desk
                   </span>
                   <p className="font-serif text-lg leading-snug">Need a second look before you bid?</p>
                   <p className="text-xs leading-relaxed opacity-80">
-                    Title checks, site inspections and EMD scheduling with our legal desk.
+                    Title checks, site inspections and EMD scheduling with our advisory desk.
                   </p>
                 </div>
                 <div className="space-y-2">
@@ -740,7 +740,7 @@ export default function DashboardView({
               </div>
               <Badge variant="verified" className="gap-1.5">
                 <span className="fintech-badge-dot" aria-hidden="true" />
-                Advisory Online
+                Advisory Desk
               </Badge>
             </div>
 

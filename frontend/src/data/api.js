@@ -397,6 +397,11 @@ export async function fetchMyLeadsApi() {
   return requestJson('/api/v1/me/leads', { customerAuth: true });
 }
 
+/** Permanently delete the signed-in customer's account via DELETE /api/v1/me. */
+export async function deleteMyAccountApi() {
+  return requestJson('/api/v1/me', { method: 'DELETE', customerAuth: true });
+}
+
 /**
  * Admin: Fetch active advisors from GET /api/admin/advisors.
  */

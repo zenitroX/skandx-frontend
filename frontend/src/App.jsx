@@ -19,6 +19,7 @@ const PropertyDetailsView = React.lazy(() => import('./views/PropertyDetailsView
 const ServicesView = React.lazy(() => import('./views/ServicesView'));
 const AboutView = React.lazy(() => import('./views/AboutView'));
 const PrivacyView = React.lazy(() => import('./views/PrivacyView'));
+const DeleteAccountView = React.lazy(() => import('./views/DeleteAccountView'));
 const DashboardView = React.lazy(() => import('./views/DashboardView'));
 const CompareView = React.lazy(() => import('./views/CompareView'));
 const AdminView = React.lazy(() => import('./views/AdminView'));
@@ -663,6 +664,18 @@ export default function App() {
     addToast('Profile Updated', 'Your bidder contact profile has been saved.', 'success');
   }, [user?.isLoggedIn, addToast]);
 
+  // The account is gone on the server; forget it in this browser too.
+  const clearCustomerSession = async () => {
+    await supabase?.auth.signOut({ scope: 'local' }).catch(() => {});
+    try {
+      localStorage.removeItem(PROFILE_STORAGE_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    setUser(INITIAL_USER);
+    setWishlist([]);
+  };
+
   const handleCustomerLogout = async () => {
     if (supabase) {
       try {
@@ -954,6 +967,16 @@ export default function App() {
             />
             <Route path="/about" element={<AboutView onNavigate={navigateTo} />} />
             <Route path="/privacy" element={<PrivacyView />} />
+            <Route
+              path="/delete-account"
+              element={
+                <DeleteAccountView
+                  user={user}
+                  onSignIn={() => setAuthModalMode('login')}
+                  onDeleted={clearCustomerSession}
+                />
+              }
+            />
             <Route
               path="/profile"
               element={
